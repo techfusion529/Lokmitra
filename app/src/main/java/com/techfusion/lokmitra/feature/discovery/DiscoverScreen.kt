@@ -63,6 +63,7 @@ import com.techfusion.lokmitra.domain.model.SchemeDetail
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DiscoverRoute(
+    onVerifyWithDigiLocker: (schemeId: String, schemeName: String) -> Unit = { _, _ -> },
     viewModel: DiscoverViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -235,6 +236,10 @@ fun DiscoverRoute(
         ) {
             SchemeDetailSheet(
                 detail = detail,
+                onVerifyWithDigiLocker = {
+                    viewModel.dismissDetail()
+                    onVerifyWithDigiLocker(detail.id, detail.name)
+                },
                 onOpenOfficial = { url ->
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
                 }
@@ -244,7 +249,11 @@ fun DiscoverRoute(
 }
 
 @Composable
-private fun SchemeDetailSheet(detail: SchemeDetail, onOpenOfficial: (String) -> Unit) {
+private fun SchemeDetailSheet(
+    detail: SchemeDetail,
+    onVerifyWithDigiLocker: () -> Unit,
+    onOpenOfficial: (String) -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -263,6 +272,13 @@ private fun SchemeDetailSheet(detail: SchemeDetail, onOpenOfficial: (String) -> 
         detail.requiredDocuments.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
         detail.lastVerifiedDate?.let {
             Text("Last verified: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Button(
+            onClick = onVerifyWithDigiLocker,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("Verify Docs with DigiLocker")
         }
         detail.officialSourceUrl?.takeIf { it.isNotBlank() }?.let { url ->
             Button(

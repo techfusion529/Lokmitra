@@ -20,4 +20,10 @@ sealed interface LokMitraRoute {
 
     @Serializable
     data object Profile : LokMitraRoute
+
+    @Serializable
+    data class DigiLockerFlow(
+        val schemeId: String? = null,
+        val schemeName: String? = null
+    ) : LokMitraRoute
 }

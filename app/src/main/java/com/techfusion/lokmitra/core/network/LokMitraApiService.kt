@@ -1,5 +1,10 @@
 package com.techfusion.lokmitra.core.network
 
+import com.techfusion.lokmitra.data.remote.dto.CreateDigiLockerSdkSessionRequestDto
+import com.techfusion.lokmitra.data.remote.dto.HybridDigiLockerSessionResponseDto
+import com.techfusion.lokmitra.data.remote.dto.HybridEligibilityReportDto
+import com.techfusion.lokmitra.data.remote.dto.RetrieveDigiLockerDocsRequestDto
+import com.techfusion.lokmitra.data.remote.dto.RetrieveDigiLockerDocsResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SarvamStatusResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SarvamTranslateRequestDto
 import com.techfusion.lokmitra.data.remote.dto.SarvamTranslateResponseDto
@@ -8,12 +13,20 @@ import com.techfusion.lokmitra.data.remote.dto.SarvamTransliterateResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SarvamUiStringsRequestDto
 import com.techfusion.lokmitra.data.remote.dto.SarvamUiStringsResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeDetailDto
+import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentChecklistResponseDto
+import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentReadinessResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeSummaryDto
+import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -53,4 +66,53 @@ interface LokMitraApiService {
         @Query("district") district: String? = null,
         @Query("language") language: String = "en"
     ): SchemeDetailDto
+
+    @POST("api/v1/documents/digilocker/session")
+    suspend fun createDigiLockerSdkSession(
+        @Body request: CreateDigiLockerSdkSessionRequestDto
+    ): HybridDigiLockerSessionResponseDto
+
+    @GET("api/v1/documents/digilocker/session/{session_id}")
+    suspend fun getDigiLockerSdkSessionStatus(
+        @Path("session_id") sessionId: String
+    ): HybridDigiLockerSessionResponseDto
+
+    @POST("api/v1/documents/digilocker/session/{session_id}/retrieve")
+    suspend fun retrieveDigiLockerSdkDocuments(
+        @Path("session_id") sessionId: String,
+        @Body request: RetrieveDigiLockerDocsRequestDto
+    ): RetrieveDigiLockerDocsResponseDto
+
+    @Multipart
+    @POST("api/v1/documents/upload")
+    suspend fun uploadHybridDocument(
+        @Part("document_type") documentType: RequestBody,
+        @Part("scheme_id") schemeId: RequestBody?,
+        @Part file: MultipartBody.Part
+    ): UserDocumentDto
+
+    @Multipart
+    @POST("api/v1/documents/{document_id}/reupload")
+    suspend fun reuploadHybridDocument(
+        @Path("document_id") documentId: String,
+        @Part file: MultipartBody.Part
+    ): UserDocumentDto
+
+    @GET("api/v1/documents")
+    suspend fun listHybridDocuments(
+        @Query("scheme_id") schemeId: String? = null,
+        @Query("document_type") documentType: String? = null
+    ): List<UserDocumentDto>
+
+    @DELETE("api/v1/documents/{document_id}")
+    suspend fun deleteHybridDocument(@Path("document_id") documentId: String)
+
+    @GET("api/v1/schemes/{scheme_id}/document-checklist")
+    suspend fun getSchemeDocumentChecklist(@Path("scheme_id") schemeId: String): SchemeDocumentChecklistResponseDto
+
+    @GET("api/v1/schemes/{scheme_id}/document-readiness")
+    suspend fun getSchemeDocumentReadiness(@Path("scheme_id") schemeId: String): SchemeDocumentReadinessResponseDto
+
+    @GET("api/v1/schemes/{scheme_id}/eligibility-report")
+    suspend fun getSchemeEligibilityReport(@Path("scheme_id") schemeId: String): HybridEligibilityReportDto
 }

@@ -7,7 +7,12 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import get_settings
 from app.core.database import Base
-from app.models import sarvam_cache  # noqa: F401
+from app.models import (  # noqa: F401
+    digilocker_session,
+    document_consent,
+    sarvam_cache,
+    user_document,
+)
 
 config = context.config
 if config.config_file_name is not None:

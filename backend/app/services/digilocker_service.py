@@ -1,0 +1,302 @@
+"""Sandbox.co.in DigiLocker session, webhook, consent, and consented document retrieval service."""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+
+from sqlalchemy.orm import Session
+
+from app.core.audit import log_audit_event
+from app.core.config import Settings
+from app.core.security import verify_sandbox_webhook_signature
+from app.integrations.sandbox_digilocker.capabilities import (
+    get_sandbox_doc_type,
+    normalize_document_type,
+)
+from app.integrations.sandbox_digilocker.client import SandboxDigiLockerClient
+from app.integrations.sandbox_digilocker.exceptions import (
+    ConsentRequiredError,
+    DocumentNotFoundError,
+    InvalidWebhookSignatureError,
+    OwnershipViolationError,
+    SandboxUpstreamError,
+    SessionNotFoundError,
+)
+from app.integrations.sandbox_digilocker.schemas import (
+    CreateDigiLockerSessionRequest,
+    DigiLockerSessionResponse,
+    RetrieveDigiLockerDocumentsResponse,
+    SdkInitPayload,
+    UserDocumentResponse,
+)
+from app.models.digilocker_session import DigiLockerSession
+from app.models.document_consent import DocumentConsent
+from app.models.user_document import UserDocument
+from app.repositories.hybrid_document_repository import (
+    ConsentRepository,
+    DigiLockerSessionRepository,
+    UserDocumentRepository,
+)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _mask_aadhaar_digits(val: str) -> str:
+    digits = re.sub(r"\D", "", str(val))
+    if len(digits) >= 4:
+        return f"XXXX-XXXX-{digits[-4:]}"
+    return "XXXX-XXXX-XXXX"
+
+
+class DigiLockerService:
+    """Handles Sandbox.co.in DigiLocker lifecycle cleanly without leaking credentials."""
+
+    def __init__(
+        self,
+        db: Session,
+        settings: Settings,
+        sandbox_client: Optional[SandboxDigiLockerClient] = None,
+    ) -> None:
+        self._db = db
+        self._settings = settings
+        self._client = sandbox_client or SandboxDigiLockerClient(settings)
+        self._sessions = DigiLockerSessionRepository(db)
+        self._docs = UserDocumentRepository(db)
+        self._consents = ConsentRepository(db)
+
+    def _to_session_response(
+        self,
+        session: DigiLockerSession,
+        unsupported: Optional[list[str]] = None,
+    ) -> DigiLockerSessionResponse:
+        sdk = SdkInitPayload.model_validate(session.sdk_init_payload or {"session_id": session.sandbox_session_id})
+        return DigiLockerSessionResponse(
+            id=session.id,
+            sandbox_session_id=session.sandbox_session_id,
+            scheme_id=session.scheme_id,
+            status=session.status,
+            requested_doc_types=list(session.requested_doc_types or []),
+            unsupported_doc_types=list(unsupported or []),
+            consented_doc_types=list(session.consented_doc_types or []),
+            retrieved_doc_types=list(session.retrieved_doc_types or []),
+            sdk_init=sdk,
+            error_code=session.error_code,
+            error_message=session.error_message,
+            created_at=session.created_at,
+            completed_at=session.completed_at,
+            expires_at=session.expires_at,
+        )
+
+    async def create_session(
+        self,
+        user_id: str,
+        payload: CreateDigiLockerSessionRequest,
+    ) -> DigiLockerSessionResponse:
+        if not payload.consent_given:
+            raise ConsentRequiredError("Explicit user consent is required to connect DigiLocker.")
+
+        supported: list[str] = []
+        unsupported: list[str] = []
+        sandbox_doc_types: list[str] = []
+        for raw in payload.doc_types:
+            canonical = normalize_document_type(raw)
+            mapped = get_sandbox_doc_type(canonical, self._settings)
+            if mapped:
+                if canonical not in supported:
+                    supported.append(canonical)
+                    sandbox_doc_types.append(mapped)
+            elif canonical not in unsupported:
+                unsupported.append(canonical)
+
+        if not sandbox_doc_types:
+            sandbox_doc_types = ["aadhaar"]
+            supported = ["aadhaar"]
+
+        redirect_url = payload.redirect_url or self._settings.SANDBOX_REDIRECT_URL
+        upstream = await self._client.create_session(
+            doc_types=sandbox_doc_types,
+            flow=payload.flow,
+            redirect_url=redirect_url,
+        )
+        sandbox_id = str(upstream.get("session_id") or upstream.get("id") or "")
+        if not sandbox_id:
+            raise SandboxUpstreamError("Sandbox DigiLocker did not return a session ID.")
+
+        # Never leak API secret or webhook secret into sdk_init_payload
+        init_payload = {
+            "session_id": sandbox_id,
+            "api_key": self._settings.SANDBOX_API_KEY,
+            "environment": self._settings.SANDBOX_ENVIRONMENT,
+            "flow": payload.flow,
+            "doc_types": sandbox_doc_types,
+            "redirect_url": redirect_url,
+            "hosted_url": upstream.get("url") or upstream.get("hosted_url"),
+        }
+
+        self._consents.create(
+            DocumentConsent(
+                citizen_id=user_id,
+                scheme_id=payload.scheme_id,
+                document_types=supported,
+                purpose=payload.purpose,
+                consent_given=True,
+                file_retention_consented=False,
+            )
+        )
+        session = self._sessions.create(
+            DigiLockerSession(
+                user_id=user_id,
+                scheme_id=payload.scheme_id,
+                sandbox_session_id=sandbox_id,
+                flow=payload.flow,
+                requested_doc_types=supported,
+                consented_doc_types=[],
+                retrieved_doc_types=[],
+                status="created",
+                sdk_init_payload=init_payload,
+                redirect_url=redirect_url,
+                expires_at=_utcnow() + timedelta(minutes=self._settings.SANDBOX_SESSION_TTL_MINUTES),
+            )
+        )
+        log_audit_event("sandbox_digilocker.create_session", user_id, "created", request_id=session.id)
+        return self._to_session_response(session, unsupported=unsupported)
+
+    async def get_session_status(self, user_id: str, session_id: str) -> DigiLockerSessionResponse:
+        session = self._sessions.get_by_any_id(session_id)
+        if session is None:
+            raise SessionNotFoundError()
+        if session.user_id != user_id:
+            raise OwnershipViolationError()
+
+        if session.status in {"created", "pending"}:
+            upstream = await self._client.get_session_status(session.sandbox_session_id)
+            raw_status = str(upstream.get("status") or "").lower()
+            if raw_status in {"succeeded", "authenticated", "completed"}:
+                session.status = "succeeded"
+                session.completed_at = session.completed_at or _utcnow()
+            elif raw_status in {"failed", "revoked", "expired"}:
+                session.status = raw_status
+            consented_raw = upstream.get("doc_types") or upstream.get("consented_doc_types") or []
+            if isinstance(consented_raw, list) and consented_raw:
+                session.consented_doc_types = sorted({normalize_document_type(str(c)) for c in consented_raw})
+            self._sessions.update(session)
+
+        return self._to_session_response(session)
+
+    def handle_webhook(self, raw_body: bytes, signature: Optional[str], payload: dict[str, Any]) -> dict[str, Any]:
+        if not verify_sandbox_webhook_signature(raw_body, signature, self._settings.SANDBOX_WEBHOOK_SECRET):
+            raise InvalidWebhookSignatureError()
+
+        event_id = str(payload.get("event_id") or payload.get("id") or "")
+        sandbox_id = str(payload.get("session_id") or payload.get("data", {}).get("session_id") or "")
+        session = self._sessions.get_by_sandbox_session_id(sandbox_id)
+        if session is None:
+            return {"processed": False, "reason": "unknown_session"}
+
+        if event_id and session.last_webhook_event_id == event_id:
+            return {"processed": True, "idempotent_duplicate": True, "status": session.status}
+
+        event_type = str(payload.get("event") or payload.get("status") or "").lower()
+        if any(tok in event_type for tok in ("succeeded", "authenticated", "completed")):
+            session.status = "succeeded"
+            session.completed_at = session.completed_at or _utcnow()
+        elif any(tok in event_type for tok in ("failed", "revoked", "expired")):
+            session.status = "failed"
+
+        consented = payload.get("data", {}).get("doc_types") or payload.get("doc_types") or []
+        if isinstance(consented, list) and consented:
+            session.consented_doc_types = sorted({normalize_document_type(str(c)) for c in consented})
+
+        session.last_webhook_event_id = event_id or session.last_webhook_event_id
+        session.webhook_processed_at = _utcnow()
+        self._sessions.update(session)
+        return {"processed": True, "status": session.status}
+
+    async def retrieve_documents(
+        self,
+        user_id: str,
+        session_id: str,
+        requested_types: Optional[list[str]] = None,
+    ) -> RetrieveDigiLockerDocumentsResponse:
+        session = self._sessions.get_by_any_id(session_id)
+        if session is None:
+            raise SessionNotFoundError()
+        if session.user_id != user_id:
+            raise OwnershipViolationError()
+
+        consented = set(session.consented_doc_types or session.requested_doc_types or [])
+        targets = (
+            [normalize_document_type(t) for t in requested_types]
+            if requested_types
+            else list(session.consented_doc_types or session.requested_doc_types or [])
+        )
+
+        retrieved: list[UserDocumentResponse] = []
+        skipped_dup: list[str] = []
+        skipped_invalid: list[str] = []
+
+        for doc_type in targets:
+            sandbox_dt = get_sandbox_doc_type(doc_type, self._settings)
+            if not sandbox_dt or doc_type not in consented:
+                skipped_invalid.append(doc_type)
+                continue
+            existing = self._docs.find_by_session_and_type(user_id, session.sandbox_session_id, doc_type)
+            if existing is not None:
+                skipped_dup.append(doc_type)
+                continue
+
+            raw = await self._client.fetch_document(session.sandbox_session_id, sandbox_dt)
+            extracted: dict[str, Any] = {}
+            if isinstance(raw, dict):
+                for key in ("name", "holder_name", "dob", "gender", "state"):
+                    if raw.get(key):
+                        out_key = "holder_name" if key == "name" else ("domicile_state" if key == "state" else key)
+                        extracted[out_key] = str(raw[key]).strip()
+                if raw.get("uid") or raw.get("aadhaar"):
+                    extracted["masked_aadhaar"] = _mask_aadhaar_digits(raw.get("uid") or raw.get("aadhaar"))
+
+            doc = self._docs.create(
+                UserDocument(
+                    user_id=user_id,
+                    scheme_id=session.scheme_id,
+                    document_type=doc_type,
+                    source="digilocker",
+                    mime_type="application/json",
+                    digilocker_session_id=session.sandbox_session_id,
+                    digilocker_document_reference=f"{session.sandbox_session_id}:{sandbox_dt}",
+                    issuer_name=str((raw or {}).get("issuer") or "DigiLocker Issuer"),
+                    status="manual_review",
+                    verification_status="received",
+                    extracted_data=extracted,
+                    retrieved_at=_utcnow(),
+                )
+            )
+            session.retrieved_doc_types = sorted({*(session.retrieved_doc_types or []), doc_type})
+            self._sessions.update(session)
+            retrieved.append(UserDocumentResponse.model_validate(doc))
+
+        return RetrieveDigiLockerDocumentsResponse(
+            session_id=session.id,
+            sandbox_session_id=session.sandbox_session_id,
+            retrieved=retrieved,
+            skipped_already_retrieved=skipped_dup,
+            skipped_unconsented_or_unsupported=skipped_invalid,
+        )
+
+    def list_documents(self, user_id: str, scheme_id: Optional[str] = None) -> list[UserDocumentResponse]:
+        return [
+            UserDocumentResponse.model_validate(d)
+            for d in self._docs.list_for_user(user_id, scheme_id=scheme_id)
+        ]
+
+    def delete_document(self, user_id: str, document_id: str) -> None:
+        doc = self._docs.get_by_id(document_id)
+        if doc is None:
+            raise DocumentNotFoundError()
+        if doc.user_id != user_id:
+            raise OwnershipViolationError()
+        self._docs.soft_delete(doc)

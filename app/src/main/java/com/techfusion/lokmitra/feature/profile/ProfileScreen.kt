@@ -56,6 +56,7 @@ import com.techfusion.lokmitra.domain.model.ThemePreference
 @Composable
 fun ProfileRoute(
     onSignedOut: () -> Unit,
+    onConnectDigiLocker: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -132,6 +133,24 @@ fun ProfileRoute(
                         Spacer(Modifier.width(6.dp))
                         Text("Edit Profile")
                     }
+                }
+            }
+
+            LokMitraCard(modifier = Modifier.fillMaxWidth()) {
+                Text("DigiLocker / Aadhaar e-KYC", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Retrieve consented Aadhaar, PAN, or Driving Licence documents safely via Sandbox DigiLocker.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onConnectDigiLocker,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Connect DigiLocker")
                 }
             }
 

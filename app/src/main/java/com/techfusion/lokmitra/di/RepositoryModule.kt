@@ -1,14 +1,18 @@
 package com.techfusion.lokmitra.di
 
+import com.techfusion.lokmitra.core.security.DigiLockerSessionStore
+import com.techfusion.lokmitra.core.security.KeystoreDigiLockerSessionStore
 import com.techfusion.lokmitra.data.remote.firebase.FirebaseProfileSyncContract
 import com.techfusion.lokmitra.data.remote.firebase.FirestoreProfileSync
 import com.techfusion.lokmitra.data.repository.FirebaseAuthRepository
+import com.techfusion.lokmitra.data.repository.HybridDocumentsRepositoryImpl
 import com.techfusion.lokmitra.data.repository.LocalProfileRepository
 import com.techfusion.lokmitra.data.repository.SchemeDashboardRepository
 import com.techfusion.lokmitra.data.repository.SchemesRepositoryImpl
 import com.techfusion.lokmitra.data.repository.UserPreferencesRepositoryImpl
 import com.techfusion.lokmitra.domain.repository.AuthRepository
 import com.techfusion.lokmitra.domain.repository.DashboardRepository
+import com.techfusion.lokmitra.domain.repository.HybridDocumentsRepository
 import com.techfusion.lokmitra.domain.repository.ProfileRepository
 import com.techfusion.lokmitra.domain.repository.SchemesRepository
 import com.techfusion.lokmitra.domain.repository.UserPreferencesRepository
@@ -57,4 +61,16 @@ abstract class RepositoryModule {
     abstract fun bindDashboardRepository(
         impl: SchemeDashboardRepository
     ): DashboardRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHybridDocumentsRepository(
+        impl: HybridDocumentsRepositoryImpl
+    ): HybridDocumentsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDigiLockerSessionStore(
+        impl: KeystoreDigiLockerSessionStore
+    ): DigiLockerSessionStore
 }
