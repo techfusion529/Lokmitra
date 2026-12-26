@@ -1,0 +1,371 @@
+"""High-level Sarvam AI translation, transliteration, UI caching & usage telemetry service."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from typing import Any, Optional
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.integrations.sarvam.client import SarvamClient
+from app.integrations.sarvam.exceptions import SarvamError
+from app.integrations.sarvam.languages import detect_indic_script_bcp47, resolve_language
+from app.integrations.sarvam.translate import SarvamTranslateService, TranslationResult
+from app.models.sarvam_cache import (
+    SarvamUsageLog,
+    SchemeTranslationCache,
+    TransliterationCache,
+    UiStringTranslationCache,
+)
+
+
+class SarvamService:
+    """Coordinates Sarvam AI multilingual services with persistent caching and zero-PII telemetry."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        db: Session,
+        client: Optional[SarvamClient] = None,
+    ) -> None:
+        self._settings = settings
+        self._db = db
+        self._client = client or SarvamClient(settings)
+        self.translator = SarvamTranslateService(settings, self._client)
+
+    @property
+    def is_configured(self) -> bool:
+        return self._client.is_configured
+
+    def _record_usage(
+        self,
+        product: str,
+        model: str,
+        language_code: str,
+        outcome: str,
+        started_at: float,
+    ) -> None:
+        latency_ms = max(0, int((time.perf_counter() - started_at) * 1000))
+        try:
+            self._db.add(
+                SarvamUsageLog(
+                    product=product,
+                    model=model,
+                    language_code=language_code,
+                    outcome=outcome,
+                    latency_ms=latency_ms,
+                )
+            )
+            self._db.commit()
+        except Exception:
+            self._db.rollback()
+
+    async def transliterate_to_latin_cached(self, text: str) -> str:
+        cleaned = (text or "").strip()
+        detected = detect_indic_script_bcp47(cleaned)
+        if not detected:
+            return cleaned
+        cache_key = hashlib.sha256(f"{detected}:{cleaned}".encode("utf-8")).hexdigest()
+        cached = self._db.get(TransliterationCache, cache_key)
+        if cached is not None:
+            return cached.transliterated_text
+        if not self.is_configured:
+            return cleaned
+        t0 = time.perf_counter()
+        try:
+            body = await self._client.post_json(
+                "/transliterate",
+                {
+                    "input": cleaned[:160],
+                    "source_language_code": detected,
+                    "target_language_code": "en-IN",
+                },
+            )
+            out = str(body.get("transliterated_text") or cleaned).strip()
+            self._db.add(
+                TransliterationCache(
+                    input_hash=cache_key,
+                    source_language_code=detected,
+                    transliterated_text=out[:256],
+                    provider="sarvam_mayura",
+                )
+            )
+            try:
+                self._db.commit()
+            except Exception:
+                self._db.rollback()
+            self._record_usage("mayura_transliterate", self._settings.SARVAM_TRANSLATE_MODEL, detected, "success", t0)
+            return out
+        except SarvamError:
+            self._record_usage("mayura_transliterate", self._settings.SARVAM_TRANSLATE_MODEL, detected, "error", t0)
+            return cleaned
+
+    async def translate_text(
+        self,
+        text: str,
+        target_language_code: str,
+        source_language_code: str = "en-IN",
+        official: bool = False,
+        mode: str = "modern-colloquial",
+    ) -> TranslationResult:
+        t0 = time.perf_counter()
+        try:
+            if official:
+                res = await self.translator.translate_official(
+                    text=text,
+                    target_language_code=target_language_code,
+                    source_language_code=source_language_code,
+                )
+            else:
+                res = await self.translator.translate_conversational(
+                    text=text,
+                    target_language_code=target_language_code,
+                    source_language_code=source_language_code,
+                    mode=mode,
+                )
+            self._record_usage(res.provider, res.model, res.target_language_code, "success", t0)
+            return res
+        except SarvamError:
+            self._record_usage("sarvam_translate", self._settings.SARVAM_FORMAL_TRANSLATE_MODEL, target_language_code, "error", t0)
+            raise
+
+    async def translate_scheme_payload(
+        self,
+        scheme_id: str,
+        language_code: str,
+        fields: dict[str, Any],
+    ) -> dict[str, Any]:
+        spec = resolve_language(language_code)
+        if spec.iso_code == "en" or not self.is_configured:
+            return fields
+
+        stmt = select(SchemeTranslationCache).where(
+            SchemeTranslationCache.scheme_id == scheme_id,
+            SchemeTranslationCache.language_code == spec.bcp47_code,
+        )
+        cached = self._db.execute(stmt).scalar_one_or_none()
+        if cached is not None:
+            try:
+                loaded = json.loads(cached.payload_json)
+                if isinstance(loaded, dict):
+                    return {**fields, **loaded}
+            except ValueError:
+                pass
+
+        translated_fields: dict[str, Any] = {}
+        t0 = time.perf_counter()
+        try:
+            for key, value in fields.items():
+                if isinstance(value, str) and value.strip():
+                    res = await self.translator.translate_official(
+                        text=value,
+                        target_language_code=spec.bcp47_code,
+                        source_language_code="en-IN",
+                    )
+                    translated_fields[key] = res.translated_text
+                elif isinstance(value, list) and all(isinstance(v, str) for v in value):
+                    out_list: list[str] = []
+                    for item in value:
+                        if item.strip():
+                            res = await self.translator.translate_official(
+                                text=item,
+                                target_language_code=spec.bcp47_code,
+                                source_language_code="en-IN",
+                            )
+                            out_list.append(res.translated_text)
+                        else:
+                            out_list.append(item)
+                    translated_fields[key] = out_list
+
+            self._db.add(
+                SchemeTranslationCache(
+                    scheme_id=scheme_id,
+                    language_code=spec.bcp47_code,
+                    payload_json=json.dumps(translated_fields, ensure_ascii=False),
+                    provider="sarvam_translate",
+                )
+            )
+            try:
+                self._db.commit()
+            except Exception:
+                self._db.rollback()
+            self._record_usage(
+                "sarvam_translate",
+                self._settings.SARVAM_FORMAL_TRANSLATE_MODEL,
+                spec.bcp47_code,
+                "success",
+                t0,
+            )
+            return {**fields, **translated_fields}
+        except SarvamError:
+            self._db.rollback()
+            self._record_usage(
+                "sarvam_translate",
+                self._settings.SARVAM_FORMAL_TRANSLATE_MODEL,
+                spec.bcp47_code,
+                "error",
+                t0,
+            )
+            return fields
+
+    async def translate_ui_strings_batch(
+        self,
+        language_code: str,
+        strings: dict[str, str],
+    ) -> dict[str, str]:
+        """One-time cached translation of static UI strings using separator batching."""
+        spec = resolve_language(language_code)
+        if spec.iso_code == "en" or not strings:
+            return dict(strings)
+
+        existing_rows = self._db.execute(
+            select(UiStringTranslationCache).where(
+                UiStringTranslationCache.language_code == spec.bcp47_code
+            )
+        ).scalars().all()
+        cached_map = {row.string_key: row.translated_text for row in existing_rows}
+
+        result: dict[str, str] = {}
+        missing: list[tuple[str, str]] = []
+        for k, v in strings.items():
+            if k in cached_map and cached_map[k].strip():
+                result[k] = cached_map[k]
+            elif v.strip():
+                missing.append((k, v))
+            else:
+                result[k] = v
+
+        if not missing or not self.is_configured:
+            for k, v in missing:
+                result[k] = v
+            return result
+
+        sep = "\n|||\n"
+        chunks: list[list[tuple[str, str]]] = []
+        current_chunk: list[tuple[str, str]] = []
+        current_len = 0
+        for item in missing:
+            add_len = len(item[1]) + len(sep)
+            if current_chunk and current_len + add_len > 1400:
+                chunks.append(current_chunk)
+                current_chunk = [item]
+                current_len = len(item[1])
+            else:
+                current_chunk.append(item)
+                current_len += add_len
+        if current_chunk:
+            chunks.append(current_chunk)
+
+        t0 = time.perf_counter()
+        try:
+            for chunk in chunks:
+                joined = sep.join(val for _, val in chunk)
+                tr = await self.translator.translate_official(
+                    text=joined,
+                    target_language_code=spec.bcp47_code,
+                    source_language_code="en-IN",
+                )
+                parts = [p.strip() for p in tr.translated_text.split("|||")]
+                if len(parts) == len(chunk):
+                    pairs = [(chunk[i][0], parts[i] or chunk[i][1]) for i in range(len(chunk))]
+                else:
+                    pairs = []
+                    for key, orig_val in chunk:
+                        single = await self.translator.translate_official(
+                            text=orig_val,
+                            target_language_code=spec.bcp47_code,
+                            source_language_code="en-IN",
+                        )
+                        pairs.append((key, single.translated_text or orig_val))
+
+                for key, translated in pairs:
+                    result[key] = translated
+                    self._db.add(
+                        UiStringTranslationCache(
+                            language_code=spec.bcp47_code,
+                            string_key=key,
+                            translated_text=translated,
+                            provider="sarvam_translate",
+                        )
+                    )
+            self._db.commit()
+            self._record_usage("sarvam_translate_ui", self._settings.SARVAM_FORMAL_TRANSLATE_MODEL, spec.bcp47_code, "success", t0)
+        except Exception:
+            self._db.rollback()
+            for k, v in missing:
+                result.setdefault(k, v)
+            self._record_usage("sarvam_translate_ui", self._settings.SARVAM_FORMAL_TRANSLATE_MODEL, spec.bcp47_code, "error", t0)
+
+        return result
+
+    async def transliterate_to_language_cached(self, text: str, target_language_code: str) -> str:
+        """Transliterate dynamic names/cities into the citizen's selected script with SHA-256 caching."""
+        cleaned = (text or "").strip()
+        spec = resolve_language(target_language_code)
+        if not cleaned or spec.iso_code == "en":
+            return cleaned
+
+        cache_key = hashlib.sha256(f"en-IN->{spec.bcp47_code}:{cleaned}".encode("utf-8")).hexdigest()
+        cached = self._db.get(TransliterationCache, cache_key)
+        if cached is not None:
+            return cached.transliterated_text
+        if not self.is_configured:
+            return cleaned
+
+        t0 = time.perf_counter()
+        try:
+            body = await self._client.post_json(
+                "/transliterate",
+                {
+                    "input": cleaned[:160],
+                    "source_language_code": "en-IN",
+                    "target_language_code": spec.bcp47_code,
+                },
+            )
+            out = str(body.get("transliterated_text") or cleaned).strip()
+            self._db.add(
+                TransliterationCache(
+                    input_hash=cache_key,
+                    source_language_code=spec.bcp47_code,
+                    transliterated_text=out[:256],
+                    provider="sarvam_mayura",
+                )
+            )
+            try:
+                self._db.commit()
+            except Exception:
+                self._db.rollback()
+            self._record_usage("mayura_transliterate", self._settings.SARVAM_TRANSLATE_MODEL, spec.bcp47_code, "success", t0)
+            return out
+        except SarvamError:
+            self._record_usage("mayura_transliterate", self._settings.SARVAM_TRANSLATE_MODEL, spec.bcp47_code, "error", t0)
+            return cleaned
+
+    def usage_summary(self) -> dict[str, Any]:
+        rows = self._db.execute(
+            select(
+                SarvamUsageLog.product,
+                SarvamUsageLog.outcome,
+                func.count(SarvamUsageLog.id),
+            ).group_by(SarvamUsageLog.product, SarvamUsageLog.outcome)
+        ).all()
+        counts: dict[str, dict[str, int]] = {}
+        for product, outcome, cnt in rows:
+            counts.setdefault(str(product), {})[str(outcome)] = int(cnt)
+        cached_translations = self._db.execute(
+            select(func.count(SchemeTranslationCache.id))
+        ).scalar_one()
+        return {
+            "configured": self.is_configured,
+            "active_products": self._settings.active_sarvam_products,
+            "models": {
+                "translate_conversational": self._settings.SARVAM_TRANSLATE_MODEL,
+                "translate_official": self._settings.SARVAM_FORMAL_TRANSLATE_MODEL,
+            },
+            "cached_scheme_translations": int(cached_translations or 0),
+            "usage_counts": counts,
+        }

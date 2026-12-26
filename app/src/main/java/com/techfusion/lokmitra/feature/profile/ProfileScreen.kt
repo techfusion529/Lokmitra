@@ -43,8 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.techfusion.lokmitra.core.common.AppLanguage
+import com.techfusion.lokmitra.core.common.rememberSarvamScriptText
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.BadgeTone
+import com.techfusion.lokmitra.core.design.components.LanguageSelectorPill
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
 import com.techfusion.lokmitra.core.design.components.StateDistrictDropdownPair
 import com.techfusion.lokmitra.core.design.components.StatusBadge
@@ -78,7 +80,10 @@ fun ProfileRoute(
             )
 
             val profile = uiState.profile
+            val activeLang = uiState.preferences.preferredLanguage
             if (profile != null) {
+                val localizedName = rememberSarvamScriptText(profile.displayName, activeLang)
+                val localizedLocation = rememberSarvamScriptText("${profile.district}, ${profile.state}", activeLang)
                 LokMitraCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -98,9 +103,9 @@ fun ProfileRoute(
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(profile.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(localizedName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(
-                                "${profile.district}, ${profile.state}",
+                                localizedLocation,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -152,24 +157,18 @@ fun ProfileRoute(
             }
 
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Preferred Language", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(AppLanguage.ENGLISH, AppLanguage.HINDI).forEach { lang ->
-                        val selected = uiState.preferences.preferredLanguage == lang
-                        OutlinedButton(
-                            onClick = { viewModel.selectLanguage(lang) },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(lang.nativeName)
-                        }
-                    }
-                }
+                Text("Preferred Language (23 Indic Languages)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Powered by Sarvam AI · mayura:v1 & sarvam-translate:v1",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(10.dp))
+                LanguageSelectorPill(
+                    selectedLanguage = uiState.preferences.preferredLanguage,
+                    onLanguageSelected = viewModel::selectLanguage
+                )
             }
 
             OutlinedButton(
