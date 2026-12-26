@@ -1,0 +1,140 @@
+rules_version = '2';
+
+// ============================================================================
+// Assumed Data Model
+// ============================================================================
+//
+// Collection: users
+// Document ID: {uid} (must match request.auth.uid)
+// Fields:
+//   - uid: string (required, immutable, == request.auth.uid, max 128 chars)
+//   - displayName: string (required, 1..80 chars)
+//   - state: string (required, 1..60 chars)
+//   - district: string (required, 1..60 chars)
+//   - email: string (optional, valid email format, 3..160 chars)
+//   - preferredLanguage: string (required, 'en' or 'hi')
+//   - themePreference: string (required, 'SYSTEM', 'LIGHT', or 'DARK')
+//   - voiceConsentAccepted: bool (required)
+//   - documentConsentAccepted: bool (required)
+//   - applicationAlertsEnabled: bool (required)
+//   - documentRemindersEnabled: bool (required)
+//   - schemeRecommendationsEnabled: bool (required)
+//   - authMode: string (required, 'LOCAL_GUEST', 'LINKED_ACCOUNT', or 'FIREBASE_AUTHENTICATED')
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Note: Aadhaar numbers, OTPs, and government portal passwords are never stored.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 160 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalEmail() {
+      return !('email' in request.resource.data) ||
+        isValidEmail(request.resource.data.email);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUserProfile(userId) {
+      return hasRequiredFields([
+          'uid',
+          'displayName',
+          'state',
+          'district',
+          'preferredLanguage',
+          'themePreference',
+          'voiceConsentAccepted',
+          'documentConsentAccepted',
+          'applicationAlertsEnabled',
+          'documentRemindersEnabled',
+          'schemeRecommendationsEnabled',
+          'authMode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'uid',
+          'displayName',
+          'state',
+          'district',
+          'email',
+          'preferredLanguage',
+          'themePreference',
+          'voiceConsentAccepted',
+          'documentConsentAccepted',
+          'applicationAlertsEnabled',
+          'documentRemindersEnabled',
+          'schemeRecommendationsEnabled',
+          'authMode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        request.resource.data.uid is string &&
+        request.resource.data.uid == userId &&
+        request.resource.data.uid.size() <= 128 &&
+        validStringLength('displayName', 1, 80) &&
+        validStringLength('state', 1, 60) &&
+        validStringLength('district', 1, 60) &&
+        isValidOptionalEmail() &&
+        request.resource.data.preferredLanguage in ['en', 'hi'] &&
+        request.resource.data.themePreference in ['SYSTEM', 'LIGHT', 'DARK'] &&
+        request.resource.data.voiceConsentAccepted is bool &&
+        request.resource.data.documentConsentAccepted is bool &&
+        request.resource.data.applicationAlertsEnabled is bool &&
+        request.resource.data.documentRemindersEnabled is bool &&
+        request.resource.data.schemeRecommendationsEnabled is bool &&
+        request.resource.data.authMode in ['LOCAL_GUEST', 'LINKED_ACCOUNT', 'FIREBASE_AUTHENTICATED'] &&
+        request.resource.data.createdAt is timestamp &&
+        request.resource.data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidUserProfile(userId) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidUserProfile(userId) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "626000916054",
+    "project_id": "lokmitra-app-20261221",
+    "storage_bucket": "lokmitra-app-20261221.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:626000916054:android:b7dff58e06a7ac0ab395f7",
+        "android_client_info": {
+          "package_name": "com.techfusion.lokmitra"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "626000916054-0c03k381cou43u20fh9ivbg3can57cpm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.techfusion.lokmitra",
+            "certificate_hash": "685a4f988f4d591e3e140cf6c7cc738aa2d3f3f9"
+          }
+        },
+        {
+          "client_id": "626000916054-pb6bvln9luulkimlkj2d5j15iqqb67j9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaekupp2gUFlFUiNyHwLkAKIwgqIasuys"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "626000916054-pb6bvln9luulkimlkj2d5j15iqqb67j9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
