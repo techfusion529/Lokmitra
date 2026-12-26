@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LokMitra</string>
+    <string name="tagline">Speak in your language. Know what you qualify for. Apply with confidence.</string>
+    <string name="splash_badge">Citizen Benefits Assistant</string>
+    <string name="splash_loading">Preparing your benefits companion…</string>
+
+    <!-- Languages -->
+    <string name="lang_english">English</string>
+    <string name="lang_hindi">हिन्दी (Hindi)</string>
+    <string name="lang_short_en">EN</string>
+    <string name="lang_short_hi">हिं</string>
+    <string name="lang_more_coming">Bengali, Tamil, Kannada and more Indian languages coming soon</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_get_started">Get Started</string>
+
+    <string name="onboarding_step1_title">Your voice-first guide to welfare schemes</string>
+    <string name="onboarding_step1_subtitle">Discover Central and State benefits, check transparent criterion-by-criterion eligibility, upload documents, and track applications in one place.</string>
+    <string name="onboarding_feature_voice_title">Natural Voice Guidance</string>
+    <string name="onboarding_feature_voice_desc">Ask questions naturally by voice or text and understand exactly why a scheme fits your household.</string>
+    <string name="onboarding_feature_eligibility_title">Transparent Eligibility</string>
+    <string name="onboarding_feature_eligibility_desc">See every rule checked clearly—missing documents are never treated as automatic rejection.</string>
+    <string name="onboarding_feature_track_title">Guided Applications</string>
+    <string name="onboarding_feature_track_desc">Upload documents securely and resume your benefit journey anytime without starting over.</string>
+
+    <string name="onboarding_step2_title">Choose your preferred language</string>
+    <string name="onboarding_step2_subtitle">LokMitra speaks and displays guidance in your chosen language. You can switch anytime from the home bar.</string>
+
+    <string name="onboarding_step3_title">Permissions &amp; Privacy Consent</string>
+    <string name="onboarding_step3_subtitle">We explain why each permission is needed before asking. LokMitra only collects information required to assist your benefit journey.</string>
+    <string name="onboarding_perm_mic_title">Microphone Access</string>
+    <string name="onboarding_perm_mic_desc">Used only when you tap Talk to LokMitra for real-time voice conversations. You can always mute or use text input instead.</string>
+    <string name="onboarding_perm_mic_grant">Allow Microphone</string>
+    <string name="onboarding_perm_mic_granted">Microphone allowed</string>
+    <string name="onboarding_perm_mic_denied">Microphone declined — text input remains available</string>
+    <string name="onboarding_perm_doc_title">Document Picker Access</string>
+    <string name="onboarding_perm_doc_desc">Uses Android\'s secure system picker only for the PDFs or photos you explicitly select for verification.</string>
+    <string name="onboarding_privacy_promise">Privacy Guarantee: LokMitra never asks for or stores OTPs or government portal passwords.</string>
+    <string name="onboarding_consent_voice">I consent to voice audio being processed for scheme discovery and assistance.</string>
+    <string name="onboarding_consent_docs">I consent to uploaded documents being processed for field extraction and eligibility checks.</string>
+    <string name="onboarding_consent_required_hint">Please accept both consent items to continue.</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_applications">Applications</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Home Dashboard -->
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_talk_title">Talk to LokMitra</string>
+    <string name="home_talk_subtitle">Ask about schemes, check eligibility criteria, or get step-by-step application help.</string>
+    <string name="home_talk_cta">Start Voice Assistant</string>
+    <string name="home_prompt_farmer">Farmer support</string>
+    <string name="home_prompt_health">Family health cover</string>
+    <string name="home_prompt_scholarship">Student scholarships</string>
+
+    <string name="home_section_pending">Pending Actions</string>
+    <string name="home_section_discover">Discover Schemes</string>
+    <string name="home_section_recommended">Recommended for You</string>
+    <string name="home_section_applications">Active Applications</string>
+    <string name="home_section_activity">Recent Activity</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_next_step_label">Next:</string>
+    <string name="home_ref_prefix">Ref:</string>
+    <string name="home_steps_progress">%1$d of %2$d steps</string>
+    <string name="home_jurisdiction_central">Central Govt</string>
+    <string name="home_jurisdiction_state">State Govt</string>
+
+    <!-- Common states -->
+    <string name="state_loading">Loading your benefits dashboard…</string>
+    <string name="state_error_title">Could not load dashboard</string>
+    <string name="state_retry">Try Again</string>
+    <string name="state_empty_title">Nothing here yet</string>
+    <string name="state_empty_subtitle">Check back soon or talk to LokMitra to explore schemes.</string>
+
+    <!-- Phase placeholders -->
+    <string name="placeholder_voice_title">Voice Assistant (Phase 2)</string>
+    <string name="placeholder_voice_desc">The animated Gemini Live-inspired orb, live transcript, language switcher, text fallback, and LiveKit voice module will be built in the next phase.</string>
+    <string name="placeholder_discover_title">Scheme Discovery (Phase 3)</string>
+    <string name="placeholder_discover_desc">Search, Central/State filters, state selector, scheme details, and criterion-by-criterion eligibility assessment will arrive in Phase 3.</string>
+    <string name="placeholder_applications_title">My Applications &amp; Documents (Phase 4)</string>
+    <string name="placeholder_applications_desc">Track ongoing benefit journeys, resume workflows without duplicates, and upload/verify PDFs and images in Phase 4.</string>
+    <string name="placeholder_profile_title">Profile &amp; Settings (Phase 5)</string>
+    <string name="placeholder_profile_desc">Manage citizen profile, language, notifications, privacy consent, and logout in Phase 5.</string>
+    <string name="placeholder_back_home">Back to Home</string>
+
+    <!-- Profile & Settings -->
+    <string name="profile_title">Profile &amp; Settings</string>
+    <string name="profile_edit">Edit Profile</string>
+    <string name="profile_sign_in">Link Account</string>
+    <string name="profile_auth_guest">Local Citizen Session</string>
+    <string name="profile_auth_linked">Linked Citizen Account</string>
+    <string name="profile_auth_firebase">Verified Account</string>
+    <string name="profile_sync_local">Saved on Device</string>
+    <string name="profile_sync_cloud">Synced to Cloud</string>
+    <string name="profile_location_label">%1$s, %2$s</string>
+
+    <string name="profile_section_appearance">Appearance &amp; Theme</string>
+    <string name="profile_theme_system">System</string>
+    <string name="profile_theme_light">Light</string>
+    <string name="profile_theme_dark">Dark</string>
+
+    <string name="profile_section_language">Preferred Language</string>
+    <string name="profile_section_notifications">Notification Preferences</string>
+    <string name="profile_notif_applications">Application workflow updates</string>
+    <string name="profile_notif_applications_desc">Get notified when a benefit step or review status changes.</string>
+    <string name="profile_notif_documents">Document verification alerts</string>
+    <string name="profile_notif_documents_desc">Reminders when a scan is unreadable or needs re-upload.</string>
+    <string name="profile_notif_schemes">Recommended scheme alerts</string>
+    <string name="profile_notif_schemes_desc">Updates about new Central and State schemes matching your profile.</string>
+
+    <string name="profile_section_privacy">Privacy &amp; Consent Management</string>
+    <string name="profile_privacy_voice">Voice assistant processing</string>
+    <string name="profile_privacy_document">Document extraction &amp; checks</string>
+    <string name="profile_privacy_note">LokMitra collects only necessary profile fields and never asks for or stores OTPs or government portal passwords.</string>
+
+    <string name="profile_section_support">Help &amp; Support</string>
+    <string name="profile_help_title">Help, FAQs &amp; Assessment Disclaimer</string>
+    <string name="profile_help_subtitle">How eligibility assessments and document verification work</string>
+    <string name="profile_help_body">• Eligibility results are transparent assessments based on scheme criteria, not official government approval.\n\n• Missing documents are marked as needing verification, never as automatic rejection.\n\n• OCR extracts fields for convenience and does not alone prove document authenticity.</string>
+    <string name="profile_close">Close</string>
+
+    <string name="profile_logout">Log Out</string>
+    <string name="profile_logout_title">Log out of LokMitra?</string>
+    <string name="profile_logout_message">You will be signed out and returned to the welcome screen. Your language and theme preferences stay saved.</string>
+    <string name="profile_cancel">Cancel</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_sign_in_submit">Save &amp; Link Account</string>
+
+    <string name="profile_field_name">Full Name</string>
+    <string name="profile_field_email">Email Address (optional)</string>
+    <string name="profile_field_email_required">Email Address</string>
+    <string name="profile_field_state">State / UT</string>
+    <string name="profile_field_district">District</string>
+    <string name="profile_saved_message">Profile updated</string>
+    <string name="profile_linked_message">Citizen account linked</string>
+    <string name="profile_validation_error">Please enter valid name, state, and district.</string>
+    <string name="profile_email_validation_error">Please enter a valid email address.</string>
+
+    <!-- Interactive Home Layouts -->
+    <string name="home_stat_pending">%1$d Pending</string>
+    <string name="home_stat_recommended">%1$d Matched</string>
+    <string name="home_stat_applications">%1$d Active</string>
+    <string name="home_filter_all">All</string>
+    <string name="home_filter_agriculture">Agriculture</string>
+    <string name="home_filter_health">Healthcare</string>
+    <string name="home_filter_social">Social Security</string>
+    <string name="home_filter_education">Education</string>
+    <string name="home_scheme_benefits_label">Key Benefits</string>
+    <string name="home_scheme_eligibility_label">Eligibility Overview</string>
+    <string name="home_ask_about_scheme">Ask LokMitra About This Scheme</string>
+    <string name="home_pending_docs_label">Pending Documents:</string>
+    <string name="home_resume_journey">Resume Journey</string>
+    <string name="home_saved_scheme">Saved to bookmarks</string>
+    <string name="home_unsaved_scheme">Removed from bookmarks</string>
+
+    <!-- Firebase Auth & DigiLocker Info -->
+    <string name="auth_google_continue">Continue with Google</string>
+    <string name="auth_or_email">or use Email &amp; Password</string>
+    <string name="auth_tab_sign_in">Sign In</string>
+    <string name="auth_tab_create">Create Account</string>
+    <string name="auth_field_password">Password (min 6 chars)</string>
+    <string name="auth_password_validation_error">Password must be at least 6 characters.</string>
+    <string name="auth_submit_sign_in">Sign In with Email</string>
+    <string name="auth_submit_create">Create Citizen Account</string>
+    <string name="auth_digilocker_title">DigiLocker / Aadhaar e-KYC</string>
+    <string name="auth_digilocker_badge">Verified</string>
+    <string name="auth_digilocker_desc">Connect your DigiLocker account to verify identity documents safely. LokMitra never stores your Aadhaar number or OTPs.</string>
+    <string name="auth_error_generic">Authentication failed. Please check your details and network.</string>
+
+    <!-- DigiLocker Connection -->
+    <string name="digilocker_status_connected">Connected</string>
+    <string name="digilocker_status_connecting">Authorizing…</string>
+    <string name="digilocker_status_not_connected">Not Connected</string>
+    <string name="digilocker_status_error">Needs Retry</string>
+    <string name="digilocker_mode_live">Official DigiLocker</string>
+    <string name="digilocker_mode_sandbox">Preview Mode</string>
+    <string name="digilocker_connect_cta">Connect DigiLocker</string>
+    <string name="digilocker_connecting_cta">Connecting to DigiLocker…</string>
+    <string name="digilocker_refresh_cta">Refresh Docs</string>
+    <string name="digilocker_disconnect_cta">Disconnect</string>
+    <string name="digilocker_sync_location_cta">Sync Profile Location</string>
+    <string name="digilocker_issued_docs_title">Issued DigiLocker Documents (%1$d)</string>
+    <string name="digilocker_connected_msg">DigiLocker connected &amp; documents synced</string>
+    <string name="digilocker_disconnected_msg">DigiLocker disconnected cleanly</string>
+    <string name="digilocker_consent_title">Connect DigiLocker</string>
+    <string name="digilocker_consent_body">Allow LokMitra to securely verify supported documents you choose from DigiLocker (Aadhaar, PAN, Driving Licence). Your Aadhaar number and OTPs are never stored.</string>
+    <string name="digilocker_consent_confirm">Authorize &amp; Connect</string>
+    <string name="digilocker_verified_badge">DigiLocker Verified</string>
+    <string name="digilocker_status_in_review">In Review</string>
+    <string name="digilocker_status_needs_check">Needs Check</string>
+    <string name="doc_title_aadhaar">Aadhaar Card</string>
+    <string name="doc_title_pan">PAN Card</string>
+    <string name="doc_title_dl">Driving Licence</string>
+    <string name="doc_issuer_digilocker">DigiLocker Issuer</string>
+    <string name="digilocker_connected_summary">Verified for %1$s • %2$s, %3$s</string>
+
+    <!-- Scheme Discovery -->
+    <string name="discover_title">Discover Schemes</string>
+    <string name="discover_subtitle">Central &amp; State welfare schemes tailored to your location</string>
+    <string name="discover_location_banner">%1$s, %2$s</string>
+    <string name="discover_location_hint">Showing Central + State schemes for your district</string>
+    <string name="discover_change_location">Change</string>
+    <string name="discover_search_hint">Search scheme, ministry, or benefit…</string>
+    <string name="discover_filter_all_count">All (%1$d)</string>
+    <string name="discover_filter_central_count">Central (%1$d)</string>
+    <string name="discover_filter_state_count">State (%1$d)</string>
+    <string name="discover_filter_housing">Housing</string>
+    <string name="discover_filter_women">Women &amp; Child</string>
+    <string name="discover_source_backend">Verified Source</string>
+    <string name="discover_source_curated">Scheme Directory</string>
+    <string name="discover_docs_ready_banner">DigiLocker connected: %1$d issued docs matched for eligibility checks</string>
+    <string name="discover_docs_connect_prompt">Connect DigiLocker in Profile to auto-match required scheme certificates.</string>
+    <string name="discover_required_docs_label">Required Documents</string>
+    <string name="discover_view_details">Official Details</string>
+    <string name="discover_open_portal">Open Official Portal</string>
+    <string name="discover_conditions_label">Eligibility Conditions</string>
+    <string name="discover_steps_label">How to Apply</string>
+    <string name="discover_official_source_tag">Official Source Information</string>
+    <string name="discover_last_verified">Last verified: %1$s</string>
+    <string name="discover_change_location_title">Select State &amp; District</string>
+    <string name="discover_save_to_profile_label">Also update my saved profile location</string>
+    <string name="discover_apply_location">Fetch Schemes</string>
+    <string name="discover_empty_title">No matching schemes found</string>
+    <string name="discover_empty_desc">Try clearing search keywords or switching filters to view all Central and State benefits.</string>
+
+    <!-- Voice Assistant -->
+    <string name="voice_title">LokMitra Live</string>
+    <string name="voice_state_idle">Tap orb or mic to start</string>
+    <string name="voice_state_connecting">Connecting voice agent…</string>
+    <string name="voice_state_listening">Listening…</string>
+    <string name="voice_state_thinking">Checking scheme eligibility…</string>
+    <string name="voice_state_speaking">Speaking • Tap orb to interrupt</string>
+    <string name="voice_state_paused">Microphone muted</string>
+    <string name="voice_state_permission">Microphone needed for voice</string>
+    <string name="voice_state_error">Voice issue • Text input ready</string>
+    <string name="voice_provider_openrouter">OpenRouter Free</string>
+    <string name="voice_provider_nvidia">NVIDIA NIM Free</string>
+    <string name="voice_provider_livekit">LiveKit WebRTC</string>
+    <string name="voice_provider_fallback">On-Device Fallback</string>
+    <string name="voice_interrupt_cta">Interrupt</string>
+    <string name="voice_mute_cd">Mute microphone</string>
+    <string name="voice_unmute_cd">Unmute microphone</string>
+    <string name="voice_end_cta">End</string>
+    <string name="voice_type_hint">Type a question in English or Hindi…</string>
+    <string name="voice_send_cd">Send message</string>
+    <string name="voice_allow_mic_cta">Allow Mic</string>
+    <string name="voice_privacy_pill">Privacy: %1$s</string>
+    <string name="voice_privacy_sheet_title">Minimal Context &amp; Privacy</string>
+    <string name="voice_privacy_sheet_desc">Only non-sensitive context is shared with the AI model for eligibility guidance. Aadhaar digits, OTPs, emails, and passwords are never shared.</string>
+    <string name="voice_share_name">Share first name only</string>
+    <string name="voice_share_location">Share State &amp; District</string>
+    <string name="voice_share_age">Share approximate age band</string>
+    <string name="voice_optional_age_label">Optional Age (years, for age criteria)</string>
+    <string name="voice_handsfree_bargein">Auto-interrupt AI when I speak</string>
+    <string name="voice_ai_settings_title">Voice AI Model &amp; Keys</string>
+    <string name="voice_ai_settings_desc">Select OpenRouter Free Tier or NVIDIA NIM Free Tier models. API keys are encrypted with Android Keystore on your device. Without a key, LokMitra uses on-device eligibility fallback.</string>
+    <string name="voice_api_key_label">API Key (stored encrypted locally)</string>
+    <string name="voice_api_key_saved">Encrypted key saved</string>
+    <string name="voice_clear_key">Clear Key</string>
+    <string name="voice_apply_settings">Save Settings</string>
+    <string name="voice_context_preview_label">Active Context Sent to Model:</string>
+
+    <!-- Live DigiLocker OAuth Setup -->
+    <string name="digilocker_live_ready">Live OAuth Ready</string>
+    <string name="digilocker_setup_needed">OAuth Setup Needed</string>
+    <string name="digilocker_configure_cta">Live OAuth Setup</string>
+    <string name="digilocker_setup_title">Configure Live DigiLocker OAuth</string>
+    <string name="digilocker_setup_desc">To log into your real DigiLocker account via MeriPehchaan OAuth 2.0 + PKCE, enter your FastAPI Backend URL or registered DigiLocker Client ID (redirect URI: lokmitra://digilocker/callback).</string>
+    <string name="digilocker_backend_url_label">FastAPI Backend Base URL (optional)</string>
+    <string name="digilocker_client_id_label">MeriPehchaan / API Setu Client ID</string>
+    <string name="digilocker_auth_url_label">DigiLocker Authorize Base URL</string>
+    <string name="digilocker_save_and_connect">Save &amp; Launch Live OAuth</string>
+    <string name="digilocker_try_sandbox">Use Offline Sandbox Preview Instead</string>
+</resources>
