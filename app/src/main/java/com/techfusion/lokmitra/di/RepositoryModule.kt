@@ -4,9 +4,13 @@ import com.techfusion.lokmitra.data.remote.firebase.FirebaseProfileSyncContract
 import com.techfusion.lokmitra.data.remote.firebase.FirestoreProfileSync
 import com.techfusion.lokmitra.data.repository.FirebaseAuthRepository
 import com.techfusion.lokmitra.data.repository.LocalProfileRepository
+import com.techfusion.lokmitra.data.repository.SchemeDashboardRepository
+import com.techfusion.lokmitra.data.repository.SchemesRepositoryImpl
 import com.techfusion.lokmitra.data.repository.UserPreferencesRepositoryImpl
 import com.techfusion.lokmitra.domain.repository.AuthRepository
+import com.techfusion.lokmitra.domain.repository.DashboardRepository
 import com.techfusion.lokmitra.domain.repository.ProfileRepository
+import com.techfusion.lokmitra.domain.repository.SchemesRepository
 import com.techfusion.lokmitra.domain.repository.UserPreferencesRepository
 import dagger.Binds
 import dagger.Module
@@ -41,4 +45,16 @@ abstract class RepositoryModule {
     abstract fun bindFirebaseProfileSync(
         impl: FirestoreProfileSync
     ): FirebaseProfileSyncContract
+
+    @Binds
+    @Singleton
+    abstract fun bindSchemesRepository(
+        impl: SchemesRepositoryImpl
+    ): SchemesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDashboardRepository(
+        impl: SchemeDashboardRepository
+    ): DashboardRepository
 }

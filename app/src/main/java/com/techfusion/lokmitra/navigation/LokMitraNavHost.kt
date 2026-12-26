@@ -34,6 +34,8 @@ import androidx.navigation.compose.rememberNavController
 import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
+import com.techfusion.lokmitra.feature.discovery.DiscoverRoute
+import com.techfusion.lokmitra.feature.home.HomeRoute
 import com.techfusion.lokmitra.feature.onboarding.OnboardingRoute
 import com.techfusion.lokmitra.feature.profile.ProfileRoute
 import com.techfusion.lokmitra.feature.splash.SplashRoute
@@ -101,7 +103,7 @@ fun LokMitraNavHost() {
                             }
                         },
                         onNavigateToHome = {
-                            navController.navigate(LokMitraRoute.Profile) {
+                            navController.navigate(LokMitraRoute.Home) {
                                 popUpTo(LokMitraRoute.Splash) { inclusive = true }
                             }
                         }
@@ -110,17 +112,25 @@ fun LokMitraNavHost() {
                 composable<LokMitraRoute.Onboarding> {
                     OnboardingRoute(
                         onOnboardingComplete = {
-                            navController.navigate(LokMitraRoute.Profile) {
+                            navController.navigate(LokMitraRoute.Home) {
                                 popUpTo(LokMitraRoute.Onboarding) { inclusive = true }
                             }
                         }
                     )
                 }
                 composable<LokMitraRoute.Home> {
-                    MilestonePendingScreen("Home Dashboard", "Delivered in feature branch feat/scheme-discovery.")
+                    HomeRoute(
+                        onOpenDiscover = {
+                            navController.navigate(LokMitraRoute.Discover) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
                 }
                 composable<LokMitraRoute.Discover> {
-                    MilestonePendingScreen("Discover Schemes", "Delivered in feature branch feat/scheme-discovery.")
+                    DiscoverRoute()
                 }
                 composable<LokMitraRoute.Applications> {
                     MilestonePendingScreen("My Applications", "Delivered in feature branch feat/applications-vault.")
