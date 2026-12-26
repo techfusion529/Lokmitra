@@ -2,6 +2,7 @@ package com.techfusion.lokmitra.di
 
 import com.techfusion.lokmitra.core.network.ApiConfig
 import com.techfusion.lokmitra.core.network.AuthInterceptor
+import com.techfusion.lokmitra.core.network.DynamicBackendUrlInterceptor
 import com.techfusion.lokmitra.core.network.LokMitraApiService
 import dagger.Module
 import dagger.Provides
@@ -36,12 +37,14 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(
         apiConfig: ApiConfig,
-        authInterceptor: AuthInterceptor
+        authInterceptor: AuthInterceptor,
+        dynamicBackendUrlInterceptor: DynamicBackendUrlInterceptor
     ): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
             .writeTimeout(25, TimeUnit.SECONDS)
+            .addInterceptor(dynamicBackendUrlInterceptor)
             .addInterceptor(authInterceptor)
 
         if (apiConfig.isDebug) {

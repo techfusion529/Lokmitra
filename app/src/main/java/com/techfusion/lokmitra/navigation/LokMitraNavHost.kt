@@ -31,10 +31,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
 import com.techfusion.lokmitra.feature.discovery.DiscoverRoute
+import com.techfusion.lokmitra.feature.documents.DigiLockerRoute
 import com.techfusion.lokmitra.feature.home.HomeRoute
 import com.techfusion.lokmitra.feature.onboarding.OnboardingRoute
 import com.techfusion.lokmitra.feature.profile.ProfileRoute
@@ -130,7 +132,11 @@ fun LokMitraNavHost() {
                     )
                 }
                 composable<LokMitraRoute.Discover> {
-                    DiscoverRoute()
+                    DiscoverRoute(
+                        onVerifyWithDigiLocker = { schemeId, schemeName ->
+                            navController.navigate(LokMitraRoute.DigiLockerFlow(schemeId, schemeName))
+                        }
+                    )
                 }
                 composable<LokMitraRoute.Applications> {
                     MilestonePendingScreen("My Applications", "Delivered in feature branch feat/applications-vault.")
@@ -141,7 +147,18 @@ fun LokMitraNavHost() {
                             navController.navigate(LokMitraRoute.Onboarding) {
                                 popUpTo(0) { inclusive = true }
                             }
+                        },
+                        onConnectDigiLocker = {
+                            navController.navigate(LokMitraRoute.DigiLockerFlow())
                         }
+                    )
+                }
+                composable<LokMitraRoute.DigiLockerFlow> { entry ->
+                    val args = entry.toRoute<LokMitraRoute.DigiLockerFlow>()
+                    DigiLockerRoute(
+                        schemeId = args.schemeId,
+                        schemeName = args.schemeName,
+                        onBack = { navController.popBackStack() }
                     )
                 }
             }

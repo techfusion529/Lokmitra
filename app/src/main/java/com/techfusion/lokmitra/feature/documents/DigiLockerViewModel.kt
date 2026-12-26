@@ -1,0 +1,137 @@
+package com.techfusion.lokmitra.feature.documents
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.techfusion.lokmitra.data.remote.dto.HybridDigiLockerSessionResponseDto
+import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
+import com.techfusion.lokmitra.domain.repository.HybridDocumentsRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class DigiLockerUiState(
+    val schemeId: String? = null,
+    val schemeName: String = "Identity Verification",
+    val consentGiven: Boolean = false,
+    val isLoading: Boolean = false,
+    val activeSession: HybridDigiLockerSessionResponseDto? = null,
+    val retrievedDocuments: List<UserDocumentDto> = emptyList(),
+    val statusMessage: String? = null,
+    val errorMessage: String? = null
+)
+
+@HiltViewModel
+class DigiLockerViewModel @Inject constructor(
+    private val repository: HybridDocumentsRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(DigiLockerUiState())
+    val uiState: StateFlow<DigiLockerUiState> = _uiState.asStateFlow()
+
+    fun initialize(schemeId: String?, schemeName: String?) {
+        _uiState.update {
+            it.copy(
+                schemeId = schemeId?.takeIf { s -> s.isNotBlank() },
+                schemeName = schemeName?.takeIf { s -> s.isNotBlank() } ?: it.schemeName
+            )
+        }
+        refreshDocuments()
+    }
+
+    fun setConsent(given: Boolean) {
+        _uiState.update { it.copy(consentGiven = given, errorMessage = null) }
+    }
+
+    fun refreshDocuments() {
+        val schemeId = _uiState.value.schemeId
+        viewModelScope.launch {
+            repository.listDocuments(schemeId).onSuccess { docs ->
+                _uiState.update { it.copy(retrievedDocuments = docs.filter { d -> d.source == "digilocker" }) }
+            }
+        }
+    }
+
+    fun startDigiLockerSession(onLaunchPayload: (HybridDigiLockerSessionResponseDto) -> Unit) {
+        val snap = _uiState.value
+        if (!snap.consentGiven) {
+            _uiState.update { it.copy(errorMessage = "Please confirm explicit consent before connecting DigiLocker.") }
+            return
+        }
+        _uiState.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null) }
+        viewModelScope.launch {
+            repository.createDigiLockerSession(
+                schemeId = snap.schemeId,
+                docTypes = listOf("aadhaar", "pan", "driving_licence"),
+                consentGiven = true,
+                flow = "signin"
+            ).fold(
+                onSuccess = { session ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            activeSession = session,
+                            statusMessage = "Complete verification inside DigiLocker, then tap Check Status."
+                        )
+                    }
+                    onLaunchPayload(session)
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = err.message ?: "Unable to connect DigiLocker right now."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun checkStatusAndRetrieve() {
+        val sessionId = _uiState.value.activeSession?.id ?: return
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        viewModelScope.launch {
+            repository.getDigiLockerSessionStatus(sessionId).fold(
+                onSuccess = { updated ->
+                    _uiState.update { it.copy(activeSession = updated) }
+                    if (updated.status == "succeeded") {
+                        retrieveConsented(sessionId)
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                statusMessage = "Status: ${updated.status.replace('_', ' ')}"
+                            )
+                        }
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Status check failed.") }
+                }
+            )
+        }
+    }
+
+    private fun retrieveConsented(sessionId: String) {
+        viewModelScope.launch {
+            repository.retrieveDigiLockerDocuments(sessionId).fold(
+                onSuccess = { result ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            statusMessage = "Retrieved ${result.retrieved.size} consented document(s) from DigiLocker."
+                        )
+                    }
+                    refreshDocuments()
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Retrieval failed.") }
+                }
+            )
+        }
+    }
+}
