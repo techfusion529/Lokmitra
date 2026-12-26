@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">लोकमित्र</string>
+    <string name="tagline">अपनी भाषा में बोलें। जानें आप किसके पात्र हैं। विश्वास के साथ आवेदन करें।</string>
+    <string name="splash_badge">नागरिक सरकारी योजना सहायक</string>
+    <string name="splash_loading">आपका योजना सहायक तैयार हो रहा है…</string>
+
+    <!-- Languages -->
+    <string name="lang_english">English (अंग्रेज़ी)</string>
+    <string name="lang_hindi">हिन्दी</string>
+    <string name="lang_short_en">EN</string>
+    <string name="lang_short_hi">हिं</string>
+    <string name="lang_more_coming">बंगाली, तमिल, कन्नड़ और अन्य भारतीय भाषाएँ जल्द आ रही हैं</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">छोड़ें</string>
+    <string name="onboarding_next">आगे बढ़ें</string>
+    <string name="onboarding_back">पीछे</string>
+    <string name="onboarding_get_started">शुरू करें</string>
+
+    <string name="onboarding_step1_title">सरकारी योजनाओं के लिए आपका आवाज़-आधारित मार्गदर्शक</string>
+    <string name="onboarding_step1_subtitle">केंद्र और राज्य की योजनाएँ खोजें, हर पात्रता शर्त की स्पष्ट जाँच देखें, दस्तावेज़ अपलोड करें और आवेदन की स्थिति ट्रैक करें।</string>
+    <string name="onboarding_feature_voice_title">सरल बोलचाल से सहायता</string>
+    <string name="onboarding_feature_voice_desc">आवाज़ या टेक्स्ट में सवाल पूछें और समझें कि कोई योजना आपके परिवार के लिए उपयुक्त क्यों है।</string>
+    <string name="onboarding_feature_eligibility_title">पारदर्शी पात्रता जाँच</string>
+    <string name="onboarding_feature_eligibility_desc">हर शर्त का स्पष्ट विवरण देखें—दस्तावेज़ की कमी को कभी अस्वीकृति नहीं माना जाता।</string>
+    <string name="onboarding_feature_track_title">आसान आवेदन मार्गदर्शन</string>
+    <string name="onboarding_feature_track_desc">दस्तावेज़ सुरक्षित अपलोड करें और अपनी आवेदन प्रक्रिया कभी भी वहीं से जारी रखें।</string>
+
+    <string name="onboarding_step2_title">अपनी पसंदीदा भाषा चुनें</string>
+    <string name="onboarding_step2_subtitle">लोकमित्र आपकी चुनी हुई भाषा में बात करता है और जानकारी दिखाता है। आप इसे होम स्क्रीन से कभी भी बदल सकते हैं।</string>
+
+    <string name="onboarding_step3_title">अनुमतियाँ और गोपनीयता सहमति</string>
+    <string name="onboarding_step3_subtitle">अनुमति मांगने से पहले हम कारण बताते हैं। लोकमित्र केवल आवश्यक जानकारी ही एकत्र करता है।</string>
+    <string name="onboarding_perm_mic_title">माइक्रोफ़ोन अनुमति</string>
+    <string name="onboarding_perm_mic_desc">केवल तब उपयोग होता है जब आप रीयल-टाइम बातचीत के लिए लोकमित्र से बात करें दबाते हैं। आप कभी भी म्यूट कर सकते हैं या टेक्स्ट का उपयोग कर सकते हैं।</string>
+    <string name="onboarding_perm_mic_grant">माइक्रोफ़ोन की अनुमति दें</string>
+    <string name="onboarding_perm_mic_granted">माइक्रोफ़ोन अनुमति प्राप्त</string>
+    <string name="onboarding_perm_mic_denied">माइक्रोफ़ोन अस्वीकृत — टेक्स्ट इनपुट उपलब्ध रहेगा</string>
+    <string name="onboarding_perm_doc_title">दस्तावेज़ चयनकर्ता</string>
+    <string name="onboarding_perm_doc_desc">सत्यापन के लिए केवल आपके द्वारा चुनी गई PDF या फ़ोटो के लिए Android के सुरक्षित सिस्टम पिकर का उपयोग करता है।</string>
+    <string name="onboarding_privacy_promise">गोपनीयता आश्वासन: लोकमित्र कभी भी आपका OTP या सरकारी पोर्टल पासवर्ड नहीं मांगता और न ही सहेजता है।</string>
+    <string name="onboarding_consent_voice">मैं योजना खोज और सहायता के लिए आवाज़ प्रोसेसिंग की सहमति देता/देती हूँ।</string>
+    <string name="onboarding_consent_docs">मैं जानकारी निकालने और पात्रता जाँच के लिए अपलोड दस्तावेज़ों की प्रोसेसिंग की सहमति देता/देती हूँ।</string>
+    <string name="onboarding_consent_required_hint">आगे बढ़ने के लिए कृपया दोनों सहमतियाँ स्वीकार करें।</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_discover">खोजें</string>
+    <string name="nav_applications">मेरे आवेदन</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+
+    <!-- Home Dashboard -->
+    <string name="home_greeting_morning">सुप्रभात</string>
+    <string name="home_greeting_afternoon">नमस्कार</string>
+    <string name="home_greeting_evening">शुभ संध्या</string>
+    <string name="home_talk_title">लोकमित्र से बात करें</string>
+    <string name="home_talk_subtitle">योजनाओं के बारे में पूछें, पात्रता शर्तें जानें, या आवेदन में चरण-दर-चरण मदद लें।</string>
+    <string name="home_talk_cta">वॉइस सहायक शुरू करें</string>
+    <string name="home_prompt_farmer">किसान सहायता</string>
+    <string name="home_prompt_health">परिवार स्वास्थ्य बीमा</string>
+    <string name="home_prompt_scholarship">छात्रवृत्ति योजनाएँ</string>
+
+    <string name="home_section_pending">लंबित कार्य</string>
+    <string name="home_section_discover">योजनाएँ खोजें</string>
+    <string name="home_section_recommended">आपके लिए अनुशंसित</string>
+    <string name="home_section_applications">सक्रिय आवेदन</string>
+    <string name="home_section_activity">हाल की गतिविधि</string>
+    <string name="home_see_all">सभी देखें</string>
+    <string name="home_next_step_label">अगला कदम:</string>
+    <string name="home_ref_prefix">संदर्भ:</string>
+    <string name="home_steps_progress">%1$d / %2$d चरण</string>
+    <string name="home_jurisdiction_central">केंद्र सरकार</string>
+    <string name="home_jurisdiction_state">राज्य सरकार</string>
+
+    <!-- Common states -->
+    <string name="state_loading">आपका योजना डैशबोर्ड लोड हो रहा है…</string>
+    <string name="state_error_title">डैशबोर्ड लोड नहीं हो सका</string>
+    <string name="state_retry">पुनः प्रयास करें</string>
+    <string name="state_empty_title">अभी कोई जानकारी नहीं</string>
+    <string name="state_empty_subtitle">योजनाएँ खोजने के लिए लोकमित्र से बात करें।</string>
+
+    <!-- Phase placeholders -->
+    <string name="placeholder_voice_title">वॉइस सहायक (चरण 2)</string>
+    <string name="placeholder_voice_desc">एनिमेटेड ऑर्ब, लाइव ट्रांसक्रिप्ट, भाषा चयन, टेक्स्ट फ़ॉलबैक और LiveKit वॉइस मॉड्यूल अगले चरण में जोड़ा जाएगा।</string>
+    <string name="placeholder_discover_title">योजना खोज (चरण 3)</string>
+    <string name="placeholder_discover_desc">खोज, केंद्र/राज्य फ़िल्टर, राज्य चयन, योजना विवरण और शर्त-वार पात्रता जाँच चरण 3 में जोड़ी जाएगी।</string>
+    <string name="placeholder_applications_title">मेरे आवेदन और दस्तावेज़ (चरण 4)</string>
+    <string name="placeholder_applications_desc">चल रहे आवेदन ट्रैक करना और PDF/फ़ोटो अपलोड व सत्यापन चरण 4 में जोड़ा जाएगा।</string>
+    <string name="placeholder_profile_title">प्रोफ़ाइल और सेटिंग्स (चरण 5)</string>
+    <string name="placeholder_profile_desc">नागरिक प्रोफ़ाइल, भाषा, सूचनाएँ, सहमति प्रबंधन और लॉगआउट चरण 5 में जोड़ा जाएगा।</string>
+    <string name="placeholder_back_home">होम पर लौटें</string>
+
+    <!-- Profile & Settings -->
+    <string name="profile_title">प्रोफ़ाइल और सेटिंग्स</string>
+    <string name="profile_edit">संपादित करें</string>
+    <string name="profile_sign_in">खाता जोड़ें</string>
+    <string name="profile_auth_guest">स्थानीय नागरिक सत्र</string>
+    <string name="profile_auth_linked">जुड़ा नागरिक खाता</string>
+    <string name="profile_auth_firebase">सत्यापित खाता</string>
+    <string name="profile_sync_local">डिवाइस पर सहेजा गया</string>
+    <string name="profile_sync_cloud">क्लाउड से सिंक</string>
+    <string name="profile_location_label">%1$s, %2$s</string>
+
+    <string name="profile_section_appearance">दिखावट और थीम</string>
+    <string name="profile_theme_system">सिस्टम</string>
+    <string name="profile_theme_light">लाइट</string>
+    <string name="profile_theme_dark">डार्क</string>
+
+    <string name="profile_section_language">पसंदीदा भाषा</string>
+    <string name="profile_section_notifications">सूचना प्राथमिकताएँ</string>
+    <string name="profile_notif_applications">आवेदन स्थिति अपडेट</string>
+    <string name="profile_notif_applications_desc">जब आवेदन चरण या समीक्षा स्थिति बदले तो सूचना पाएं।</string>
+    <string name="profile_notif_documents">दस्तावेज़ सत्यापन अलर्ट</string>
+    <string name="profile_notif_documents_desc">जब स्कैन अस्पष्ट हो या पुनः अपलोड आवश्यक हो तो याद दिलाएं।</string>
+    <string name="profile_notif_schemes">अनुशंसित योजना सूचनाएँ</string>
+    <string name="profile_notif_schemes_desc">आपकी प्रोफ़ाइल के अनुरूप नई केंद्र व राज्य योजनाओं की जानकारी।</string>
+
+    <string name="profile_section_privacy">गोपनीयता और सहमति प्रबंधन</string>
+    <string name="profile_privacy_voice">वॉइस सहायक प्रोसेसिंग</string>
+    <string name="profile_privacy_document">दस्तावेज़ निष्कर्षण और जाँच</string>
+    <string name="profile_privacy_note">लोकमित्र केवल आवश्यक जानकारी सहेजता है और कभी भी आपका OTP या सरकारी पोर्टल पासवर्ड नहीं मांगता।</string>
+
+    <string name="profile_section_support">सहायता और समर्थन</string>
+    <string name="profile_help_title">सहायता, प्रश्नोत्तर और अस्वीकरण</string>
+    <string name="profile_help_subtitle">पात्रता जाँच और दस्तावेज़ सत्यापन कैसे काम करता है</string>
+    <string name="profile_help_body">• पात्रता परिणाम योजना शर्तों पर आधारित पारदर्शी मूल्यांकन हैं, सरकारी स्वीकृति नहीं।\n\n• दस्तावेज़ की कमी को सत्यापन शेष माना जाता है, अस्वीकृति नहीं।\n\n• OCR केवल सुविधा के लिए डेटा निकालता है और अकेले दस्तावेज़ की प्रमाणिकता सिद्ध नहीं करता।</string>
+    <string name="profile_close">बंद करें</string>
+
+    <string name="profile_logout">लॉग आउट</string>
+    <string name="profile_logout_title">लोकमित्र से लॉग आउट करें?</string>
+    <string name="profile_logout_message">आप साइन आउट हो जाएंगे और स्वागत स्क्रीन पर लौट जाएंगे। आपकी भाषा और थीम प्राथमिकताएँ सुरक्षित रहेंगी।</string>
+    <string name="profile_cancel">रद्द करें</string>
+    <string name="profile_save">सहेजें</string>
+    <string name="profile_sign_in_submit">सहेजें और खाता जोड़ें</string>
+
+    <string name="profile_field_name">पूरा नाम</string>
+    <string name="profile_field_email">ईमेल पता (वैकल्पिक)</string>
+    <string name="profile_field_email_required">ईमेल पता</string>
+    <string name="profile_field_state">राज्य / केंद्र शासित प्रदेश</string>
+    <string name="profile_field_district">जिला</string>
+    <string name="profile_saved_message">प्रोफ़ाइल अपडेट की गई</string>
+    <string name="profile_linked_message">नागरिक खाता जोड़ा गया</string>
+    <string name="profile_validation_error">कृपया मान्य नाम, राज्य और जिला दर्ज करें।</string>
+    <string name="profile_email_validation_error">कृपया मान्य ईमेल पता दर्ज करें।</string>
+
+    <!-- Interactive Home Layouts -->
+    <string name="home_stat_pending">%1$d लंबित</string>
+    <string name="home_stat_recommended">%1$d उपयुक्त</string>
+    <string name="home_stat_applications">%1$d सक्रिय</string>
+    <string name="home_filter_all">सभी</string>
+    <string name="home_filter_agriculture">कृषि</string>
+    <string name="home_filter_health">स्वास्थ्य</string>
+    <string name="home_filter_social">सामाजिक सुरक्षा</string>
+    <string name="home_filter_education">शिक्षा</string>
+    <string name="home_scheme_benefits_label">प्रमुख लाभ</string>
+    <string name="home_scheme_eligibility_label">पात्रता सारांश</string>
+    <string name="home_ask_about_scheme">इस योजना के बारे में लोकमित्र से पूछें</string>
+    <string name="home_pending_docs_label">लंबित दस्तावेज़:</string>
+    <string name="home_resume_journey">आवेदन जारी रखें</string>
+    <string name="home_saved_scheme">बुकमार्क में सहेजा गया</string>
+    <string name="home_unsaved_scheme">बुकमार्क से हटाया गया</string>
+
+    <!-- Firebase Auth & DigiLocker Info -->
+    <string name="auth_google_continue">Google से जारी रखें</string>
+    <string name="auth_or_email">या ईमेल और पासवर्ड का उपयोग करें</string>
+    <string name="auth_tab_sign_in">साइन इन</string>
+    <string name="auth_tab_create">नया खाता</string>
+    <string name="auth_field_password">पासवर्ड (न्यूनतम 6 अक्षर)</string>
+    <string name="auth_password_validation_error">पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।</string>
+    <string name="auth_submit_sign_in">ईमेल से साइन इन करें</string>
+    <string name="auth_submit_create">नागरिक खाता बनाएं</string>
+    <string name="auth_digilocker_title">डिजिलॉकर / आधार ई-केवाईसी</string>
+    <string name="auth_digilocker_badge">बैकएंड योजनाबद्ध</string>
+    <string name="auth_digilocker_desc">अपने पहचान दस्तावेज़ सुरक्षित रूप से सत्यापित करने के लिए अपना डिजिलॉकर खाता जोड़ें। लोकमित्र कभी भी आपका आधार नंबर या OTP सहेजता नहीं है।</string>
+    <string name="auth_error_generic">प्रमाणीकरण विफल रहा। कृपया विवरण और नेटवर्क जांचें।</string>
+
+    <!-- DigiLocker Connection -->
+    <string name="digilocker_status_connected">कनेक्टेड</string>
+    <string name="digilocker_status_connecting">प्राधिकृत हो रहा है…</string>
+    <string name="digilocker_status_not_connected">कनेक्ट नहीं है</string>
+    <string name="digilocker_status_error">पुनः प्रयास करें</string>
+    <string name="digilocker_mode_live">आधिकारिक डिजिलॉकर</string>
+    <string name="digilocker_mode_sandbox">प्रीव्यू मोड</string>
+    <string name="digilocker_connect_cta">डिजिलॉकर जोड़ें</string>
+    <string name="digilocker_connecting_cta">डिजिलॉकर से जुड़ रहा है…</string>
+    <string name="digilocker_refresh_cta">दस्तावेज़ ताज़ा करें</string>
+    <string name="digilocker_disconnect_cta">डिस्कनेक्ट</string>
+    <string name="digilocker_sync_location_cta">प्रोफ़ाइल स्थान सिंक करें</string>
+    <string name="digilocker_issued_docs_title">जारी डिजिलॉकर दस्तावेज़ (%1$d)</string>
+    <string name="digilocker_connected_msg">डिजिलॉकर सफलतापूर्वक जुड़ गया और दस्तावेज़ सिंक हुए</string>
+    <string name="digilocker_disconnected_msg">डिजिलॉकर सत्र समाप्त कर दिया गया</string>
+    <string name="digilocker_consent_title">डिजिलॉकर जोड़ें</string>
+    <string name="digilocker_consent_body">लोकमित्र को डिजिलॉकर से आपके चुने हुए दस्तावेज़ (आधार, पैन, ड्राइविंग लाइसेंस) सुरक्षित रूप से सत्यापित करने की अनुमति दें। आपका आधार नंबर और OTP कभी सहेजे नहीं जाते।</string>
+    <string name="digilocker_consent_confirm">अनुमति दें और जोड़ें</string>
+    <string name="digilocker_verified_badge">डिजिलॉकर सत्यापित</string>
+    <string name="digilocker_status_in_review">समीक्षाधीन</string>
+    <string name="digilocker_status_needs_check">जांच आवश्यक</string>
+    <string name="doc_title_aadhaar">आधार कार्ड</string>
+    <string name="doc_title_pan">पैन कार्ड</string>
+    <string name="doc_title_dl">ड्राइविंग लाइसेंस</string>
+    <string name="doc_issuer_digilocker">डिजिलॉकर जारीकर्ता</string>
+    <string name="digilocker_connected_summary">%1$s के लिए सत्यापित • %2$s, %3$s</string>
+
+    <!-- Scheme Discovery -->
+    <string name="discover_title">योजनाएं खोजें</string>
+    <string name="discover_subtitle">आपके स्थान के अनुसार केंद्र और राज्य सरकार की कल्याणकारी योजनाएं</string>
+    <string name="discover_location_banner">%1$s, %2$s</string>
+    <string name="discover_location_hint">आपके जिले के लिए केंद्र + राज्य योजनाएं दिखाई जा रही हैं</string>
+    <string name="discover_change_location">बदलें</string>
+    <string name="discover_search_hint">योजना, मंत्रालय या लाभ खोजें…</string>
+    <string name="discover_filter_all_count">सभी (%1$d)</string>
+    <string name="discover_filter_central_count">केंद्र (%1$d)</string>
+    <string name="discover_filter_state_count">राज्य (%1$d)</string>
+    <string name="discover_filter_housing">आवास</string>
+    <string name="discover_filter_women">महिला व बाल</string>
+    <string name="discover_source_backend">सत्यापित स्रोत</string>
+    <string name="discover_source_curated">योजना निर्देशिका</string>
+    <string name="discover_docs_ready_banner">डिजिलॉकर जुड़ा है: पात्रता मिलान के लिए %1$d प्रमाणपत्र उपलब्ध</string>
+    <string name="discover_docs_connect_prompt">आवश्यक दस्तावेज़ों के स्वतः मिलान के लिए प्रोफ़ाइल में डिजिलॉकर जोड़ें।</string>
+    <string name="discover_required_docs_label">आवश्यक दस्तावेज़</string>
+    <string name="discover_view_details">आधिकारिक विवरण</string>
+    <string name="discover_open_portal">आधिकारिक पोर्टल खोलें</string>
+    <string name="discover_conditions_label">पात्रता शर्तें</string>
+    <string name="discover_steps_label">आवेदन प्रक्रिया</string>
+    <string name="discover_official_source_tag">आधिकारिक स्रोत जानकारी</string>
+    <string name="discover_last_verified">अंतिम सत्यापन: %1$s</string>
+    <string name="discover_change_location_title">राज्य और जिला चुनें</string>
+    <string name="discover_save_to_profile_label">मेरी सहेजी गई प्रोफ़ाइल का स्थान भी अपडेट करें</string>
+    <string name="discover_apply_location">योजनाएं लाएं</string>
+    <string name="discover_empty_title">कोई मेल खाती योजना नहीं मिली</string>
+    <string name="discover_empty_desc">सभी केंद्र और राज्य योजनाएं देखने के लिए खोज शब्द या फ़िल्टर हटाएं।</string>
+
+    <!-- Voice Assistant -->
+    <string name="voice_title">लोकमित्र लाइव</string>
+    <string name="voice_state_idle">शुरू करने के लिए ऑर्ब या माइक दबाएं</string>
+    <string name="voice_state_connecting">वॉइस एजेंट जुड़ रहा है…</string>
+    <string name="voice_state_listening">सुन रहा हूँ…</string>
+    <string name="voice_state_thinking">पात्रता और योजनाएं जांच रहा हूँ…</string>
+    <string name="voice_state_speaking">बोल रहा हूँ • रोकने के लिए ऑर्ब दबाएं</string>
+    <string name="voice_state_paused">माइक म्यूट है</string>
+    <string name="voice_state_permission">आवाज़ के लिए माइक अनुमति आवश्यक</string>
+    <string name="voice_state_error">वॉइस त्रुटि • नीचे टाइप कर सकते हैं</string>
+    <string name="voice_provider_openrouter">OpenRouter फ्री</string>
+    <string name="voice_provider_nvidia">NVIDIA NIM फ्री</string>
+    <string name="voice_provider_livekit">LiveKit WebRTC</string>
+    <string name="voice_provider_fallback">ऑन-डिवाइस फ़ॉलबैक</string>
+    <string name="voice_interrupt_cta">रोकें</string>
+    <string name="voice_mute_cd">माइक म्यूट करें</string>
+    <string name="voice_unmute_cd">माइक चालू करें</string>
+    <string name="voice_end_cta">समाप्त</string>
+    <string name="voice_type_hint">अंग्रेज़ी या हिन्दी में प्रश्न लिखें…</string>
+    <string name="voice_send_cd">संदेश भेजें</string>
+    <string name="voice_allow_mic_cta">माइक अनुमति दें</string>
+    <string name="voice_privacy_pill">गोपनीयता: %1$s</string>
+    <string name="voice_privacy_sheet_title">न्यूनतम डेटा और गोपनीयता</string>
+    <string name="voice_privacy_sheet_desc">पात्रता मार्गदर्शन के लिए मॉडल को केवल न्यूनतम संदर्भ भेजा जाता है। आधार नंबर, OTP, ईमेल या पासवर्ड कभी साझा नहीं किए जाते।</string>
+    <string name="voice_share_name">केवल पहला नाम साझा करें</string>
+    <string name="voice_share_location">राज्य और जिला साझा करें</string>
+    <string name="voice_share_age">अनुमानित आयु सीमा साझा करें</string>
+    <string name="voice_optional_age_label">वैकल्पिक आयु (वर्षों में)</string>
+    <string name="voice_handsfree_bargein">बोलने पर AI को स्वतः रोकें</string>
+    <string name="voice_ai_settings_title">वॉइस AI मॉडल और API कुंजी</string>
+    <string name="voice_ai_settings_desc">OpenRouter फ्री या NVIDIA NIM फ्री मॉडल चुनें। API कुंजी आपके डिवाइस पर Android Keystore से एन्क्रिप्ट रहती है। बिना कुंजी के भी ऑन-डिवाइस फ़ॉलबैक काम करता है।</string>
+    <string name="voice_api_key_label">API कुंजी (स्थानीय रूप से एन्क्रिप्टेड)</string>
+    <string name="voice_api_key_saved">एन्क्रिप्टेड कुंजी सहेजी गई</string>
+    <string name="voice_clear_key">कुंजी हटाएं</string>
+    <string name="voice_apply_settings">सेटिंग सहेजें</string>
+    <string name="voice_context_preview_label">मॉडल को भेजा जाने वाला संदर्भ:</string>
+
+    <!-- Live DigiLocker OAuth Setup -->
+    <string name="digilocker_live_ready">लाइव OAuth तैयार</string>
+    <string name="digilocker_setup_needed">OAuth सेटअप आवश्यक</string>
+    <string name="digilocker_configure_cta">लाइव OAuth सेटअप</string>
+    <string name="digilocker_setup_title">लाइव डिजिलॉकर OAuth कॉन्फ़िगर करें</string>
+    <string name="digilocker_setup_desc">असली डिजिलॉकर खाते से मेरीपहचान OAuth 2.0 + PKCE लॉगिन के लिए अपना FastAPI बैकएंड URL या पंजीकृत DigiLocker Client ID दर्ज करें (रीडायरेक्ट URI: lokmitra://digilocker/callback)।</string>
+    <string name="digilocker_backend_url_label">FastAPI बैकएंड बेस URL (वैकल्पिक)</string>
+    <string name="digilocker_client_id_label">मेरीपहचान / API Setu Client ID</string>
+    <string name="digilocker_auth_url_label">डिजिलॉकर ऑथराइज़ बेस URL</string>
+    <string name="digilocker_save_and_connect">सहेजें और लाइव OAuth खोलें</string>
+    <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
+</resources>
