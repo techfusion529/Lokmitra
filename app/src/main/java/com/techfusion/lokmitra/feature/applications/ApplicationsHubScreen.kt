@@ -38,7 +38,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.common.UiState
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
+import com.techfusion.lokmitra.core.design.components.BlurLoadingBox
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
+import com.techfusion.lokmitra.core.design.components.ShimmerCardSkeleton
 import com.techfusion.lokmitra.feature.discovery.DiscoverViewModel
 import com.techfusion.lokmitra.feature.documents.DigiLockerViewModel
 import com.techfusion.lokmitra.feature.documents.DocumentReadinessCard
@@ -118,27 +120,43 @@ fun ApplicationsHubRoute(
                 }
             }
 
+            val isRefreshing = uiState.isAssessmentLoading || discoverState.catalogState is UiState.Loading
             if (availableSchemes.isNotEmpty()) {
                 EligibilitySchemeSelectorCard(
                     schemes = availableSchemes,
                     selectedSchemeId = uiState.selectedAssessmentSchemeId,
                     onSelectScheme = { viewModel.selectAssessmentScheme(it, activeLangCode) }
                 )
+            } else if (isRefreshing) {
+                ShimmerCardSkeleton(lines = 1)
             }
 
-            uiState.readiness?.let { DocumentReadinessCard(it) }
+            if (uiState.readiness == null && uiState.checklist == null && uiState.eligibilityReport == null && isRefreshing) {
+                ShimmerCardSkeleton(lines = 2)
+                ShimmerCardSkeleton(lines = 4)
+                ShimmerCardSkeleton(lines = 3)
+            } else {
+                BlurLoadingBox(
+                    isLoading = isRefreshing,
+                    label = stringResource(R.string.sarvam_translating_label)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        uiState.readiness?.let { DocumentReadinessCard(it) }
 
-            uiState.checklist?.let { checklist ->
-                SchemeChecklistCard(
-                    checklist = checklist,
-                    onSelectDocForUpload = {
-                        viewModel.selectUploadDocType(it)
-                        onOpenDocuments()
+                        uiState.checklist?.let { checklist ->
+                            SchemeChecklistCard(
+                                checklist = checklist,
+                                onSelectDocForUpload = {
+                                    viewModel.selectUploadDocType(it)
+                                    onOpenDocuments()
+                                }
+                            )
+                        }
+
+                        uiState.eligibilityReport?.let { EligibilityReportCard(it) }
                     }
-                )
+                }
             }
-
-            uiState.eligibilityReport?.let { EligibilityReportCard(it) }
 
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {
                 Row(

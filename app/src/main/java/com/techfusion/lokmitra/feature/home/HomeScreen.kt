@@ -44,7 +44,7 @@ import com.techfusion.lokmitra.core.design.components.LanguageSelectorPill
 import com.techfusion.lokmitra.core.design.components.LokMitraBannerLogoImage
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
 import com.techfusion.lokmitra.core.design.components.LokMitraErrorView
-import com.techfusion.lokmitra.core.design.components.LokMitraLoadingView
+import com.techfusion.lokmitra.core.design.components.ShimmerScreenSkeleton
 import com.techfusion.lokmitra.core.design.components.StatusBadge
 import com.techfusion.lokmitra.domain.model.JurisdictionType
 import com.techfusion.lokmitra.domain.model.SchemeCategory
@@ -61,7 +61,7 @@ fun HomeRoute(
 
     AmbientGlassCanvas(modifier = Modifier.fillMaxSize()) {
         when (val dash = uiState.dashboardState) {
-            is UiState.Loading -> LokMitraLoadingView(modifier = Modifier.fillMaxSize())
+            is UiState.Loading -> ShimmerScreenSkeleton(cardCount = 4)
             is UiState.Error -> LokMitraErrorView(
                 message = dash.message,
                 onRetry = viewModel::refresh,

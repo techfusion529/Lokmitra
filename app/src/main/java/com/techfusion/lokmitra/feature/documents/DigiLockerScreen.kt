@@ -60,7 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.BadgeTone
+import com.techfusion.lokmitra.core.design.components.BlurLoadingBox
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
+import com.techfusion.lokmitra.core.design.components.ShimmerCardSkeleton
 import com.techfusion.lokmitra.core.design.components.StatusBadge
 import com.techfusion.lokmitra.core.design.theme.IndiaGreen600
 import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
@@ -373,41 +375,50 @@ private fun DigiLockerVaultContent(
                 }
             }
 
-            if (uiState.retrievedDocuments.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.digilocker_issued_docs_title, uiState.retrievedDocuments.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                uiState.retrievedDocuments.forEach { doc ->
-                    DocumentRowCard(
-                        doc = doc,
-                        badgeText = stringResource(R.string.digilocker_verified_badge),
-                        badgeTone = BadgeTone.VERIFIED,
-                        onReplace = null,
-                        onDelete = { viewModel.deleteDocument(doc.id) }
-                    )
-                }
-            }
+            if (uiState.isDocumentsLoading && uiState.retrievedDocuments.isEmpty() && uiState.uploadedDocuments.isEmpty()) {
+                ShimmerCardSkeleton(lines = 3)
+                ShimmerCardSkeleton(lines = 3)
+            } else {
+                BlurLoadingBox(isLoading = uiState.isUploading || uiState.isLoading) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (uiState.retrievedDocuments.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.digilocker_issued_docs_title, uiState.retrievedDocuments.size),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            uiState.retrievedDocuments.forEach { doc ->
+                                DocumentRowCard(
+                                    doc = doc,
+                                    badgeText = stringResource(R.string.digilocker_verified_badge),
+                                    badgeTone = BadgeTone.VERIFIED,
+                                    onReplace = null,
+                                    onDelete = { viewModel.deleteDocument(doc.id) }
+                                )
+                            }
+                        }
 
-            if (uiState.uploadedDocuments.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.upload_list_title, uiState.uploadedDocuments.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                uiState.uploadedDocuments.forEach { doc ->
-                    val (statusLabelRes, statusTone) = documentStatusBadge(doc.status)
-                    DocumentRowCard(
-                        doc = doc,
-                        badgeText = stringResource(statusLabelRes),
-                        badgeTone = statusTone,
-                        onReplace = {
-                            pendingReplaceDocId = doc.id
-                            filePickerLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
-                        },
-                        onDelete = { viewModel.deleteDocument(doc.id) }
-                    )
+                        if (uiState.uploadedDocuments.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.upload_list_title, uiState.uploadedDocuments.size),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            uiState.uploadedDocuments.forEach { doc ->
+                                val (statusLabelRes, statusTone) = documentStatusBadge(doc.status, doc.source)
+                                DocumentRowCard(
+                                    doc = doc,
+                                    badgeText = stringResource(statusLabelRes),
+                                    badgeTone = statusTone,
+                                    onReplace = {
+                                        pendingReplaceDocId = doc.id
+                                        filePickerLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
+                                    },
+                                    onDelete = { viewModel.deleteDocument(doc.id) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -575,6 +586,7 @@ private fun formatExtractedFieldsLocalized(raw: Map<String, kotlinx.serializatio
         "max_marks" to R.string.doc_field_max_marks,
         "exam_name" to R.string.doc_field_exam,
         "board_or_institution" to R.string.doc_field_board_school,
+        "board_state" to R.string.doc_field_board_state,
         "result_status" to R.string.doc_field_result,
         "domicile_state" to R.string.doc_field_state_ut,
         "district" to R.string.doc_field_district,

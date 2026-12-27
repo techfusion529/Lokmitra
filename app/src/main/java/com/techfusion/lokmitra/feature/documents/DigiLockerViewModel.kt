@@ -23,6 +23,8 @@ data class DigiLockerUiState(
     val consentGiven: Boolean = false,
     val isLoading: Boolean = false,
     val isUploading: Boolean = false,
+    val isDocumentsLoading: Boolean = false,
+    val isAssessmentLoading: Boolean = false,
     val selectedUploadDocType: String = "income_certificate",
     val activeSession: HybridDigiLockerSessionResponseDto? = null,
     val retrievedDocuments: List<UserDocumentDto> = emptyList(),
@@ -83,15 +85,20 @@ class DigiLockerViewModel @Inject constructor(
     ) {
         assessmentLanguage = language
         val id = targetSchemeId?.takeIf { it.isNotBlank() } ?: return
+        _uiState.update { it.copy(isAssessmentLoading = true) }
         viewModelScope.launch {
-            repository.getSchemeChecklist(id, language).onSuccess { c ->
-                _uiState.update { it.copy(checklist = c) }
-            }
-            repository.getSchemeReadiness(id, language).onSuccess { r ->
-                _uiState.update { it.copy(readiness = r) }
-            }
-            repository.getSchemeEligibilityReport(id, language).onSuccess { rep ->
-                _uiState.update { it.copy(eligibilityReport = rep) }
+            try {
+                repository.getSchemeChecklist(id, language).onSuccess { c ->
+                    _uiState.update { it.copy(checklist = c) }
+                }
+                repository.getSchemeReadiness(id, language).onSuccess { r ->
+                    _uiState.update { it.copy(readiness = r) }
+                }
+                repository.getSchemeEligibilityReport(id, language).onSuccess { rep ->
+                    _uiState.update { it.copy(eligibilityReport = rep) }
+                }
+            } finally {
+                _uiState.update { it.copy(isAssessmentLoading = false) }
             }
         }
     }
@@ -110,14 +117,19 @@ class DigiLockerViewModel @Inject constructor(
 
     fun refreshDocuments() {
         val schemeId = _uiState.value.schemeId
+        _uiState.update { it.copy(isDocumentsLoading = true) }
         viewModelScope.launch {
-            repository.listDocuments(schemeId).onSuccess { docs ->
-                _uiState.update {
-                    it.copy(
-                        retrievedDocuments = docs.filter { d -> d.source == "digilocker" },
-                        uploadedDocuments = docs.filter { d -> d.source != "digilocker" }
-                    )
+            try {
+                repository.listDocuments(schemeId).onSuccess { docs ->
+                    _uiState.update {
+                        it.copy(
+                            retrievedDocuments = docs.filter { d -> d.source == "digilocker" },
+                            uploadedDocuments = docs.filter { d -> d.source != "digilocker" }
+                        )
+                    }
                 }
+            } finally {
+                _uiState.update { it.copy(isDocumentsLoading = false) }
             }
         }
         refreshSchemeAssessment()

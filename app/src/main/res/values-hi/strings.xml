@@ -398,12 +398,15 @@
     <string name="elig_hint_upload_missing">उपलब्ध नहीं — दस्तावेज़ वॉल्ट में अपलोड करने के लिए टैप करें</string>
     <string name="elig_hint_connect_or_upload">उपलब्ध नहीं — डिजिलॉकर जोड़ें या दस्तावेज़ वॉल्ट में अपलोड करें</string>
     <string name="elig_hint_mismatch">विवरण मेल नहीं खाया — स्पष्ट व मान्य प्रति पुनः अपलोड करने के लिए टैप करें</string>
-    <string name="elig_hint_in_review">अपलोड किया गया — सत्यापन की प्रतीक्षा में</string>
+    <string name="elig_hint_in_review">उपयोगकर्ता द्वारा अपलोड व सत्यापित (जारीकर्ता से आधिकारिक सत्यापन नहीं)</string>
     <string name="doc_correction_title">क्या सुधार आवश्यक है</string>
     <string name="doc_correction_how_to">सही, स्पष्ट और बिना पासवर्ड वाली PDF या फ़ोटो अपलोड करने के लिए नीचे बदलें दबाएं।</string>
     <string name="profile_age_years">%1$d वर्ष</string>
     <string name="gender_male">पुरुष</string>
     <string name="gender_female">महिला</string>
     <string name="gender_other">अन्य</string>
+    <string name="elig_status_verified_by_user">उपयोगकर्ता द्वारा सत्यापित</string>
+    <string name="doc_field_board_state">बोर्ड राज्य</string>
+    <string name="sarvam_translating_label">Sarvam AI से अनुवाद हो रहा है…</string>
     <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
 </resources>

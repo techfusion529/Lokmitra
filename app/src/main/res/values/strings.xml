@@ -415,11 +415,14 @@
     <string name="elig_hint_upload_missing">Missing — tap to upload in Docs Vault</string>
     <string name="elig_hint_connect_or_upload">Missing — connect DigiLocker or upload in Docs Vault</string>
     <string name="elig_hint_mismatch">Details mismatch — tap to re-upload a clear, valid copy</string>
-    <string name="elig_hint_in_review">Uploaded — awaiting manual verification</string>
+    <string name="elig_hint_in_review">Uploaded &amp; verified by user (not officially issuer-verified)</string>
     <string name="doc_correction_title">What needs correction</string>
     <string name="doc_correction_how_to">Tap Replace below to upload the matching, clear, unlocked PDF or photo.</string>
     <string name="profile_age_years">%1$d yrs</string>
     <string name="gender_male">Male</string>
     <string name="gender_female">Female</string>
     <string name="gender_other">Other</string>
+    <string name="elig_status_verified_by_user">Verified by User</string>
+    <string name="doc_field_board_state">Board State</string>
+    <string name="sarvam_translating_label">Translating with Sarvam AI…</string>
 </resources>

@@ -30,6 +30,9 @@ class AppViewModel @Inject constructor(
     val uiStringOverlay: StateFlow<Pair<AppLanguage, Map<Int, String>>> =
         sarvamStringsManager.overlayFlow
 
+    val isTranslating: StateFlow<Boolean> =
+        sarvamStringsManager.isTranslating
+
     init {
         viewModelScope.launch {
             preferencesRepository.preferences

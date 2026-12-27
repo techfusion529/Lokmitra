@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -147,11 +148,14 @@ fun SchemeChecklistCard(
                 val isVerified = item.status.equals("verified", ignoreCase = true)
                 val isMismatch = item.status.equals("needs_correction", ignoreCase = true) ||
                     item.status.equals("rejected", ignoreCase = true)
-                val isReview = item.status.equals("manual_review", ignoreCase = true)
+                val isUserVerified = item.status.equals("manual_review", ignoreCase = true) &&
+                    item.source.equals("manual_upload", ignoreCase = true)
+                val isReview = item.status.equals("manual_review", ignoreCase = true) && !isUserVerified
 
                 val (badgeLabelRes, badgeTone) = when {
                     isDigiLockerVerified -> R.string.digilocker_verified_badge to BadgeTone.VERIFIED
                     isVerified -> R.string.elig_status_verified to BadgeTone.VERIFIED
+                    isUserVerified -> R.string.elig_status_verified_by_user to BadgeTone.PRIMARY
                     item.status.equals("rejected", ignoreCase = true) -> R.string.elig_action_reupload to BadgeTone.DANGER
                     item.status.equals("needs_correction", ignoreCase = true) -> R.string.elig_status_needs_correction to BadgeTone.SAFFRON
                     isReview -> R.string.digilocker_status_in_review to BadgeTone.PRIMARY
@@ -176,6 +180,12 @@ fun SchemeChecklistCard(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
                                 tint = IndiaGreen600,
+                                modifier = Modifier.size(20.dp).padding(top = 1.dp)
+                            )
+                            isUserVerified -> Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp).padding(top = 1.dp)
                             )
                             isMismatch -> Icon(
@@ -231,7 +241,7 @@ fun SchemeChecklistCard(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.error
                                 )
-                                isReview -> Text(
+                                isUserVerified || isReview -> Text(
                                     text = stringResource(R.string.elig_hint_in_review),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -355,10 +365,22 @@ fun EligibilityReportCard(report: HybridEligibilityReportDto) {
     }
 }
 
-internal fun documentStatusBadge(status: String): Pair<Int, BadgeTone> = when (status.lowercase()) {
-    "verified" -> R.string.elig_status_verified to BadgeTone.VERIFIED
+internal fun documentStatusBadge(status: String, source: String? = null): Pair<Int, BadgeTone> = when (status.lowercase()) {
+    "verified" -> {
+        if (source.equals("digilocker", ignoreCase = true)) {
+            R.string.digilocker_verified_badge to BadgeTone.VERIFIED
+        } else {
+            R.string.elig_status_verified to BadgeTone.VERIFIED
+        }
+    }
     "needs_correction" -> R.string.elig_status_needs_correction to BadgeTone.SAFFRON
     "rejected" -> R.string.elig_status_rejected to BadgeTone.DANGER
-    "manual_review" -> R.string.digilocker_status_in_review to BadgeTone.PRIMARY
+    "manual_review" -> {
+        if (source.equals("manual_upload", ignoreCase = true)) {
+            R.string.elig_status_verified_by_user to BadgeTone.PRIMARY
+        } else {
+            R.string.digilocker_status_in_review to BadgeTone.PRIMARY
+        }
+    }
     else -> R.string.elig_status_pending to BadgeTone.PRIMARY
 }
