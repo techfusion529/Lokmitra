@@ -18,12 +18,18 @@ from app.integrations.sandbox_digilocker.exceptions import HybridDocumentError
 from app.integrations.sandbox_digilocker.schemas import (
     CreateDigiLockerSessionRequest,
     DigiLockerSessionResponse,
+    EligibilityReportResponse,
     RetrieveDigiLockerDocumentsRequest,
     RetrieveDigiLockerDocumentsResponse,
+    SchemeDocumentChecklistResponse,
+    SchemeDocumentReadinessResponse,
     UserDocumentResponse,
 )
+from app.repositories.hybrid_document_repository import UserDocumentRepository
 from app.services.digilocker_service import DigiLockerService
+from app.services.document_readiness import SchemeReadinessService
 from app.services.document_upload_service import ManualDocumentService
+from app.services.eligibility_service import DeterministicEligibilityService
 
 router = APIRouter(tags=["DigiLocker & Documents"])
 logger = logging.getLogger("lokmitra.documents")
@@ -241,3 +247,123 @@ def delete_document(
         return {"deleted": True, "document_id": document_id}
     except HybridDocumentError as exc:
         raise _to_http_exception(exc) from exc
+
+
+@router.get(
+    "/api/v1/schemes/{scheme_id}/document-checklist",
+    response_model=SchemeDocumentChecklistResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+async def get_scheme_document_checklist(
+    scheme_id: str,
+    language: str = Query(default="en"),
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
+    try:
+        resp = SchemeReadinessService(settings).build_checklist(scheme_id, docs)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
+    if language.strip().lower() not in {"", "en", "en-in"}:
+        from app.services.sarvam_service import SarvamService
+        sarvam = SarvamService(settings, db)
+        loc = await sarvam.translate_scheme_payload(
+            scheme_id=f"{scheme_id}:checklist:v1",
+            language_code=language,
+            fields={
+                "scheme_name": resp.scheme_name,
+                "display_names": [i.display_name for i in resp.items],
+                "descriptions": [i.description for i in resp.items],
+            },
+        )
+        resp.scheme_name = loc.get("scheme_name", resp.scheme_name)
+        names = loc.get("display_names") or []
+        descs = loc.get("descriptions") or []
+        for idx, item in enumerate(resp.items):
+            if idx < len(names) and names[idx]:
+                item.display_name = names[idx]
+            if idx < len(descs) and descs[idx]:
+                item.description = descs[idx]
+    return resp
+
+
+@router.get(
+    "/api/v1/schemes/{scheme_id}/document-readiness",
+    response_model=SchemeDocumentReadinessResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+async def get_scheme_document_readiness(
+    scheme_id: str,
+    language: str = Query(default="en"),
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
+    try:
+        resp = SchemeReadinessService(settings).evaluate_readiness(scheme_id, docs)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
+    if language.strip().lower() not in {"", "en", "en-in"}:
+        from app.services.sarvam_service import SarvamService
+        sarvam = SarvamService(settings, db)
+        loc = await sarvam.translate_scheme_payload(
+            scheme_id=f"{scheme_id}:readiness:v1",
+            language_code=language,
+            fields={
+                "display_names": [i.display_name for i in resp.items],
+            },
+        )
+        names = loc.get("display_names") or []
+        for idx, item in enumerate(resp.items):
+            if idx < len(names) and names[idx]:
+                item.display_name = names[idx]
+    return resp
+
+
+@router.get(
+    "/api/v1/schemes/{scheme_id}/eligibility-report",
+    response_model=EligibilityReportResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+async def get_scheme_eligibility_report(
+    scheme_id: str,
+    language: str = Query(default="en"),
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
+    try:
+        resp = DeterministicEligibilityService().evaluate(scheme_id, docs)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
+    if language.strip().lower() not in {"", "en", "en-in"}:
+        import hashlib
+        from app.services.sarvam_service import SarvamService
+        sarvam = SarvamService(settings, db)
+        raw_sig = "|".join([*(c.explanation for c in resp.criteria), *resp.contradictions]).encode("utf-8")
+        cache_key = f"{scheme_id}:elig:{hashlib.sha1(raw_sig).hexdigest()[:12]}"
+        loc = await sarvam.translate_scheme_payload(
+            scheme_id=cache_key,
+            language_code=language,
+            fields={
+                "scheme_name": resp.scheme_name,
+                "requirements": [c.requirement for c in resp.criteria],
+                "explanations": [c.explanation for c in resp.criteria],
+                "contradictions": list(resp.contradictions),
+            },
+        )
+        resp.scheme_name = loc.get("scheme_name", resp.scheme_name)
+        reqs = loc.get("requirements") or []
+        exps = loc.get("explanations") or []
+        for idx, crit in enumerate(resp.criteria):
+            if idx < len(reqs) and reqs[idx]:
+                crit.requirement = reqs[idx]
+            if idx < len(exps) and exps[idx]:
+                crit.explanation = exps[idx]
+        if loc.get("contradictions"):
+            resp.contradictions = list(loc["contradictions"])
+    return resp

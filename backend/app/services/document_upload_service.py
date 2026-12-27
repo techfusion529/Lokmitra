@@ -22,10 +22,24 @@ from app.integrations.sandbox_digilocker.storage import (
 from app.models.user_document import UserDocument
 from app.repositories.hybrid_document_repository import UserDocumentRepository
 from app.services.document_processor import DefaultDocumentProcessor, DocumentProcessor
+from app.services.document_verification import UnifiedDocumentVerificationService
+from app.services.scheme_catalog import get_scheme_definition
 
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _scheme_required_fields(scheme_id: Optional[str], document_type: str) -> Optional[tuple[str, ...]]:
+    if not scheme_id:
+        return None
+    scheme = get_scheme_definition(scheme_id)
+    if scheme is None:
+        return None
+    for req in scheme.document_requirements:
+        if normalize_document_type(req.document_type) == normalize_document_type(document_type):
+            return req.required_fields or None
+    return None
 
 
 class ManualDocumentService:
@@ -42,6 +56,7 @@ class ManualDocumentService:
         self._settings = settings
         self._processor = processor or DefaultDocumentProcessor(settings)
         self._storage = storage or LocalSecureStorageBackend(settings.LOCAL_UPLOAD_STORAGE_DIR)
+        self._verifier = UnifiedDocumentVerificationService(settings)
         self._docs = UserDocumentRepository(db)
 
     async def upload_document(
@@ -54,12 +69,19 @@ class ManualDocumentService:
         scheme_id: Optional[str] = None,
     ) -> UserDocumentResponse:
         canonical = normalize_document_type(document_type)
+        clean_scheme_id = scheme_id.strip() if scheme_id and scheme_id.strip() else None
         processed = await self._processor.process_bytes(
             data=data,
             filename=filename,
             declared_content_type=content_type,
             expected_document_type=canonical,
             source_reference="manual_upload",
+        )
+        verification = self._verifier.verify(
+            processed=processed,
+            expected_document_type=canonical,
+            source="manual_upload",
+            required_fields=_scheme_required_fields(clean_scheme_id, canonical),
         )
         storage_key = self._storage.save(
             user_id=user_id,
@@ -70,18 +92,20 @@ class ManualDocumentService:
         doc = self._docs.create(
             UserDocument(
                 user_id=user_id,
-                scheme_id=scheme_id.strip() if scheme_id and scheme_id.strip() else None,
+                scheme_id=clean_scheme_id,
                 document_type=canonical,
                 source="manual_upload",
                 original_filename=(filename or f"{canonical}.{processed.detected_format}")[:255],
                 storage_key=storage_key,
                 mime_type=processed.detected_mime_type,
                 file_size_bytes=len(data),
-                status="manual_review",
-                verification_status="extracted" if processed.extracted_data else "received",
+                status=verification.status,
+                verification_status=verification.verification_status,
                 extracted_data=processed.extracted_data,
-                validation_errors=processed.warnings,
+                validation_errors=verification.validation_errors,
+                verification_details=verification.verification_details,
                 uploaded_at=_utcnow(),
+                verified_at=verification.verified_at,
                 expires_at=processed.expiry_date,
             )
         )
@@ -115,6 +139,12 @@ class ManualDocumentService:
             expected_document_type=existing.document_type,
             source_reference="manual_reupload",
         )
+        verification = self._verifier.verify(
+            processed=processed,
+            expected_document_type=existing.document_type,
+            source="manual_upload",
+            required_fields=_scheme_required_fields(existing.scheme_id, existing.document_type),
+        )
         new_key = self._storage.save(
             user_id=user_id,
             document_type=existing.document_type,
@@ -129,11 +159,13 @@ class ManualDocumentService:
         existing.storage_key = new_key
         existing.mime_type = processed.detected_mime_type
         existing.file_size_bytes = len(data)
-        existing.status = "manual_review"
-        existing.verification_status = "extracted" if processed.extracted_data else "received"
+        existing.status = verification.status
+        existing.verification_status = verification.verification_status
         existing.extracted_data = processed.extracted_data
-        existing.validation_errors = processed.warnings
+        existing.validation_errors = verification.validation_errors
+        existing.verification_details = verification.verification_details
         existing.uploaded_at = _utcnow()
+        existing.verified_at = verification.verified_at
         existing.expires_at = processed.expiry_date
 
         updated = self._docs.update(existing)

@@ -16,6 +16,9 @@ sealed interface LokMitraRoute {
     data object Discover : LokMitraRoute
 
     @Serializable
+    data object Documents : LokMitraRoute
+
+    @Serializable
     data object Applications : LokMitraRoute
 
     @Serializable

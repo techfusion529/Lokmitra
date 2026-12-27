@@ -279,11 +279,23 @@ class DigiLockerService:
             if existing is not None:
                 existing.mime_type = mime_type
                 existing.extracted_data = extracted
-                existing.verification_status = "extracted" if extracted else "received"
+                existing.status = "verified" if extracted else "manual_review"
+                existing.verification_status = "authenticity_verified" if extracted else "received"
+                if extracted:
+                    existing.verified_at = _utcnow()
                 updated = self._docs.update(existing)
+                if doc_type == "aadhaar" and extracted:
+                    from app.services.profile_service import sync_from_aadhaar_data
+                    sync_from_aadhaar_data(self._db, user_id, extracted)
                 retrieved.append(UserDocumentResponse.model_validate(updated))
                 continue
 
+            now = _utcnow()
+            # Keep only the latest DigiLocker copy per (user_id, document_type) so reconnecting
+            # DigiLocker replaces stale copies instead of creating duplicate cards.
+            for prev in self._docs.list_for_user(user_id, document_type=doc_type):
+                if prev.source == "digilocker" and prev.deleted_at is None:
+                    self._docs.soft_delete(prev)
             doc = self._docs.create(
                 UserDocument(
                     user_id=user_id,
@@ -294,12 +306,16 @@ class DigiLockerService:
                     digilocker_session_id=session.sandbox_session_id,
                     digilocker_document_reference=f"{session.sandbox_session_id}:{sandbox_dt}",
                     issuer_name=issuer,
-                    status="manual_review",
-                    verification_status="extracted" if extracted else "received",
+                    status="verified" if extracted else "manual_review",
+                    verification_status="authenticity_verified" if extracted else "received",
                     extracted_data=extracted,
-                    retrieved_at=_utcnow(),
+                    retrieved_at=now,
+                    verified_at=now if extracted else None,
                 )
             )
+            if doc_type == "aadhaar" and extracted:
+                from app.services.profile_service import sync_from_aadhaar_data
+                sync_from_aadhaar_data(self._db, user_id, extracted)
             session.retrieved_doc_types = sorted({*(session.retrieved_doc_types or []), doc_type})
             self._sessions.update(session)
             retrieved.append(UserDocumentResponse.model_validate(doc))

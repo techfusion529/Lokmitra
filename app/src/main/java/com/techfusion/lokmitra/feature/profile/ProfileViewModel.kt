@@ -8,6 +8,7 @@ import com.techfusion.lokmitra.domain.model.CitizenProfile
 import com.techfusion.lokmitra.domain.model.ThemePreference
 import com.techfusion.lokmitra.domain.model.UserPreferences
 import com.techfusion.lokmitra.domain.repository.AuthRepository
+import com.techfusion.lokmitra.domain.repository.HybridDocumentsRepository
 import com.techfusion.lokmitra.domain.repository.ProfileRepository
 import com.techfusion.lokmitra.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +25,7 @@ data class ProfileUiState(
     val profile: CitizenProfile? = null,
     val preferences: UserPreferences = UserPreferences(),
     val isFirebaseSynced: Boolean = false,
+    val isDigiLockerConnected: Boolean = false,
     val isSaving: Boolean = false,
     val isSignedOut: Boolean = false,
     val statusMessage: String? = null,
@@ -35,13 +37,18 @@ class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
     private val preferencesRepository: UserPreferencesRepository,
-    private val firebaseSync: FirebaseProfileSyncContract
+    private val firebaseSync: FirebaseProfileSyncContract,
+    private val hybridDocumentsRepository: HybridDocumentsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState(isFirebaseSynced = firebaseSync.isFirebaseConfigured))
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            profileRepository.syncProfileFromBackend()
+        }
+        refreshDigiLockerStatus()
         viewModelScope.launch {
             val lang = preferencesRepository.preferences.first().preferredLanguage
             combine(
@@ -60,6 +67,14 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    fun refreshDigiLockerStatus() {
+        viewModelScope.launch {
+            hybridDocumentsRepository.getLatestDigiLockerSession().onSuccess { latest ->
+                _uiState.update { it.copy(isDigiLockerConnected = latest?.status == "succeeded") }
+            }
+        }
+    }
+
     fun selectLanguage(language: AppLanguage) {
         viewModelScope.launch {
             preferencesRepository.setPreferredLanguage(language)
@@ -74,10 +89,30 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun saveProfile(displayName: String, state: String, district: String, email: String?) {
+    fun saveProfile(
+        displayName: String,
+        state: String,
+        district: String,
+        email: String?,
+        dateOfBirth: String? = null,
+        gender: String? = null,
+        fatherName: String? = null,
+        employmentStatus: String? = null,
+        updateExtendedFields: Boolean = false
+    ) {
         _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
         viewModelScope.launch {
-            profileRepository.updateProfile(displayName, state, district, email).fold(
+            profileRepository.updateProfile(
+                displayName = displayName,
+                state = state,
+                district = district,
+                email = email,
+                dateOfBirth = dateOfBirth,
+                gender = gender,
+                fatherName = fatherName,
+                employmentStatus = employmentStatus,
+                updateExtendedFields = updateExtendedFields
+            ).fold(
                 onSuccess = { updated ->
                     _uiState.update {
                         it.copy(

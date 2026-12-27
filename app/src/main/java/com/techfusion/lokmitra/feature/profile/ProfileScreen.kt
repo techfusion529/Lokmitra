@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -65,6 +68,10 @@ fun ProfileRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showEditSheet by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshDigiLockerStatus()
+    }
 
     LaunchedEffect(uiState.isSignedOut) {
         if (uiState.isSignedOut) onSignedOut()
@@ -128,6 +135,27 @@ fun ProfileRoute(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.profile_personal_details_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val ageText = profile.computedAge?.let { stringResource(R.string.profile_age_years, it) }
+                    val dobDisplay = listOfNotNull(ageText, profile.dateOfBirth?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    val localizedFather = profile.fatherName?.takeIf { it.isNotBlank() }?.let { rememberSarvamScriptText(it, activeLang) }
+                    val localizedState = profile.state.takeIf { it.isNotBlank() }?.let { rememberSarvamScriptText(it, activeLang) }
+                    ProfileDetailRow(stringResource(R.string.profile_field_age_dob), dobDisplay.ifBlank { stringResource(R.string.profile_not_set) })
+                    ProfileDetailRow(stringResource(R.string.profile_field_gender), genderLabel(profile.gender))
+                    ProfileDetailRow(stringResource(R.string.profile_field_father_name), localizedFather ?: stringResource(R.string.profile_not_set))
+                    ProfileDetailRow(stringResource(R.string.profile_field_domicile_state), localizedState ?: stringResource(R.string.profile_not_set))
+                    ProfileDetailRow(
+                        stringResource(R.string.profile_field_employment),
+                        employmentStatusLabel(profile.employmentStatus)
+                    )
+                    Spacer(Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = { showEditSheet = true },
                         shape = RoundedCornerShape(12.dp),
@@ -142,19 +170,35 @@ fun ProfileRoute(
 
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        painter = painterResource(com.techfusion.lokmitra.R.drawable.ic_digilocker_logo),
-                        contentDescription = "DigiLocker",
-                        modifier = Modifier.size(34.dp)
-                    )
-                    Text(stringResource(com.techfusion.lokmitra.R.string.auth_digilocker_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Image(
+                            painter = painterResource(com.techfusion.lokmitra.R.drawable.ic_digilocker_logo),
+                            contentDescription = "DigiLocker",
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Text(stringResource(com.techfusion.lokmitra.R.string.auth_digilocker_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (uiState.isDigiLockerConnected) {
+                        StatusBadge(
+                            text = stringResource(R.string.digilocker_status_connected),
+                            tone = BadgeTone.VERIFIED
+                        )
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    stringResource(R.string.profile_digilocker_desc),
+                    stringResource(
+                        if (uiState.isDigiLockerConnected) R.string.digilocker_already_connected_body
+                        else R.string.profile_digilocker_desc
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -164,15 +208,22 @@ fun ProfileRoute(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.digilocker_connect_cta))
+                    Text(
+                        stringResource(
+                            if (uiState.isDigiLockerConnected) R.string.apps_cta_documents
+                            else R.string.digilocker_connect_cta
+                        )
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onConnectDigiLocker,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.upload_section_title))
+                if (!uiState.isDigiLockerConnected) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onConnectDigiLocker,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.upload_section_title))
+                    }
                 }
             }
 
@@ -234,6 +285,10 @@ fun ProfileRoute(
         var name by rememberSaveable { mutableStateOf(current.displayName) }
         var state by rememberSaveable { mutableStateOf(current.state) }
         var district by rememberSaveable { mutableStateOf(current.district) }
+        var dob by rememberSaveable { mutableStateOf(current.dateOfBirth.orEmpty()) }
+        var gender by rememberSaveable { mutableStateOf(current.gender.orEmpty()) }
+        var fatherName by rememberSaveable { mutableStateOf(current.fatherName.orEmpty()) }
+        var employmentStatus by rememberSaveable { mutableStateOf(current.employmentStatus.orEmpty()) }
 
         ModalBottomSheet(
             onDismissRequest = { showEditSheet = false },
@@ -242,11 +297,17 @@ fun ProfileRoute(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(stringResource(R.string.profile_edit), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.profile_aadhaar_sync_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -260,9 +321,67 @@ fun ProfileRoute(
                     onStateSelected = { state = it },
                     onDistrictSelected = { district = it }
                 )
+                OutlinedTextField(
+                    value = dob,
+                    onValueChange = { dob = it },
+                    label = { Text(stringResource(R.string.profile_field_age_dob)) },
+                    placeholder = { Text("DD-MM-YYYY") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = fatherName,
+                    onValueChange = { fatherName = it },
+                    label = { Text(stringResource(R.string.profile_field_father_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.profile_field_gender), style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "Male" to R.string.gender_male,
+                            "Female" to R.string.gender_female,
+                            "Other" to R.string.gender_other
+                        ).forEach { (option, labelRes) ->
+                            FilterChip(
+                                selected = gender.equals(option, ignoreCase = true),
+                                onClick = { gender = option },
+                                label = { Text(stringResource(labelRes), maxLines = 1) }
+                            )
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.profile_field_employment), style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        EMPLOYMENT_OPTIONS.forEach { (key, labelRes) ->
+                            FilterChip(
+                                selected = employmentStatus.equals(key, ignoreCase = true),
+                                onClick = { employmentStatus = key },
+                                label = { Text(stringResource(labelRes), maxLines = 1) }
+                            )
+                        }
+                    }
+                }
                 Button(
                     onClick = {
-                        viewModel.saveProfile(name, state, district, current.email)
+                        viewModel.saveProfile(
+                            displayName = name,
+                            state = state,
+                            district = district,
+                            email = current.email,
+                            dateOfBirth = dob.takeIf { it.isNotBlank() },
+                            gender = gender.takeIf { it.isNotBlank() },
+                            fatherName = fatherName.takeIf { it.isNotBlank() },
+                            employmentStatus = employmentStatus.takeIf { it.isNotBlank() },
+                            updateExtendedFields = true
+                        )
                         showEditSheet = false
                     },
                     shape = RoundedCornerShape(12.dp),
@@ -272,5 +391,44 @@ fun ProfileRoute(
                 }
             }
         }
+    }
+}
+
+private val EMPLOYMENT_OPTIONS = listOf(
+    "student" to R.string.emp_student,
+    "employed" to R.string.emp_employed,
+    "self_employed" to R.string.emp_self_employed,
+    "unemployed" to R.string.emp_unemployed,
+    "farmer" to R.string.emp_farmer,
+    "homemaker" to R.string.emp_homemaker,
+    "retired" to R.string.emp_retired
+)
+
+@Composable
+private fun genderLabel(raw: String?): String = when (raw?.trim()?.lowercase()) {
+    "male", "m" -> stringResource(R.string.gender_male)
+    "female", "f" -> stringResource(R.string.gender_female)
+    "other", "o", "t" -> stringResource(R.string.gender_other)
+    null, "" -> stringResource(R.string.profile_not_set)
+    else -> raw
+}
+
+@Composable
+private fun employmentStatusLabel(raw: String?): String {
+    val res = EMPLOYMENT_OPTIONS.firstOrNull { it.first.equals(raw, ignoreCase = true) }?.second
+    return if (res != null) stringResource(res) else stringResource(R.string.profile_not_set)
+}
+
+@Composable
+private fun ProfileDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
     }
 }

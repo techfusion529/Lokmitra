@@ -2,7 +2,7 @@ package com.techfusion.lokmitra
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,10 +11,12 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.techfusion.lokmitra.core.auth.DigiLockerOAuthCoordinator
 import com.techfusion.lokmitra.core.common.LocalSarvamTransliterator
 import com.techfusion.lokmitra.core.common.ProvideAppLanguage
+import com.techfusion.lokmitra.core.design.components.BlurLoadingBox
 import com.techfusion.lokmitra.core.design.theme.LokMitraTheme
 import com.techfusion.lokmitra.domain.model.ThemePreference
 import com.techfusion.lokmitra.navigation.LokMitraNavHost
@@ -22,7 +24,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var digiLockerOAuthCoordinator: DigiLockerOAuthCoordinator
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences by appViewModel.preferences.collectAsStateWithLifecycle()
             val overlayPair by appViewModel.uiStringOverlay.collectAsStateWithLifecycle()
+            val isTranslating by appViewModel.isTranslating.collectAsStateWithLifecycle()
             val activeOverrides = if (overlayPair.first == preferences.preferredLanguage) {
                 overlayPair.second
             } else {
@@ -71,7 +74,12 @@ class MainActivity : ComponentActivity() {
                     stringOverrides = activeOverrides
                 ) {
                     LokMitraTheme(darkTheme = useDarkTheme) {
-                        LokMitraNavHost()
+                        BlurLoadingBox(
+                            isLoading = isTranslating,
+                            label = stringResource(R.string.sarvam_translating_label)
+                        ) {
+                            LokMitraNavHost()
+                        }
                     }
                 }
             }

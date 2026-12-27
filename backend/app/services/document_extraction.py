@@ -33,6 +33,15 @@ _INDIAN_STATES = [
     "Uttar Pradesh", "Uttarakhand", "West Bengal", "Jammu and Kashmir", "Ladakh",
 ]
 
+# Documents whose issuing authority / board location must NOT be treated as the citizen's domicile_state.
+NON_DOMICILE_DOC_TYPES = {
+    "academic_marksheet",
+    "marksheet",
+    "pan",
+    "bank_proof",
+    "school_enrollment",
+}
+
 _DISALLOWED_XML_MARKERS = (b"<!DOCTYPE", b"<!ENTITY")
 
 
@@ -213,6 +222,15 @@ class DocumentExtractionService:
                     fields["masked_aadhaar"] = _mask_to_last4(val)
                 elif ak == "gender" and "gender" not in fields:
                     fields["gender"] = val
+                elif ak in {"co", "careof", "care_of", "c_o", "fathername", "father_name", "father", "relativename", "guardian", "so", "do", "wo"} and not now_issuer and "father_name" not in fields:
+                    cleaned_co = re.sub(
+                        r"^(?:S/O|D/O|W/O|C/O|S/D/W|Son\s+of|Daughter\s+of|Wife\s+of|Care\s+of)[:\s.-]*",
+                        "",
+                        val,
+                        flags=re.IGNORECASE,
+                    ).strip(" ,.-")
+                    if cleaned_co:
+                        fields["father_name"] = _normalize_name(cleaned_co)
                 elif ak in {"income", "annualincome"}:
                     parsed = _parse_amount(val)
                     if parsed is not None:
@@ -246,6 +264,15 @@ class DocumentExtractionService:
                     fields["issued_at"] = val
                 elif tag in {"number", "licencenumber", "licensenumber", "dlnumber"} and doc_type_code in {"driving_licence", "driving_license"}:
                     fields.setdefault("dl_number", re.sub(r"\s+", "", val).upper())
+                elif tag in {"co", "careof", "care_of", "c_o", "fathername", "father_name", "father", "relativename", "guardian", "so", "do", "wo"} and not now_issuer and "father_name" not in fields:
+                    cleaned_co = re.sub(
+                        r"^(?:S/O|D/O|W/O|C/O|S/D/W|Son\s+of|Daughter\s+of|Wife\s+of|Care\s+of)[:\s.-]*",
+                        "",
+                        val,
+                        flags=re.IGNORECASE,
+                    ).strip(" ,.-")
+                    if cleaned_co:
+                        fields["father_name"] = _normalize_name(cleaned_co)
 
             for child in elem:
                 _walk(child, now_issuer)
@@ -257,6 +284,16 @@ class DocumentExtractionService:
             fields["domicile_state"] = address_state
 
         joined = "\n".join(text_chunks)
+        if doc_type_code == "aadhaar" and "father_name" not in fields:
+            co_match = re.search(
+                r"\b(?:S/O|D/O|W/O|C/O|Son\s+of|Daughter\s+of|Wife\s+of|Care\s+of)[:\s.-]+([A-Za-z][A-Za-z .]{1,60})",
+                joined,
+                re.IGNORECASE,
+            )
+            if co_match:
+                cleaned_co = _clean_extracted_name(co_match.group(1))
+                if cleaned_co:
+                    fields["father_name"] = cleaned_co
         # Never infer domicile_state from issuer HQ text on DigiLocker PAN/DL XMLs;
         # instead derive DL issuing state from the standard 2-letter Indian RTO code prefix.
         skip_state_scan = doc_type_code in {"pan", "driving_licence", "driving_license"}
@@ -302,7 +339,10 @@ class DocumentExtractionService:
                 if kl in {"name", "holder_name", "full_name"}:
                     fields["holder_name"] = _normalize_name(str(v))
                 elif kl in {"domicile_state", "state"}:
-                    fields["domicile_state"] = _normalize_state(str(v))
+                    if doc_type_code.lower().strip() in NON_DOMICILE_DOC_TYPES:
+                        fields["board_state" if "marksheet" in doc_type_code.lower() else "issuing_state"] = _normalize_state(str(v))
+                    else:
+                        fields["domicile_state"] = _normalize_state(str(v))
                 elif kl in {"annual_family_income", "annual_income", "income"}:
                     amt = _parse_amount(str(v))
                     if amt is not None:
@@ -319,7 +359,8 @@ class DocumentExtractionService:
                     fields["expiry_date"] = str(v).strip()
                 elif kl in {"issued_at", "issue_date"}:
                     fields["issued_at"] = str(v).strip()
-        fields = _merge_text_heuristics(fields, flat_text, doc_type_code)
+        skip_state_scan = doc_type_code.lower().strip() in (NON_DOMICILE_DOC_TYPES | {"driving_licence", "driving_license"})
+        fields = _merge_text_heuristics(fields, flat_text, doc_type_code, scan_state_from_text=not skip_state_scan)
         return ExtractionResult(
             validated_format="json",
             mime_type=mime_type,
@@ -352,7 +393,8 @@ class DocumentExtractionService:
             warnings.append("PDF text layer extraction failed; OCR may be required.")
 
         raw_text = "\n".join(text_parts).strip()
-        fields = _merge_text_heuristics({}, raw_text, doc_type_code)
+        is_non_domicile = doc_type_code.lower().strip() in NON_DOMICILE_DOC_TYPES
+        fields = _merge_text_heuristics({}, raw_text, doc_type_code, scan_state_from_text=not is_non_domicile)
 
         # Always run Sarvam Document AI v1 for PDFs so handwritten/scanned PDFs with partial
         # embedded OCR layers (e.g. Adobe Scan) get complete structured field extraction.
@@ -362,11 +404,15 @@ class DocumentExtractionService:
                 if ai_res.structured_fields:
                     for k, v in ai_res.structured_fields.items():
                         if v not in (None, ""):
-                            fields[k] = v
+                            if k == "domicile_state" and is_non_domicile:
+                                target_key = "board_state" if "marksheet" in doc_type_code.lower() else "issuing_state"
+                                fields[target_key] = v
+                            else:
+                                fields[k] = v
                     warnings.append("Extracted via Sarvam Document AI v1 (sarvam-vision).")
                 elif ai_res.extracted_text and not raw_text:
                     raw_text = ai_res.extracted_text
-                    fields = _merge_text_heuristics(fields, raw_text, doc_type_code)
+                    fields = _merge_text_heuristics(fields, raw_text, doc_type_code, scan_state_from_text=not is_non_domicile)
                     warnings.append("Extracted via Sarvam Document AI v1 (sarvam-vision).")
 
         if not raw_text and not fields:
@@ -418,8 +464,12 @@ class DocumentExtractionService:
                 warnings=["Image uploaded without OCR text; manual review required."],
             )
 
+        is_non_domicile = doc_type_code.lower().strip() in NON_DOMICILE_DOC_TYPES
         if raw_text:
-            fields = _merge_text_heuristics(fields, raw_text, doc_type_code)
+            fields = _merge_text_heuristics(fields, raw_text, doc_type_code, scan_state_from_text=not is_non_domicile)
+        if is_non_domicile and "domicile_state" in fields:
+            board_val = fields.pop("domicile_state")
+            fields.setdefault("board_state" if "marksheet" in doc_type_code.lower() else "issuing_state", board_val)
         return ExtractionResult(
             validated_format=fmt,
             mime_type=mime_type,

@@ -55,7 +55,7 @@ import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.BadgeTone
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
 import com.techfusion.lokmitra.core.design.components.LokMitraErrorView
-import com.techfusion.lokmitra.core.design.components.LokMitraLoadingView
+import com.techfusion.lokmitra.core.design.components.ShimmerScreenSkeleton
 import com.techfusion.lokmitra.core.design.components.StateDistrictDropdownPair
 import com.techfusion.lokmitra.core.design.components.StatusBadge
 import com.techfusion.lokmitra.domain.model.JurisdictionType
@@ -177,7 +177,7 @@ fun DiscoverRoute(
             }
 
             when (val state = uiState.catalogState) {
-                is UiState.Loading -> LokMitraLoadingView(modifier = Modifier.fillMaxSize())
+                is UiState.Loading -> ShimmerScreenSkeleton(cardCount = 4)
                 is UiState.Error -> LokMitraErrorView(message = state.message, onRetry = viewModel::refresh)
                 is UiState.Empty -> Text(stringResource(R.string.discover_empty_title))
                 is UiState.Success -> {

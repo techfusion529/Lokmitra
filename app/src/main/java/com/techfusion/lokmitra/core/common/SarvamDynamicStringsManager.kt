@@ -40,6 +40,9 @@ class SarvamDynamicStringsManager @Inject constructor(
     )
     val overlayFlow: StateFlow<Pair<AppLanguage, Map<Int, String>>> = _overlayFlow.asStateFlow()
 
+    private val _isTranslating = MutableStateFlow(false)
+    val isTranslating: StateFlow<Boolean> = _isTranslating.asStateFlow()
+
     private val keyToResId: Map<String, Int> by lazy {
         val ignoredKeys = setOf("default_web_client_id", "voice_provider_livekit")
         R.string::class.java.fields.mapNotNull { field ->
@@ -65,7 +68,9 @@ class SarvamDynamicStringsManager @Inject constructor(
 
         if (apiConfig.useMockBackend) return
 
-        withContext(Dispatchers.IO) {
+        _isTranslating.value = true
+        try {
+            withContext(Dispatchers.IO) {
             runCatching {
                 val enRes = context.withAppLocale(AppLanguage.ENGLISH).resources
                 val placeholdersByKey = mutableMapOf<String, List<String>>()
@@ -111,6 +116,9 @@ class SarvamDynamicStringsManager @Inject constructor(
                     _overlayFlow.value = language to toResIdMap(restored)
                 }
             }
+            }
+        } finally {
+            _isTranslating.value = false
         }
     }
 
@@ -146,5 +154,5 @@ class SarvamDynamicStringsManager @Inject constructor(
             }
         }
 
-    private fun cacheKey(language: AppLanguage): String = "ui_map_v5_${language.code}"
+    private fun cacheKey(language: AppLanguage): String = "ui_map_v13_${language.code}"
 }

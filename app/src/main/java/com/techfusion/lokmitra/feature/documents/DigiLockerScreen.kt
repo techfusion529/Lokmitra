@@ -60,7 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.BadgeTone
+import com.techfusion.lokmitra.core.design.components.BlurLoadingBox
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
+import com.techfusion.lokmitra.core.design.components.ShimmerCardSkeleton
 import com.techfusion.lokmitra.core.design.components.StatusBadge
 import com.techfusion.lokmitra.core.design.theme.IndiaGreen600
 import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
@@ -83,6 +85,23 @@ fun DigiLockerRoute(
     schemeName: String?,
     onBack: (() -> Unit)? = null,
     viewModel: DigiLockerViewModel = hiltViewModel()
+) {
+    DocsVaultAuthGate(onCancel = onBack) {
+        DigiLockerVaultContent(
+            schemeId = schemeId,
+            schemeName = schemeName,
+            onBack = onBack,
+            viewModel = viewModel
+        )
+    }
+}
+
+@Composable
+private fun DigiLockerVaultContent(
+    schemeId: String?,
+    schemeName: String?,
+    onBack: (() -> Unit)?,
+    viewModel: DigiLockerViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -356,40 +375,50 @@ fun DigiLockerRoute(
                 }
             }
 
-            if (uiState.retrievedDocuments.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.digilocker_issued_docs_title, uiState.retrievedDocuments.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                uiState.retrievedDocuments.forEach { doc ->
-                    DocumentRowCard(
-                        doc = doc,
-                        badgeText = stringResource(R.string.digilocker_verified_badge),
-                        badgeTone = BadgeTone.VERIFIED,
-                        onReplace = null,
-                        onDelete = { viewModel.deleteDocument(doc.id) }
-                    )
-                }
-            }
+            if (uiState.isDocumentsLoading && uiState.retrievedDocuments.isEmpty() && uiState.uploadedDocuments.isEmpty()) {
+                ShimmerCardSkeleton(lines = 3)
+                ShimmerCardSkeleton(lines = 3)
+            } else {
+                BlurLoadingBox(isLoading = uiState.isUploading || uiState.isLoading) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (uiState.retrievedDocuments.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.digilocker_issued_docs_title, uiState.retrievedDocuments.size),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            uiState.retrievedDocuments.forEach { doc ->
+                                DocumentRowCard(
+                                    doc = doc,
+                                    badgeText = stringResource(R.string.digilocker_verified_badge),
+                                    badgeTone = BadgeTone.VERIFIED,
+                                    onReplace = null,
+                                    onDelete = { viewModel.deleteDocument(doc.id) }
+                                )
+                            }
+                        }
 
-            if (uiState.uploadedDocuments.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.upload_list_title, uiState.uploadedDocuments.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                uiState.uploadedDocuments.forEach { doc ->
-                    DocumentRowCard(
-                        doc = doc,
-                        badgeText = stringResource(R.string.digilocker_status_in_review),
-                        badgeTone = BadgeTone.PRIMARY,
-                        onReplace = {
-                            pendingReplaceDocId = doc.id
-                            filePickerLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
-                        },
-                        onDelete = { viewModel.deleteDocument(doc.id) }
-                    )
+                        if (uiState.uploadedDocuments.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.upload_list_title, uiState.uploadedDocuments.size),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            uiState.uploadedDocuments.forEach { doc ->
+                                val (statusLabelRes, statusTone) = documentStatusBadge(doc.status, doc.source)
+                                DocumentRowCard(
+                                    doc = doc,
+                                    badgeText = stringResource(statusLabelRes),
+                                    badgeTone = statusTone,
+                                    onReplace = {
+                                        pendingReplaceDocId = doc.id
+                                        filePickerLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
+                                    },
+                                    onDelete = { viewModel.deleteDocument(doc.id) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -430,6 +459,43 @@ private fun DocumentRowCard(
                 }
             }
             StatusBadge(text = badgeText, tone = badgeTone)
+        }
+        val actionableErrors = doc.validationErrors.orEmpty().filter { msg ->
+            msg.isNotBlank() && !msg.startsWith("Extracted via ", ignoreCase = true)
+        }
+        val needsAction = doc.status.equals("needs_correction", ignoreCase = true) ||
+            doc.status.equals("rejected", ignoreCase = true)
+        if (needsAction || actionableErrors.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.doc_correction_title),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    actionableErrors.forEach { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.doc_correction_how_to),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+                    )
+                }
+            }
         }
         val displayFields = formatExtractedFieldsLocalized(doc.extractedData)
         if (displayFields.isNotEmpty()) {
@@ -514,12 +580,14 @@ private fun formatExtractedFieldsLocalized(raw: Map<String, kotlinx.serializatio
     if (raw.isNullOrEmpty()) return emptyList()
     val labels = linkedMapOf(
         "holder_name" to R.string.doc_field_holder_name,
+        "father_name" to R.string.profile_field_father_name,
         "annual_family_income" to R.string.doc_field_annual_income,
         "academic_percentage" to R.string.doc_field_percentage,
         "total_marks" to R.string.doc_field_total_marks,
         "max_marks" to R.string.doc_field_max_marks,
         "exam_name" to R.string.doc_field_exam,
         "board_or_institution" to R.string.doc_field_board_school,
+        "board_state" to R.string.doc_field_board_state,
         "result_status" to R.string.doc_field_result,
         "domicile_state" to R.string.doc_field_state_ut,
         "district" to R.string.doc_field_district,

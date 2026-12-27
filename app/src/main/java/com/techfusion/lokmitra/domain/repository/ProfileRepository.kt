@@ -11,8 +11,15 @@ interface ProfileRepository {
         displayName: String,
         state: String,
         district: String,
-        email: String?
+        email: String?,
+        dateOfBirth: String? = null,
+        gender: String? = null,
+        fatherName: String? = null,
+        employmentStatus: String? = null,
+        updateExtendedFields: Boolean = false
     ): Result<CitizenProfile>
+
+    suspend fun syncProfileFromBackend(): Result<CitizenProfile?> = Result.success(null)
 
     suspend fun signInWithEmail(
         email: String,

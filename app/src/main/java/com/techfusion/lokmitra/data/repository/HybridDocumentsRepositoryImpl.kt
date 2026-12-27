@@ -74,14 +74,14 @@ class HybridDocumentsRepositoryImpl @Inject constructor(
         return "Request failed (HTTP ${e.code()}: ${e.message()})"
     }
 
-    override suspend fun getSchemeChecklist(schemeId: String): Result<SchemeDocumentChecklistResponseDto> =
-        runApiCall { resolveApiService().getSchemeDocumentChecklist(schemeId) }
+    override suspend fun getSchemeChecklist(schemeId: String, language: String): Result<SchemeDocumentChecklistResponseDto> =
+        runApiCall { resolveApiService().getSchemeDocumentChecklist(schemeId, language) }
 
-    override suspend fun getSchemeReadiness(schemeId: String): Result<SchemeDocumentReadinessResponseDto> =
-        runApiCall { resolveApiService().getSchemeDocumentReadiness(schemeId) }
+    override suspend fun getSchemeReadiness(schemeId: String, language: String): Result<SchemeDocumentReadinessResponseDto> =
+        runApiCall { resolveApiService().getSchemeDocumentReadiness(schemeId, language) }
 
-    override suspend fun getSchemeEligibilityReport(schemeId: String): Result<HybridEligibilityReportDto> =
-        runApiCall { resolveApiService().getSchemeEligibilityReport(schemeId) }
+    override suspend fun getSchemeEligibilityReport(schemeId: String, language: String): Result<HybridEligibilityReportDto> =
+        runApiCall { resolveApiService().getSchemeEligibilityReport(schemeId, language) }
 
     override suspend fun createDigiLockerSession(
         schemeId: String?,
