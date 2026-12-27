@@ -39,6 +39,7 @@ from app.repositories.hybrid_document_repository import (
     DigiLockerSessionRepository,
     UserDocumentRepository,
 )
+from app.services.document_processor import DefaultDocumentProcessor
 
 
 def _utcnow() -> datetime:
@@ -64,6 +65,7 @@ class DigiLockerService:
         self._db = db
         self._settings = settings
         self._client = sandbox_client or SandboxDigiLockerClient(settings)
+        self._processor = DefaultDocumentProcessor(settings)
         self._sessions = DigiLockerSessionRepository(db)
         self._docs = UserDocumentRepository(db)
         self._consents = ConsentRepository(db)
@@ -134,7 +136,7 @@ class DigiLockerService:
             "flow": payload.flow,
             "doc_types": sandbox_doc_types,
             "redirect_url": redirect_url,
-            "hosted_url": upstream.get("url") or upstream.get("hosted_url"),
+            "hosted_url": upstream.get("authorization_url") or upstream.get("url") or upstream.get("hosted_url"),
         }
 
         self._consents.create(
@@ -165,6 +167,12 @@ class DigiLockerService:
         log_audit_event("sandbox_digilocker.create_session", user_id, "created", request_id=session.id)
         return self._to_session_response(session, unsupported=unsupported)
 
+    def get_latest_session(self, user_id: str) -> Optional[DigiLockerSessionResponse]:
+        session = self._sessions.get_latest_succeeded_for_user(user_id) or self._sessions.get_latest_for_user(user_id)
+        if session is None:
+            return None
+        return self._to_session_response(session)
+
     async def get_session_status(self, user_id: str, session_id: str) -> DigiLockerSessionResponse:
         session = self._sessions.get_by_any_id(session_id)
         if session is None:
@@ -175,14 +183,28 @@ class DigiLockerService:
         if session.status in {"created", "pending"}:
             upstream = await self._client.get_session_status(session.sandbox_session_id)
             raw_status = str(upstream.get("status") or "").lower()
-            if raw_status in {"succeeded", "authenticated", "completed"}:
+            if raw_status in {"succeeded", "success", "authenticated", "completed"}:
                 session.status = "succeeded"
                 session.completed_at = session.completed_at or _utcnow()
-            elif raw_status in {"failed", "revoked", "expired"}:
-                session.status = raw_status
-            consented_raw = upstream.get("doc_types") or upstream.get("consented_doc_types") or []
+            elif raw_status in {"failed", "error", "cancelled", "declined", "revoked", "expired"}:
+                session.status = raw_status if raw_status in {"failed", "expired"} else "failed"
+            consented_raw = (
+                upstream.get("documents_consented")
+                or upstream.get("consented_doc_types")
+                or upstream.get("doc_types")
+                or []
+            )
             if isinstance(consented_raw, list) and consented_raw:
-                session.consented_doc_types = sorted({normalize_document_type(str(c)) for c in consented_raw})
+                norm_consented: set[str] = set()
+                for item in consented_raw:
+                    if isinstance(item, str):
+                        norm_consented.add(normalize_document_type(item))
+                    elif isinstance(item, dict):
+                        dt = item.get("doc_type") or item.get("type") or item.get("document_type")
+                        if dt:
+                            norm_consented.add(normalize_document_type(str(dt)))
+                if norm_consented:
+                    session.consented_doc_types = sorted(norm_consented)
             self._sessions.update(session)
 
         return self._to_session_response(session)
@@ -245,19 +267,22 @@ class DigiLockerService:
                 skipped_invalid.append(doc_type)
                 continue
             existing = self._docs.find_by_session_and_type(user_id, session.sandbox_session_id, doc_type)
-            if existing is not None:
+            if existing is not None and existing.extracted_data:
                 skipped_dup.append(doc_type)
                 continue
 
-            raw = await self._client.fetch_document(session.sandbox_session_id, sandbox_dt)
-            extracted: dict[str, Any] = {}
-            if isinstance(raw, dict):
-                for key in ("name", "holder_name", "dob", "gender", "state"):
-                    if raw.get(key):
-                        out_key = "holder_name" if key == "name" else ("domicile_state" if key == "state" else key)
-                        extracted[out_key] = str(raw[key]).strip()
-                if raw.get("uid") or raw.get("aadhaar"):
-                    extracted["masked_aadhaar"] = _mask_aadhaar_digits(raw.get("uid") or raw.get("aadhaar"))
+            raw = await self._client.retrieve_document(session.sandbox_session_id, sandbox_dt)
+            extracted = await self._extract_from_digilocker_payload(raw, doc_type)
+            mime_type = extracted.pop("_mime_type", "application/json")
+            issuer = str((raw or {}).get("issuer") or "DigiLocker Issuer") if isinstance(raw, dict) else "DigiLocker Issuer"
+
+            if existing is not None:
+                existing.mime_type = mime_type
+                existing.extracted_data = extracted
+                existing.verification_status = "extracted" if extracted else "received"
+                updated = self._docs.update(existing)
+                retrieved.append(UserDocumentResponse.model_validate(updated))
+                continue
 
             doc = self._docs.create(
                 UserDocument(
@@ -265,12 +290,12 @@ class DigiLockerService:
                     scheme_id=session.scheme_id,
                     document_type=doc_type,
                     source="digilocker",
-                    mime_type="application/json",
+                    mime_type=mime_type,
                     digilocker_session_id=session.sandbox_session_id,
                     digilocker_document_reference=f"{session.sandbox_session_id}:{sandbox_dt}",
-                    issuer_name=str((raw or {}).get("issuer") or "DigiLocker Issuer"),
+                    issuer_name=issuer,
                     status="manual_review",
-                    verification_status="received",
+                    verification_status="extracted" if extracted else "received",
                     extracted_data=extracted,
                     retrieved_at=_utcnow(),
                 )
@@ -286,6 +311,88 @@ class DigiLockerService:
             skipped_already_retrieved=skipped_dup,
             skipped_unconsented_or_unsupported=skipped_invalid,
         )
+
+    async def _extract_from_digilocker_payload(self, raw_doc: Any, doc_type: str) -> dict[str, Any]:
+        """Download Sandbox `files[].url` (SSRF-guarded) and merge XML/PDF/JSON fields cleanly."""
+        if not isinstance(raw_doc, dict):
+            return {}
+
+        files = raw_doc.get("files")
+        if isinstance(files, list) and files:
+            import httpx
+            from app.core.security import validate_safe_download_url
+
+            downloaded: list[tuple[str, str, bytes]] = []
+            for entry in files:
+                if not isinstance(entry, dict):
+                    continue
+                file_url = str(entry.get("url") or "").strip()
+                if not file_url:
+                    continue
+                try:
+                    safe_url = validate_safe_download_url(
+                        file_url,
+                        allowed_hosts=self._settings.allowed_download_host_list,
+                        require_https=True,
+                    )
+                    async with httpx.AsyncClient(timeout=self._settings.SANDBOX_TIMEOUT_SECONDS) as client:
+                        resp = await client.get(safe_url)
+                        if resp.status_code == 200 and resp.content:
+                            ctype = resp.headers.get("content-type", "application/octet-stream").split(";")[0]
+                            downloaded.append((str(entry.get("name") or doc_type), ctype, resp.content))
+                except Exception:
+                    continue
+
+            if downloaded:
+                downloaded.sort(
+                    key=lambda item: (
+                        0 if ("xml" in item[1].lower() or item[0].lower().endswith(".xml"))
+                        else 1 if ("json" in item[1].lower() or item[0].lower().endswith(".json"))
+                        else 2
+                    )
+                )
+                primary_name, primary_ctype, primary_bytes = downloaded[0]
+                primary_res = await self._processor.process_bytes(
+                    data=primary_bytes,
+                    filename=primary_name,
+                    declared_content_type=primary_ctype,
+                    expected_document_type=doc_type,
+                    source_reference="digilocker",
+                )
+                merged = dict(primary_res.extracted_data)
+                for sec_name, sec_ctype, sec_bytes in downloaded[1:]:
+                    try:
+                        sec_res = await self._processor.process_bytes(
+                            data=sec_bytes,
+                            filename=sec_name,
+                            declared_content_type=sec_ctype,
+                            expected_document_type=doc_type,
+                            source_reference="digilocker",
+                        )
+                        for k, v in sec_res.extracted_data.items():
+                            if v not in (None, "") and merged.get(k) in (None, ""):
+                                merged[k] = v
+                    except Exception:
+                        continue
+                if "aadhaar" in doc_type and merged.get("aadhaar_masked"):
+                    merged.setdefault("masked_aadhaar", merged["aadhaar_masked"])
+                merged["_mime_type"] = primary_res.detected_mime_type
+                return merged
+
+        extracted: dict[str, Any] = {}
+        for key in ("name", "holder_name", "dob", "date_of_birth", "gender", "state", "pan_number", "pan", "dl_number", "issued_at", "expiry_date", "valid_upto", "certificate_number"):
+            if raw_doc.get(key):
+                out_key = (
+                    "holder_name" if key == "name"
+                    else "domicile_state" if key == "state"
+                    else "pan_number" if key == "pan"
+                    else "expiry_date" if key == "valid_upto"
+                    else key
+                )
+                extracted[out_key] = str(raw_doc[key]).strip()
+        if raw_doc.get("uid") or raw_doc.get("aadhaar"):
+            extracted["masked_aadhaar"] = _mask_aadhaar_digits(raw_doc.get("uid") or raw_doc.get("aadhaar"))
+        return extracted
 
     def list_documents(self, user_id: str, scheme_id: Optional[str] = None) -> list[UserDocumentResponse]:
         return [

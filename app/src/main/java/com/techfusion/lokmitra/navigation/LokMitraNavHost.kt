@@ -3,9 +3,13 @@ package com.techfusion.lokmitra.navigation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -139,7 +143,11 @@ fun LokMitraNavHost() {
                     )
                 }
                 composable<LokMitraRoute.Applications> {
-                    MilestonePendingScreen("My Applications", "Delivered in feature branch feat/applications-vault.")
+                    DigiLockerRoute(
+                        schemeId = null,
+                        schemeName = null,
+                        onBack = null
+                    )
                 }
                 composable<LokMitraRoute.Profile> {
                     ProfileRoute(
@@ -160,25 +168,6 @@ fun LokMitraNavHost() {
                         schemeName = args.schemeName,
                         onBack = { navController.popBackStack() }
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MilestonePendingScreen(title: String, note: String) {
-    AmbientGlassCanvas(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            LokMitraCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

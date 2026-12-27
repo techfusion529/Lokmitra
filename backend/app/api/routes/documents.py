@@ -1,4 +1,4 @@
-"""FastAPI routes for Sandbox.co.in DigiLocker SDK sessions, webhooks, and retrieved documents."""
+"""FastAPI routes for Sandbox.co.in DigiLocker SDK sessions, manual uploads, and user documents."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import logging
 from functools import lru_cache
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -23,8 +23,9 @@ from app.integrations.sandbox_digilocker.schemas import (
     UserDocumentResponse,
 )
 from app.services.digilocker_service import DigiLockerService
+from app.services.document_upload_service import ManualDocumentService
 
-router = APIRouter(tags=["DigiLocker"])
+router = APIRouter(tags=["DigiLocker & Documents"])
 logger = logging.getLogger("lokmitra.documents")
 
 
@@ -42,6 +43,13 @@ def get_digilocker_service(
         settings=settings,
         sandbox_client=_shared_sandbox_client(),
     )
+
+
+def get_manual_document_service(
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> ManualDocumentService:
+    return ManualDocumentService(db=db, settings=settings)
 
 
 def _to_http_exception(exc: HybridDocumentError) -> HTTPException:
@@ -71,6 +79,18 @@ async def create_digilocker_session(
         return await service.create_session(user_id=user_id, payload=payload)
     except HybridDocumentError as exc:
         raise _to_http_exception(exc) from exc
+
+
+@router.get(
+    "/api/v1/documents/digilocker/session/latest",
+    response_model=Optional[DigiLockerSessionResponse],
+    dependencies=[Depends(enforce_rate_limit)],
+)
+def get_latest_digilocker_session(
+    user_id: str = Depends(get_current_user_id),
+    service: DigiLockerService = Depends(get_digilocker_service),
+):
+    return service.get_latest_session(user_id=user_id)
 
 
 @router.get(
@@ -127,6 +147,57 @@ async def retrieve_digilocker_documents(
         raise _to_http_exception(exc) from exc
 
 
+@router.post(
+    "/api/v1/documents/upload",
+    response_model=UserDocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+async def upload_manual_document(
+    document_type: str = Form(...),
+    scheme_id: Optional[str] = Form(default=None),
+    file: UploadFile = File(...),
+    user_id: str = Depends(get_current_user_id),
+    service: ManualDocumentService = Depends(get_manual_document_service),
+):
+    data = await file.read()
+    try:
+        return await service.upload_document(
+            user_id=user_id,
+            document_type=document_type,
+            filename=file.filename or "document",
+            content_type=file.content_type or "application/octet-stream",
+            data=data,
+            scheme_id=scheme_id,
+        )
+    except HybridDocumentError as exc:
+        raise _to_http_exception(exc) from exc
+
+
+@router.post(
+    "/api/v1/documents/{document_id}/reupload",
+    response_model=UserDocumentResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+async def reupload_manual_document(
+    document_id: str,
+    file: UploadFile = File(...),
+    user_id: str = Depends(get_current_user_id),
+    service: ManualDocumentService = Depends(get_manual_document_service),
+):
+    data = await file.read()
+    try:
+        return await service.reupload_document(
+            user_id=user_id,
+            document_id=document_id,
+            filename=file.filename or "document",
+            content_type=file.content_type or "application/octet-stream",
+            data=data,
+        )
+    except HybridDocumentError as exc:
+        raise _to_http_exception(exc) from exc
+
+
 @router.get(
     "/api/v1/documents",
     response_model=list[UserDocumentResponse],
@@ -140,6 +211,22 @@ def list_documents(
     return service.list_documents(user_id=user_id, scheme_id=scheme_id)
 
 
+@router.get(
+    "/api/v1/documents/{document_id}",
+    response_model=UserDocumentResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+def get_document(
+    document_id: str,
+    user_id: str = Depends(get_current_user_id),
+    service: ManualDocumentService = Depends(get_manual_document_service),
+):
+    try:
+        return service.get_document(user_id=user_id, document_id=document_id)
+    except HybridDocumentError as exc:
+        raise _to_http_exception(exc) from exc
+
+
 @router.delete(
     "/api/v1/documents/{document_id}",
     dependencies=[Depends(enforce_rate_limit)],
@@ -147,7 +234,7 @@ def list_documents(
 def delete_document(
     document_id: str,
     user_id: str = Depends(get_current_user_id),
-    service: DigiLockerService = Depends(get_digilocker_service),
+    service: ManualDocumentService = Depends(get_manual_document_service),
 ):
     try:
         service.delete_document(user_id=user_id, document_id=document_id)

@@ -28,13 +28,13 @@ class _FakeSandboxClient:
         return {
             "session_id": "sbx-sess-123",
             "status": "created",
-            "url": "https://digilocker.meripehchaan.gov.in/mock-consent",
+            "authorization_url": "https://digilocker.meripehchaan.gov.in/mock-consent",
         }
 
     async def get_session_status(self, session_id: str) -> dict:
-        return {"session_id": session_id, "status": "succeeded", "doc_types": ["aadhaar"]}
+        return {"session_id": session_id, "status": "succeeded", "documents_consented": [{"doc_type": "aadhaar"}]}
 
-    async def fetch_document(self, session_id: str, doc_type: str) -> dict:
+    async def retrieve_document(self, session_id: str, doc_type: str) -> dict:
         self.fetch_calls += 1
         return {
             "name": "Priya Sen",
@@ -103,6 +103,7 @@ def test_session_filters_unsupported_and_never_leaks_secret(dl_env):
     body = resp.json()
     assert "aadhaar" in body["requested_doc_types"]
     assert "income_certificate" in body["unsupported_doc_types"]
+    assert body["sdk_init"]["hosted_url"] == "https://digilocker.meripehchaan.gov.in/mock-consent"
     assert settings.SANDBOX_API_SECRET not in json.dumps(body)
 
 
@@ -133,3 +134,8 @@ def test_webhook_hmac_idempotency_and_consented_retrieve_dedup(dl_env):
     assert "aadhaar" in ret2.json()["skipped_already_retrieved"]
     assert "pan" in ret2.json()["skipped_unconsented_or_unsupported"]
     assert fake_client.fetch_calls == 1
+
+    latest = client.get("/api/v1/documents/digilocker/session/latest", headers={"X-User-Id": "u1"})
+    assert latest.status_code == 200
+    assert latest.json()["id"] == sess["id"]
+    assert latest.json()["status"] == "succeeded"

@@ -72,6 +72,9 @@ interface LokMitraApiService {
         @Body request: CreateDigiLockerSdkSessionRequestDto
     ): HybridDigiLockerSessionResponseDto
 
+    @GET("api/v1/documents/digilocker/session/latest")
+    suspend fun getLatestDigiLockerSdkSession(): HybridDigiLockerSessionResponseDto?
+
     @GET("api/v1/documents/digilocker/session/{session_id}")
     suspend fun getDigiLockerSdkSessionStatus(
         @Path("session_id") sessionId: String

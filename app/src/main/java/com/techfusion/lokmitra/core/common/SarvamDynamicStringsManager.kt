@@ -41,7 +41,9 @@ class SarvamDynamicStringsManager @Inject constructor(
     val overlayFlow: StateFlow<Pair<AppLanguage, Map<Int, String>>> = _overlayFlow.asStateFlow()
 
     private val keyToResId: Map<String, Int> by lazy {
+        val ignoredKeys = setOf("default_web_client_id", "voice_provider_livekit")
         R.string::class.java.fields.mapNotNull { field ->
+            if (field.name in ignoredKeys) return@mapNotNull null
             runCatching { field.name to field.getInt(null) }.getOrNull()
         }.toMap()
     }
@@ -144,5 +146,5 @@ class SarvamDynamicStringsManager @Inject constructor(
             }
         }
 
-    private fun cacheKey(language: AppLanguage): String = "ui_map_v2_${language.code}"
+    private fun cacheKey(language: AppLanguage): String = "ui_map_v5_${language.code}"
 }

@@ -42,12 +42,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.common.UiState
+import com.techfusion.lokmitra.core.common.rememberSarvamScriptText
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.BadgeTone
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
@@ -69,6 +72,8 @@ fun DiscoverRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showLocationSheet by rememberSaveable { mutableStateOf(false) }
+    val localizedDistrict = rememberSarvamScriptText(uiState.selectedDistrict, uiState.selectedLanguage)
+    val localizedState = rememberSarvamScriptText(uiState.selectedState, uiState.selectedLanguage)
 
     AmbientGlassCanvas(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -82,15 +87,15 @@ fun DiscoverRoute(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Discover Schemes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.discover_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "Central & State benefits tailored for ${uiState.selectedDistrict}, ${uiState.selectedState}",
+                        stringResource(R.string.discover_subtitle_location, localizedDistrict, localizedState),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = viewModel::refresh) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                    Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.discover_refresh_cd))
                 }
             }
 
@@ -101,14 +106,17 @@ fun DiscoverRoute(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("${uiState.selectedDistrict}, ${uiState.selectedState}", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.discover_location_banner, localizedDistrict, localizedState), fontWeight = FontWeight.SemiBold)
                         val sourceLabel = (uiState.catalogState as? UiState.Success)?.data?.dataSource
                         StatusBadge(
-                            text = if (sourceLabel == SchemeDataSource.FASTAPI_BACKEND) "Verified Backend" else "Curated Catalog",
+                            text = stringResource(
+                                if (sourceLabel == SchemeDataSource.FASTAPI_BACKEND) R.string.discover_source_backend
+                                else R.string.discover_source_curated
+                            ),
                             tone = BadgeTone.VERIFIED
                         )
                     }
-                    TextButton(onClick = { showLocationSheet = true }) { Text("Change") }
+                    TextButton(onClick = { showLocationSheet = true }) { Text(stringResource(R.string.discover_change_location)) }
                 }
             }
 
@@ -116,7 +124,7 @@ fun DiscoverRoute(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = viewModel::updateSearch,
-                placeholder = { Text("Search scheme, ministry, or benefit...") },
+                placeholder = { Text(stringResource(R.string.discover_search_hint)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -129,17 +137,17 @@ fun DiscoverRoute(
                 FilterChip(
                     selected = uiState.selectedJurisdiction == null,
                     onClick = { viewModel.selectJurisdiction(null) },
-                    label = { Text("All (${(catalog?.centralCount ?: 0) + (catalog?.stateCount ?: 0)})") }
+                    label = { Text(stringResource(R.string.discover_filter_all_count, (catalog?.centralCount ?: 0) + (catalog?.stateCount ?: 0))) }
                 )
                 FilterChip(
                     selected = uiState.selectedJurisdiction == JurisdictionType.CENTRAL,
                     onClick = { viewModel.selectJurisdiction(JurisdictionType.CENTRAL) },
-                    label = { Text("Central (${catalog?.centralCount ?: 0})") }
+                    label = { Text(stringResource(R.string.discover_filter_central_count, catalog?.centralCount ?: 0)) }
                 )
                 FilterChip(
                     selected = uiState.selectedJurisdiction == JurisdictionType.STATE,
                     onClick = { viewModel.selectJurisdiction(JurisdictionType.STATE) },
-                    label = { Text("State (${catalog?.stateCount ?: 0})") }
+                    label = { Text(stringResource(R.string.discover_filter_state_count, catalog?.stateCount ?: 0)) }
                 )
             }
 
@@ -148,14 +156,22 @@ fun DiscoverRoute(
                     FilterChip(
                         selected = uiState.selectedCategory == null,
                         onClick = { viewModel.selectCategory(null) },
-                        label = { Text("All") }
+                        label = { Text(stringResource(R.string.home_filter_all)) }
                     )
                 }
                 items(SchemeCategory.entries) { cat ->
+                    val labelRes = when (cat) {
+                        SchemeCategory.AGRICULTURE -> R.string.home_filter_agriculture
+                        SchemeCategory.HEALTHCARE -> R.string.home_filter_health
+                        SchemeCategory.HOUSING -> R.string.discover_filter_housing
+                        SchemeCategory.EDUCATION -> R.string.home_filter_education
+                        SchemeCategory.WOMEN_AND_CHILD -> R.string.discover_filter_women
+                        SchemeCategory.SOCIAL_SECURITY -> R.string.home_filter_social
+                    }
                     FilterChip(
                         selected = uiState.selectedCategory == cat,
                         onClick = { viewModel.selectCategory(cat) },
-                        label = { Text(cat.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }) }
+                        label = { Text(stringResource(labelRes)) }
                     )
                 }
             }
@@ -163,7 +179,7 @@ fun DiscoverRoute(
             when (val state = uiState.catalogState) {
                 is UiState.Loading -> LokMitraLoadingView(modifier = Modifier.fillMaxSize())
                 is UiState.Error -> LokMitraErrorView(message = state.message, onRetry = viewModel::refresh)
-                is UiState.Empty -> Text("No matching schemes found.")
+                is UiState.Empty -> Text(stringResource(R.string.discover_empty_title))
                 is UiState.Success -> {
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -176,7 +192,11 @@ fun DiscoverRoute(
                                 onClick = { viewModel.openSchemeDetail(scheme.id) }
                             ) {
                                 StatusBadge(
-                                    text = if (scheme.jurisdiction == JurisdictionType.STATE) scheme.stateName ?: "State Govt" else "Central Govt",
+                                    text = if (scheme.jurisdiction == JurisdictionType.STATE) {
+                                        scheme.stateName ?: stringResource(R.string.home_jurisdiction_state)
+                                    } else {
+                                        stringResource(R.string.home_jurisdiction_central)
+                                    },
                                     tone = if (scheme.jurisdiction == JurisdictionType.STATE) BadgeTone.SAFFRON else BadgeTone.PRIMARY
                                 )
                                 Spacer(Modifier.height(6.dp))
@@ -209,7 +229,7 @@ fun DiscoverRoute(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Select State & District", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.discover_change_location_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 StateDistrictDropdownPair(
                     selectedState = st,
                     selectedDistrict = dt,
@@ -223,7 +243,7 @@ fun DiscoverRoute(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
-                ) { Text("Apply Location") }
+                ) { Text(stringResource(R.string.discover_apply_location)) }
             }
         }
     }
@@ -262,23 +282,23 @@ private fun SchemeDetailSheet(
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        StatusBadge(text = "Official · ${detail.freshnessStatus}", tone = BadgeTone.VERIFIED)
+        StatusBadge(text = stringResource(R.string.discover_official_badge, detail.freshnessStatus), tone = BadgeTone.VERIFIED)
         Text(detail.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(detail.department, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         Text(detail.description, style = MaterialTheme.typography.bodyMedium)
-        Text("Eligibility Conditions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.discover_conditions_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         detail.eligibilityConditions.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-        Text("Required Documents", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.discover_required_docs_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         detail.requiredDocuments.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
         detail.lastVerifiedDate?.let {
-            Text("Last verified: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.discover_last_verified, it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Button(
             onClick = onVerifyWithDigiLocker,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text("Verify Docs with DigiLocker")
+            Text(stringResource(R.string.discover_verify_digilocker))
         }
         detail.officialSourceUrl?.takeIf { it.isNotBlank() }?.let { url ->
             Button(
@@ -288,7 +308,7 @@ private fun SchemeDetailSheet(
             ) {
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Open Official Portal")
+                Text(stringResource(R.string.discover_open_portal))
             }
         }
     }

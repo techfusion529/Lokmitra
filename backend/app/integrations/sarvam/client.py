@@ -53,6 +53,11 @@ class SarvamClient:
             headers["Content-Type"] = "application/json"
         return headers
 
+    async def get_json(self, path: str) -> dict[str, Any]:
+        headers = self._headers(json_body=False)
+        response = await self._send_with_retry("GET", path, headers=headers)
+        return self._parse_json_or_raise(response, path)
+
     async def post_json(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         headers = self._headers(json_body=True)
         response = await self._send_with_retry("POST", path, headers=headers, json=payload)

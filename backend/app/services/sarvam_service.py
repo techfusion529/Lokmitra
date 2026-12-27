@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import time
@@ -158,28 +159,30 @@ class SarvamService:
 
         translated_fields: dict[str, Any] = {}
         t0 = time.perf_counter()
+        sem = asyncio.Semaphore(4)
+
+        async def _tr_one(text_val: str) -> str:
+            if not text_val.strip():
+                return text_val
+            async with sem:
+                res = await self.translator.translate_official(
+                    text=text_val,
+                    target_language_code=spec.bcp47_code,
+                    source_language_code="en-IN",
+                )
+                return res.translated_text
+
         try:
-            for key, value in fields.items():
-                if isinstance(value, str) and value.strip():
-                    res = await self.translator.translate_official(
-                        text=value,
-                        target_language_code=spec.bcp47_code,
-                        source_language_code="en-IN",
-                    )
-                    translated_fields[key] = res.translated_text
-                elif isinstance(value, list) and all(isinstance(v, str) for v in value):
-                    out_list: list[str] = []
-                    for item in value:
-                        if item.strip():
-                            res = await self.translator.translate_official(
-                                text=item,
-                                target_language_code=spec.bcp47_code,
-                                source_language_code="en-IN",
-                            )
-                            out_list.append(res.translated_text)
-                        else:
-                            out_list.append(item)
-                    translated_fields[key] = out_list
+            str_items = [(k, v) for k, v in fields.items() if isinstance(v, str) and v.strip()]
+            list_items = [(k, v) for k, v in fields.items() if isinstance(v, list) and all(isinstance(v_i, str) for v_i in v)]
+
+            str_results = await asyncio.gather(*[_tr_one(v) for _, v in str_items])
+            for (k, _), tr_val in zip(str_items, str_results):
+                translated_fields[k] = tr_val
+
+            for k, v_list in list_items:
+                tr_list = await asyncio.gather(*[_tr_one(item) for item in v_list])
+                translated_fields[k] = list(tr_list)
 
             self._db.add(
                 SchemeTranslationCache(
@@ -261,27 +264,33 @@ class SarvamService:
             chunks.append(current_chunk)
 
         t0 = time.perf_counter()
-        try:
-            for chunk in chunks:
-                joined = sep.join(val for _, val in chunk)
+        sem = asyncio.Semaphore(4)
+
+        async def _translate_chunk(chunk: list[tuple[str, str]]) -> list[tuple[str, str]]:
+            joined = sep.join(val for _, val in chunk)
+            async with sem:
                 tr = await self.translator.translate_official(
                     text=joined,
                     target_language_code=spec.bcp47_code,
                     source_language_code="en-IN",
                 )
-                parts = [p.strip() for p in tr.translated_text.split("|||")]
-                if len(parts) == len(chunk):
-                    pairs = [(chunk[i][0], parts[i] or chunk[i][1]) for i in range(len(chunk))]
-                else:
-                    pairs = []
-                    for key, orig_val in chunk:
-                        single = await self.translator.translate_official(
-                            text=orig_val,
-                            target_language_code=spec.bcp47_code,
-                            source_language_code="en-IN",
-                        )
-                        pairs.append((key, single.translated_text or orig_val))
+            parts = [p.strip() for p in tr.translated_text.split("|||")]
+            if len(parts) == len(chunk):
+                return [(chunk[i][0], parts[i] or chunk[i][1]) for i in range(len(chunk))]
+            fallback_pairs: list[tuple[str, str]] = []
+            for key, orig_val in chunk:
+                async with sem:
+                    single = await self.translator.translate_official(
+                        text=orig_val,
+                        target_language_code=spec.bcp47_code,
+                        source_language_code="en-IN",
+                    )
+                fallback_pairs.append((key, single.translated_text or orig_val))
+            return fallback_pairs
 
+        try:
+            chunk_results = await asyncio.gather(*[_translate_chunk(c) for c in chunks])
+            for pairs in chunk_results:
                 for key, translated in pairs:
                     result[key] = translated
                     self._db.add(
