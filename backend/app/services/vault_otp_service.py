@@ -122,20 +122,23 @@ def send_otp_email_smtp(settings: Settings, to_email: str, code: str) -> None:
         subtype="html",
     )
 
+    smtp_host = settings.SMTP_HOST.strip()
+    smtp_user = settings.SMTP_USERNAME.strip()
+    smtp_pass = settings.SMTP_PASSWORD.strip().replace(" ", "")
     timeout = 15
     try:
         if settings.SMTP_PORT == 465:
             context = ssl.create_default_context()
-            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout, context=context) as smtp:
-                if settings.SMTP_USERNAME and settings.SMTP_PASSWORD:
-                    smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            with smtplib.SMTP_SSL(smtp_host, settings.SMTP_PORT, timeout=timeout, context=context) as smtp:
+                if smtp_user and smtp_pass:
+                    smtp.login(smtp_user, smtp_pass)
                 smtp.send_message(msg)
         else:
-            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout) as smtp:
+            with smtplib.SMTP(smtp_host, settings.SMTP_PORT, timeout=timeout) as smtp:
                 if settings.SMTP_USE_TLS:
                     smtp.starttls(context=ssl.create_default_context())
-                if settings.SMTP_USERNAME and settings.SMTP_PASSWORD:
-                    smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+                if smtp_user and smtp_pass:
+                    smtp.login(smtp_user, smtp_pass)
                 smtp.send_message(msg)
     except Exception as exc:
         logger.exception("Failed to deliver Vault OTP email to %s", mask_email(to_email))
