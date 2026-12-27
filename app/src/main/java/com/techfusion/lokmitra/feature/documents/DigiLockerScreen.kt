@@ -449,6 +449,43 @@ private fun DocumentRowCard(
             }
             StatusBadge(text = badgeText, tone = badgeTone)
         }
+        val actionableErrors = doc.validationErrors.orEmpty().filter { msg ->
+            msg.isNotBlank() && !msg.startsWith("Extracted via ", ignoreCase = true)
+        }
+        val needsAction = doc.status.equals("needs_correction", ignoreCase = true) ||
+            doc.status.equals("rejected", ignoreCase = true)
+        if (needsAction || actionableErrors.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.doc_correction_title),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    actionableErrors.forEach { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.doc_correction_how_to),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+                    )
+                }
+            }
+        }
         val displayFields = formatExtractedFieldsLocalized(doc.extractedData)
         if (displayFields.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))

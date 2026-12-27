@@ -91,11 +91,26 @@ def detect_magic_format(data: bytes) -> Optional[str]:
     return None
 
 
+_EXPECTED_STRONG_FIELDS: dict[str, tuple[str, ...]] = {
+    "income_certificate": ("annual_family_income",),
+    "academic_marksheet": ("academic_percentage", "total_marks", "exam_name"),
+    "caste_certificate": ("category", "community"),
+    "domicile_certificate": ("domicile_state",),
+    "pan": ("pan_number",),
+    "driving_licence": ("dl_number",),
+    "aadhaar": ("masked_aadhaar", "aadhaar_masked"),
+    "bank_proof": ("ifsc_code", "masked_account_number"),
+}
+
+
 def identify_document_type(text: str) -> Optional[str]:
     lower = (text or "").lower()
+    if not lower.strip():
+        return None
     for doc_type, keywords in _DOC_TYPE_KEYWORDS.items():
-        if any(kw in lower for kw in keywords):
-            return doc_type
+        for kw in keywords:
+            if re.search(rf"\b{re.escape(kw)}\b", lower):
+                return doc_type
     return None
 
 
@@ -204,6 +219,13 @@ class DefaultDocumentProcessor:
             if len(digits) == 12:
                 fields["aadhaar_masked"] = f"XXXX-XXXX-{digits[-4:]}"
             fields.pop("aadhaar_number", None)
+
+        # If structured extraction already recovered strong fields matching the expected
+        # document type (e.g. annual_family_income on an Income Certificate that mentions
+        # a supporting ration card), do not falsely reject it as a type mismatch.
+        strong_keys = _EXPECTED_STRONG_FIELDS.get(canonical_expected, ())
+        if identified and identified != canonical_expected and any(fields.get(k) not in (None, "") for k in strong_keys):
+            identified = canonical_expected
 
         return ProcessedDocumentResult(
             detected_format=detected_fmt,

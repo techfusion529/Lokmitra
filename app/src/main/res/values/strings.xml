@@ -416,4 +416,6 @@
     <string name="elig_hint_connect_or_upload">Missing — connect DigiLocker or upload in Docs Vault</string>
     <string name="elig_hint_mismatch">Details mismatch — tap to re-upload a clear, valid copy</string>
     <string name="elig_hint_in_review">Uploaded — awaiting manual verification</string>
+    <string name="doc_correction_title">What needs correction</string>
+    <string name="doc_correction_how_to">Tap Replace below to upload the matching, clear, unlocked PDF or photo.</string>
 </resources>

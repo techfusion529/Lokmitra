@@ -234,3 +234,10 @@ async def test_academic_marksheet_does_not_map_board_state_to_domicile_state():
     )
     assert "domicile_state" not in res.extracted_fields
     assert res.extracted_fields["board_state"] == "TAMILNADU"
+
+
+def test_identify_document_type_uses_word_boundaries():
+    from app.services.document_processor import identify_document_type
+
+    assert identify_document_type("Standard staple application form") is None
+    assert identify_document_type("Government of Puducherry Income Certificate Annual Income Rs 100000") == "income_certificate"

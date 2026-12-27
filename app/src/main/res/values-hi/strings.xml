@@ -399,5 +399,7 @@
     <string name="elig_hint_connect_or_upload">उपलब्ध नहीं — डिजिलॉकर जोड़ें या दस्तावेज़ वॉल्ट में अपलोड करें</string>
     <string name="elig_hint_mismatch">विवरण मेल नहीं खाया — स्पष्ट व मान्य प्रति पुनः अपलोड करने के लिए टैप करें</string>
     <string name="elig_hint_in_review">अपलोड किया गया — सत्यापन की प्रतीक्षा में</string>
+    <string name="doc_correction_title">क्या सुधार आवश्यक है</string>
+    <string name="doc_correction_how_to">सही, स्पष्ट और बिना पासवर्ड वाली PDF या फ़ोटो अपलोड करने के लिए नीचे बदलें दबाएं।</string>
     <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
 </resources>
