@@ -121,8 +121,14 @@ export const BASE_UI_STRINGS: Record<string, string> = {
   docs_replace: 'Replace',
   docs_issuer_dl: 'DigiLocker Issuer',
   vault_locked_title: 'Documents Vault Locked',
-  vault_locked_subtitle: 'For your privacy, verify to view or manage your stored documents.',
+  vault_locked_subtitle: 'For your privacy, verify using your fingerprint, face, screen lock, or Google account to view or manage your documents.',
   vault_unlock_cta: 'Unlock Vault',
+  vault_unlock_biometric: 'Unlock with Biometric / Screen Lock',
+  vault_setup_biometric: 'Set Up Biometric / Screen Lock',
+  vault_verify_google: 'Verify with Google Account',
+  vault_auth_failed: 'Verification failed. Please try again.',
+  vault_auth_cancelled: 'Verification cancelled. Unlock to access your documents.',
+  vault_security_note: 'Vault automatically re-locks whenever you leave the Docs tab.',
   vault_lock_btn: 'Lock Vault',
 
   // Doc types
