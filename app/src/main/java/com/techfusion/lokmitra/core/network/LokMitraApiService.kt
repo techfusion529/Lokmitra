@@ -26,6 +26,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -37,9 +38,40 @@ data class CurrentUserDto(
     @SerialName("auth_mode") val authMode: String = "dev_header"
 )
 
+@Serializable
+data class CitizenProfileDto(
+    @SerialName("user_id") val userId: String = "",
+    @SerialName("full_name") val fullName: String? = null,
+    @SerialName("date_of_birth") val dateOfBirth: String? = null,
+    val age: Int? = null,
+    val gender: String? = null,
+    @SerialName("father_name") val fatherName: String? = null,
+    @SerialName("domicile_state") val domicileState: String? = null,
+    val district: String? = null,
+    @SerialName("employment_status") val employmentStatus: String? = null,
+    @SerialName("aadhaar_synced_at") val aadhaarSyncedAt: String? = null
+)
+
+@Serializable
+data class CitizenProfileUpdateDto(
+    @SerialName("full_name") val fullName: String? = null,
+    @SerialName("date_of_birth") val dateOfBirth: String? = null,
+    val gender: String? = null,
+    @SerialName("father_name") val fatherName: String? = null,
+    @SerialName("domicile_state") val domicileState: String? = null,
+    val district: String? = null,
+    @SerialName("employment_status") val employmentStatus: String? = null
+)
+
 interface LokMitraApiService {
     @GET("api/v1/users/me")
     suspend fun getCurrentUser(): CurrentUserDto
+
+    @GET("api/v1/users/profile")
+    suspend fun getCitizenProfile(): CitizenProfileDto
+
+    @PUT("api/v1/users/profile")
+    suspend fun updateCitizenProfile(@Body request: CitizenProfileUpdateDto): CitizenProfileDto
 
     @GET("api/v1/sarvam/status")
     suspend fun getSarvamStatus(): SarvamStatusResponseDto

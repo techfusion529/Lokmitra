@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -127,6 +130,25 @@ fun ProfileRoute(
                             Text(stringResource(R.string.profile_sync_cloud), style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.profile_personal_details_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val ageText = profile.computedAge?.let { "$it yrs" }
+                    val dobDisplay = listOfNotNull(ageText, profile.dateOfBirth?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    ProfileDetailRow(stringResource(R.string.profile_field_age_dob), dobDisplay.ifBlank { stringResource(R.string.profile_not_set) })
+                    ProfileDetailRow(stringResource(R.string.profile_field_gender), profile.gender?.takeIf { it.isNotBlank() } ?: stringResource(R.string.profile_not_set))
+                    ProfileDetailRow(stringResource(R.string.profile_field_father_name), profile.fatherName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.profile_not_set))
+                    ProfileDetailRow(stringResource(R.string.profile_field_domicile_state), profile.state.ifBlank { stringResource(R.string.profile_not_set) })
+                    ProfileDetailRow(
+                        stringResource(R.string.profile_field_employment),
+                        employmentStatusLabel(profile.employmentStatus)
+                    )
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = { showEditSheet = true },
@@ -234,6 +256,10 @@ fun ProfileRoute(
         var name by rememberSaveable { mutableStateOf(current.displayName) }
         var state by rememberSaveable { mutableStateOf(current.state) }
         var district by rememberSaveable { mutableStateOf(current.district) }
+        var dob by rememberSaveable { mutableStateOf(current.dateOfBirth.orEmpty()) }
+        var gender by rememberSaveable { mutableStateOf(current.gender.orEmpty()) }
+        var fatherName by rememberSaveable { mutableStateOf(current.fatherName.orEmpty()) }
+        var employmentStatus by rememberSaveable { mutableStateOf(current.employmentStatus.orEmpty()) }
 
         ModalBottomSheet(
             onDismissRequest = { showEditSheet = false },
@@ -242,11 +268,17 @@ fun ProfileRoute(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(stringResource(R.string.profile_edit), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.profile_aadhaar_sync_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -260,9 +292,63 @@ fun ProfileRoute(
                     onStateSelected = { state = it },
                     onDistrictSelected = { district = it }
                 )
+                OutlinedTextField(
+                    value = dob,
+                    onValueChange = { dob = it },
+                    label = { Text(stringResource(R.string.profile_field_age_dob)) },
+                    placeholder = { Text("DD-MM-YYYY") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = fatherName,
+                    onValueChange = { fatherName = it },
+                    label = { Text(stringResource(R.string.profile_field_father_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.profile_field_gender), style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Male", "Female", "Other").forEach { option ->
+                            FilterChip(
+                                selected = gender.equals(option, ignoreCase = true),
+                                onClick = { gender = option },
+                                label = { Text(option, maxLines = 1) }
+                            )
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.profile_field_employment), style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        EMPLOYMENT_OPTIONS.forEach { (key, labelRes) ->
+                            FilterChip(
+                                selected = employmentStatus.equals(key, ignoreCase = true),
+                                onClick = { employmentStatus = key },
+                                label = { Text(stringResource(labelRes), maxLines = 1) }
+                            )
+                        }
+                    }
+                }
                 Button(
                     onClick = {
-                        viewModel.saveProfile(name, state, district, current.email)
+                        viewModel.saveProfile(
+                            displayName = name,
+                            state = state,
+                            district = district,
+                            email = current.email,
+                            dateOfBirth = dob.takeIf { it.isNotBlank() },
+                            gender = gender.takeIf { it.isNotBlank() },
+                            fatherName = fatherName.takeIf { it.isNotBlank() },
+                            employmentStatus = employmentStatus.takeIf { it.isNotBlank() },
+                            updateExtendedFields = true
+                        )
                         showEditSheet = false
                     },
                     shape = RoundedCornerShape(12.dp),
@@ -272,5 +358,35 @@ fun ProfileRoute(
                 }
             }
         }
+    }
+}
+
+private val EMPLOYMENT_OPTIONS = listOf(
+    "student" to R.string.emp_student,
+    "employed" to R.string.emp_employed,
+    "self_employed" to R.string.emp_self_employed,
+    "unemployed" to R.string.emp_unemployed,
+    "farmer" to R.string.emp_farmer,
+    "homemaker" to R.string.emp_homemaker,
+    "retired" to R.string.emp_retired
+)
+
+@Composable
+private fun employmentStatusLabel(raw: String?): String {
+    val res = EMPLOYMENT_OPTIONS.firstOrNull { it.first.equals(raw, ignoreCase = true) }?.second
+    return if (res != null) stringResource(res) else stringResource(R.string.profile_not_set)
+}
+
+@Composable
+private fun ProfileDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
     }
 }

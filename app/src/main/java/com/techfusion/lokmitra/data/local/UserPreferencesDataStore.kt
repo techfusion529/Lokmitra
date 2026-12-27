@@ -30,7 +30,11 @@ data class StoredCitizenProfileData(
     val district: String? = null,
     val email: String? = null,
     val authMode: CitizenAuthMode = CitizenAuthMode.LOCAL_GUEST,
-    val preferredLanguage: AppLanguage = AppLanguage.ENGLISH
+    val preferredLanguage: AppLanguage = AppLanguage.ENGLISH,
+    val dateOfBirth: String? = null,
+    val gender: String? = null,
+    val fatherName: String? = null,
+    val employmentStatus: String? = null
 )
 
 @Singleton
@@ -79,7 +83,11 @@ class UserPreferencesDataStore @Inject constructor(
                 authMode = CitizenAuthMode.entries.firstOrNull {
                     it.name == prefs[KEY_AUTH_MODE]
                 } ?: CitizenAuthMode.LOCAL_GUEST,
-                preferredLanguage = AppLanguage.fromCode(prefs[KEY_PREFERRED_LANGUAGE])
+                preferredLanguage = AppLanguage.fromCode(prefs[KEY_PREFERRED_LANGUAGE]),
+                dateOfBirth = prefs[KEY_PROFILE_DOB],
+                gender = prefs[KEY_PROFILE_GENDER],
+                fatherName = prefs[KEY_PROFILE_FATHER_NAME],
+                employmentStatus = prefs[KEY_PROFILE_EMPLOYMENT_STATUS]
             )
         }
 
@@ -149,7 +157,12 @@ class UserPreferencesDataStore @Inject constructor(
         state: String,
         district: String,
         email: String?,
-        authMode: CitizenAuthMode? = null
+        authMode: CitizenAuthMode? = null,
+        dateOfBirth: String? = null,
+        gender: String? = null,
+        fatherName: String? = null,
+        employmentStatus: String? = null,
+        updateExtendedFields: Boolean = false
     ) {
         context.lokMitraDataStore.edit { prefs ->
             prefs[KEY_PROFILE_NAME] = displayName.trim()
@@ -163,6 +176,17 @@ class UserPreferencesDataStore @Inject constructor(
             if (authMode != null) {
                 prefs[KEY_AUTH_MODE] = authMode.name
             }
+            if (updateExtendedFields) {
+                if (dateOfBirth.isNullOrBlank()) prefs.remove(KEY_PROFILE_DOB) else prefs[KEY_PROFILE_DOB] = dateOfBirth.trim()
+                if (gender.isNullOrBlank()) prefs.remove(KEY_PROFILE_GENDER) else prefs[KEY_PROFILE_GENDER] = gender.trim()
+                if (fatherName.isNullOrBlank()) prefs.remove(KEY_PROFILE_FATHER_NAME) else prefs[KEY_PROFILE_FATHER_NAME] = fatherName.trim()
+                if (employmentStatus.isNullOrBlank()) prefs.remove(KEY_PROFILE_EMPLOYMENT_STATUS) else prefs[KEY_PROFILE_EMPLOYMENT_STATUS] = employmentStatus.trim()
+            } else {
+                if (!dateOfBirth.isNullOrBlank()) prefs[KEY_PROFILE_DOB] = dateOfBirth.trim()
+                if (!gender.isNullOrBlank()) prefs[KEY_PROFILE_GENDER] = gender.trim()
+                if (!fatherName.isNullOrBlank()) prefs[KEY_PROFILE_FATHER_NAME] = fatherName.trim()
+                if (!employmentStatus.isNullOrBlank()) prefs[KEY_PROFILE_EMPLOYMENT_STATUS] = employmentStatus.trim()
+            }
         }
     }
 
@@ -173,6 +197,10 @@ class UserPreferencesDataStore @Inject constructor(
             prefs.remove(KEY_PROFILE_DISTRICT)
             prefs.remove(KEY_PROFILE_EMAIL)
             prefs.remove(KEY_AUTH_MODE)
+            prefs.remove(KEY_PROFILE_DOB)
+            prefs.remove(KEY_PROFILE_GENDER)
+            prefs.remove(KEY_PROFILE_FATHER_NAME)
+            prefs.remove(KEY_PROFILE_EMPLOYMENT_STATUS)
         }
     }
 
@@ -202,6 +230,10 @@ class UserPreferencesDataStore @Inject constructor(
         val KEY_PROFILE_STATE = stringPreferencesKey("citizen_profile_state")
         val KEY_PROFILE_DISTRICT = stringPreferencesKey("citizen_profile_district")
         val KEY_PROFILE_EMAIL = stringPreferencesKey("citizen_profile_email")
+        val KEY_PROFILE_DOB = stringPreferencesKey("citizen_profile_dob")
+        val KEY_PROFILE_GENDER = stringPreferencesKey("citizen_profile_gender")
+        val KEY_PROFILE_FATHER_NAME = stringPreferencesKey("citizen_profile_father_name")
+        val KEY_PROFILE_EMPLOYMENT_STATUS = stringPreferencesKey("citizen_profile_employment_status")
         val KEY_AUTH_MODE = stringPreferencesKey("citizen_auth_mode")
     }
 }

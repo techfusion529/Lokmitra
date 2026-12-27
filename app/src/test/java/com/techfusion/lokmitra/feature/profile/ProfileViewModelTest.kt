@@ -28,12 +28,26 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         vm.selectTheme(ThemePreference.DARK)
-        vm.saveProfile("Aarav Sharma", "Tamil Nadu", "Chennai", "aarav@example.com")
+        vm.saveProfile(
+            displayName = "Aarav Sharma",
+            state = "Tamil Nadu",
+            district = "Chennai",
+            email = "aarav@example.com",
+            dateOfBirth = "15-08-2003",
+            gender = "Male",
+            fatherName = "Rajesh Sharma",
+            employmentStatus = "student",
+            updateExtendedFields = true
+        )
         advanceUntilIdle()
 
         assertEquals(ThemePreference.DARK, vm.uiState.value.preferences.themePreference)
         assertEquals("Aarav Sharma", vm.uiState.value.profile?.displayName)
         assertEquals("Tamil Nadu", vm.uiState.value.profile?.state)
+        assertEquals("15-08-2003", vm.uiState.value.profile?.dateOfBirth)
+        assertEquals("Male", vm.uiState.value.profile?.gender)
+        assertEquals("Rajesh Sharma", vm.uiState.value.profile?.fatherName)
+        assertEquals("student", vm.uiState.value.profile?.employmentStatus)
 
         vm.signOut()
         advanceUntilIdle()

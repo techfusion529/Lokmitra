@@ -2,6 +2,9 @@ package com.techfusion.lokmitra.data.repository
 
 import com.techfusion.lokmitra.core.common.AppLanguage
 import com.techfusion.lokmitra.core.common.DispatcherProvider
+import com.techfusion.lokmitra.core.network.ApiConfig
+import com.techfusion.lokmitra.core.network.CitizenProfileUpdateDto
+import com.techfusion.lokmitra.core.network.LokMitraApiService
 import com.techfusion.lokmitra.data.local.UserPreferencesDataStore
 import com.techfusion.lokmitra.data.remote.firebase.FirebaseProfileSyncContract
 import com.techfusion.lokmitra.data.remote.firebase.FirestoreProfileSync
@@ -25,6 +28,8 @@ class LocalProfileRepository @Inject constructor(
     private val dataStore: UserPreferencesDataStore,
     private val authRepository: AuthRepository,
     private val firebaseSync: FirebaseProfileSyncContract,
+    private val apiService: LokMitraApiService,
+    private val apiConfig: ApiConfig,
     private val dispatchers: DispatcherProvider
 ) : ProfileRepository {
 
@@ -46,7 +51,11 @@ class LocalProfileRepository @Inject constructor(
                 district = stored.district?.trim().orEmpty(),
                 preferredLanguage = language,
                 email = resolvedEmail,
-                authMode = if (liveAuthProfile != null) liveAuthProfile.authMode else stored.authMode
+                authMode = if (liveAuthProfile != null) liveAuthProfile.authMode else stored.authMode,
+                dateOfBirth = stored.dateOfBirth,
+                gender = stored.gender,
+                fatherName = stored.fatherName,
+                employmentStatus = stored.employmentStatus
             )
         }
 
@@ -54,7 +63,12 @@ class LocalProfileRepository @Inject constructor(
         displayName: String,
         state: String,
         district: String,
-        email: String?
+        email: String?,
+        dateOfBirth: String?,
+        gender: String?,
+        fatherName: String?,
+        employmentStatus: String?,
+        updateExtendedFields: Boolean
     ): Result<CitizenProfile> = withContext(dispatchers.io) {
         if (displayName.isBlank() || state.isBlank() || district.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("Name, state, and district are required"))
@@ -63,12 +77,60 @@ class LocalProfileRepository @Inject constructor(
             displayName = displayName,
             state = state,
             district = district,
-            email = email
+            email = email,
+            dateOfBirth = dateOfBirth,
+            gender = gender,
+            fatherName = fatherName,
+            employmentStatus = employmentStatus,
+            updateExtendedFields = updateExtendedFields
         )
         val prefs = dataStore.preferencesFlow.first()
         val updated = observeProfile(prefs.preferredLanguage).first()
+        if (!apiConfig.useMockBackend) {
+            runCatching {
+                apiService.updateCitizenProfile(
+                    CitizenProfileUpdateDto(
+                        fullName = updated.displayName.takeIf { it.isNotBlank() },
+                        dateOfBirth = updated.dateOfBirth,
+                        gender = updated.gender,
+                        fatherName = updated.fatherName,
+                        domicileState = updated.state.takeIf { it.isNotBlank() },
+                        district = updated.district.takeIf { it.isNotBlank() },
+                        employmentStatus = updated.employmentStatus.orEmpty()
+                    )
+                )
+            }
+        }
         firebaseSync.syncProfileToCloud(updated, prefs)
         Result.success(updated)
+    }
+
+    override suspend fun syncProfileFromBackend(): Result<CitizenProfile?> = withContext(dispatchers.io) {
+        if (apiConfig.useMockBackend) return@withContext Result.success(null)
+        runCatching {
+            val remote = apiService.getCitizenProfile()
+            val stored = dataStore.storedProfileFlow.first()
+            val prefs = dataStore.preferencesFlow.first()
+            val mergedName = stored.displayName?.takeIf { it.isNotBlank() } ?: remote.fullName.orEmpty()
+            val mergedState = stored.state?.takeIf { it.isNotBlank() } ?: remote.domicileState.orEmpty()
+            val mergedDistrict = stored.district?.takeIf { it.isNotBlank() } ?: remote.district.orEmpty()
+            val mergedDob = remote.dateOfBirth?.takeIf { it.isNotBlank() } ?: stored.dateOfBirth
+            val mergedGender = remote.gender?.takeIf { it.isNotBlank() } ?: stored.gender
+            val mergedFather = remote.fatherName?.takeIf { it.isNotBlank() } ?: stored.fatherName
+            val mergedEmployment = remote.employmentStatus?.takeIf { it.isNotBlank() } ?: stored.employmentStatus
+
+            dataStore.saveProfile(
+                displayName = mergedName,
+                state = mergedState,
+                district = mergedDistrict,
+                email = stored.email,
+                dateOfBirth = mergedDob,
+                gender = mergedGender,
+                fatherName = mergedFather,
+                employmentStatus = mergedEmployment
+            )
+            observeProfile(prefs.preferredLanguage).first().copy(age = remote.age)
+        }
     }
 
     override suspend fun signInWithEmail(

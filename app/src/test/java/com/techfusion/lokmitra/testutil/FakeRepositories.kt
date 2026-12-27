@@ -130,8 +130,27 @@ class FakeProfileRepository(
 ) : ProfileRepository {
     private val state = MutableStateFlow(initial)
     override fun observeProfile(language: AppLanguage): Flow<CitizenProfile> = state.asStateFlow()
-    override suspend fun updateProfile(displayName: String, state: String, district: String, email: String?): Result<CitizenProfile> {
-        val updated = this.state.value.copy(displayName = displayName, state = state, district = district, email = email)
+    override suspend fun updateProfile(
+        displayName: String,
+        state: String,
+        district: String,
+        email: String?,
+        dateOfBirth: String?,
+        gender: String?,
+        fatherName: String?,
+        employmentStatus: String?,
+        updateExtendedFields: Boolean
+    ): Result<CitizenProfile> {
+        val updated = this.state.value.copy(
+            displayName = displayName,
+            state = state,
+            district = district,
+            email = email,
+            dateOfBirth = if (updateExtendedFields) dateOfBirth else (dateOfBirth ?: this.state.value.dateOfBirth),
+            gender = if (updateExtendedFields) gender else (gender ?: this.state.value.gender),
+            fatherName = if (updateExtendedFields) fatherName else (fatherName ?: this.state.value.fatherName),
+            employmentStatus = if (updateExtendedFields) employmentStatus else (employmentStatus ?: this.state.value.employmentStatus)
+        )
         this.state.value = updated
         return Result.success(updated)
     }

@@ -42,6 +42,7 @@ def get_db() -> Generator[Session, None, None]:
 def init_db(target_engine=None) -> None:
     """Create registered SQLAlchemy tables (local dev/tests; prod uses Alembic)."""
     from app.models import (  # noqa: F401
+        citizen_profile,
         digilocker_session,
         document_consent,
         sarvam_cache,

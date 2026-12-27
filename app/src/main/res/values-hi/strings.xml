@@ -378,5 +378,20 @@
     <string name="vault_locked_subtitle">आपकी गोपनीयता के लिए दस्तावेज़ देखने या प्रबंधित करने से पहले फ़िंगरप्रिंट, फ़ेस या फ़ोन पासवर्ड से सत्यापित करें।</string>
     <string name="vault_unlock_cta">वॉल्ट अनलॉक करें</string>
     <string name="vault_auth_failed">सत्यापन विफल रहा। कृपया पुनः प्रयास करें।</string>
+    <string name="profile_personal_details_title">व्यक्तिगत और पात्रता विवरण</string>
+    <string name="profile_aadhaar_sync_note">जन्म तिथि, लिंग, पिता का नाम और निवास राज्य आधार से स्वतः जुड़ते हैं। नीचे अपनी रोज़गार स्थिति चुनें।</string>
+    <string name="profile_field_age_dob">आयु / जन्म तिथि</string>
+    <string name="profile_field_gender">लिंग</string>
+    <string name="profile_field_father_name">पिता का नाम</string>
+    <string name="profile_field_domicile_state">निवास राज्य</string>
+    <string name="profile_field_employment">रोज़गार स्थिति</string>
+    <string name="profile_not_set">सेट नहीं</string>
+    <string name="emp_student">छात्र</string>
+    <string name="emp_employed">नौकरीपेशा</string>
+    <string name="emp_self_employed">स्वरोज़गार</string>
+    <string name="emp_unemployed">बेरोज़गार</string>
+    <string name="emp_farmer">किसान</string>
+    <string name="emp_homemaker">गृहिणी</string>
+    <string name="emp_retired">सेवानिवृत्त</string>
     <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
 </resources>

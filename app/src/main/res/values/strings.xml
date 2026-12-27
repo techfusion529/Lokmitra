@@ -391,4 +391,21 @@
     <string name="vault_locked_subtitle">For your privacy, verify using your fingerprint, face, or phone password to view or manage your documents.</string>
     <string name="vault_unlock_cta">Unlock Vault</string>
     <string name="vault_auth_failed">Authentication failed. Please try again.</string>
+
+    <!-- Extended Citizen Profile Details -->
+    <string name="profile_personal_details_title">Personal &amp; Eligibility Details</string>
+    <string name="profile_aadhaar_sync_note">DOB, gender, father\'s name &amp; domicile state auto-sync from Aadhaar when connected. Set your employment status below.</string>
+    <string name="profile_field_age_dob">Age / Date of Birth</string>
+    <string name="profile_field_gender">Gender</string>
+    <string name="profile_field_father_name">Father\'s Name</string>
+    <string name="profile_field_domicile_state">Domicile State</string>
+    <string name="profile_field_employment">Employment Status</string>
+    <string name="profile_not_set">Not set</string>
+    <string name="emp_student">Student</string>
+    <string name="emp_employed">Employed</string>
+    <string name="emp_self_employed">Self-Employed</string>
+    <string name="emp_unemployed">Unemployed</string>
+    <string name="emp_farmer">Farmer</string>
+    <string name="emp_homemaker">Homemaker</string>
+    <string name="emp_retired">Retired</string>
 </resources>

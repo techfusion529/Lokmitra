@@ -43,6 +43,9 @@ class ProfileViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            profileRepository.syncProfileFromBackend()
+        }
+        viewModelScope.launch {
             val lang = preferencesRepository.preferences.first().preferredLanguage
             combine(
                 profileRepository.observeProfile(lang),
@@ -74,10 +77,30 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun saveProfile(displayName: String, state: String, district: String, email: String?) {
+    fun saveProfile(
+        displayName: String,
+        state: String,
+        district: String,
+        email: String?,
+        dateOfBirth: String? = null,
+        gender: String? = null,
+        fatherName: String? = null,
+        employmentStatus: String? = null,
+        updateExtendedFields: Boolean = false
+    ) {
         _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
         viewModelScope.launch {
-            profileRepository.updateProfile(displayName, state, district, email).fold(
+            profileRepository.updateProfile(
+                displayName = displayName,
+                state = state,
+                district = district,
+                email = email,
+                dateOfBirth = dateOfBirth,
+                gender = gender,
+                fatherName = fatherName,
+                employmentStatus = employmentStatus,
+                updateExtendedFields = updateExtendedFields
+            ).fold(
                 onSuccess = { updated ->
                     _uiState.update {
                         it.copy(

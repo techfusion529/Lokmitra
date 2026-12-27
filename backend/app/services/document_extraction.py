@@ -222,6 +222,10 @@ class DocumentExtractionService:
                     fields["masked_aadhaar"] = _mask_to_last4(val)
                 elif ak == "gender" and "gender" not in fields:
                     fields["gender"] = val
+                elif ak in {"co", "careof", "fathername", "father_name"} and not now_issuer and "father_name" not in fields:
+                    cleaned_co = re.sub(r"^(?:S/O|D/O|W/O|C/O|S/D/W)[:\s.-]*", "", val, flags=re.IGNORECASE).strip(" ,.-")
+                    if cleaned_co:
+                        fields["father_name"] = _normalize_name(cleaned_co)
                 elif ak in {"income", "annualincome"}:
                     parsed = _parse_amount(val)
                     if parsed is not None:
@@ -255,6 +259,10 @@ class DocumentExtractionService:
                     fields["issued_at"] = val
                 elif tag in {"number", "licencenumber", "licensenumber", "dlnumber"} and doc_type_code in {"driving_licence", "driving_license"}:
                     fields.setdefault("dl_number", re.sub(r"\s+", "", val).upper())
+                elif tag in {"co", "careof", "fathername", "father_name"} and not now_issuer and "father_name" not in fields:
+                    cleaned_co = re.sub(r"^(?:S/O|D/O|W/O|C/O|S/D/W)[:\s.-]*", "", val, flags=re.IGNORECASE).strip(" ,.-")
+                    if cleaned_co:
+                        fields["father_name"] = _normalize_name(cleaned_co)
 
             for child in elem:
                 _walk(child, now_issuer)

@@ -281,6 +281,9 @@ class DigiLockerService:
                 existing.extracted_data = extracted
                 existing.verification_status = "extracted" if extracted else "received"
                 updated = self._docs.update(existing)
+                if doc_type == "aadhaar" and extracted:
+                    from app.services.profile_service import sync_from_aadhaar_data
+                    sync_from_aadhaar_data(self._db, user_id, extracted)
                 retrieved.append(UserDocumentResponse.model_validate(updated))
                 continue
 
@@ -300,6 +303,9 @@ class DigiLockerService:
                     retrieved_at=_utcnow(),
                 )
             )
+            if doc_type == "aadhaar" and extracted:
+                from app.services.profile_service import sync_from_aadhaar_data
+                sync_from_aadhaar_data(self._db, user_id, extracted)
             session.retrieved_doc_types = sorted({*(session.retrieved_doc_types or []), doc_type})
             self._sessions.update(session)
             retrieved.append(UserDocumentResponse.model_validate(doc))
