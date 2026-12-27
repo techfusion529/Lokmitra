@@ -84,6 +84,23 @@ fun DigiLockerRoute(
     onBack: (() -> Unit)? = null,
     viewModel: DigiLockerViewModel = hiltViewModel()
 ) {
+    DocsVaultAuthGate(onCancel = onBack) {
+        DigiLockerVaultContent(
+            schemeId = schemeId,
+            schemeName = schemeName,
+            onBack = onBack,
+            viewModel = viewModel
+        )
+    }
+}
+
+@Composable
+private fun DigiLockerVaultContent(
+    schemeId: String?,
+    schemeName: String?,
+    onBack: (() -> Unit)?,
+    viewModel: DigiLockerViewModel
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingReplaceDocId by remember { mutableStateOf<String?>(null) }
@@ -393,21 +410,6 @@ fun DigiLockerRoute(
                     )
                 }
             }
-
-            if (uiState.schemeId == null) {
-                EligibilitySchemeSelectorCard(
-                    selectedSchemeId = uiState.selectedAssessmentSchemeId,
-                    onSelectScheme = viewModel::selectAssessmentScheme
-                )
-            }
-            uiState.readiness?.let { DocumentReadinessCard(it) }
-            uiState.checklist?.let { checklist ->
-                SchemeChecklistCard(
-                    checklist = checklist,
-                    onSelectDocForUpload = viewModel::selectUploadDocType
-                )
-            }
-            uiState.eligibilityReport?.let { EligibilityReportCard(it) }
         }
     }
 }

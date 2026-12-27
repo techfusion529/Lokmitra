@@ -365,12 +365,18 @@
     <string name="elig_missing_docs_label">अनिवार्य शेष: %1$s</string>
     <string name="elig_check_cta">पात्रता जांचें</string>
     <string name="apps_hub_title">मेरे आवेदन</string>
-    <string name="apps_hub_subtitle">अपने योजना आवेदनों और अगले कदमों की स्थिति देखें</string>
+    <string name="apps_hub_subtitle">पात्रता, आवश्यक दस्तावेज़ और आवेदन प्रगति देखें</string>
     <string name="apps_empty_title">अभी कोई सक्रिय आवेदन नहीं है</string>
-    <string name="apps_empty_subtitle">अपने परिवार के लिए उपयुक्त योजनाएं खोजें और दस्तावेज़ हब में आवश्यक प्रमाणपत्र सत्यापित करें।</string>
+    <string name="apps_empty_subtitle">अपने परिवार के लिए उपयुक्त योजनाएं खोजें और सुरक्षित दस्तावेज़ वॉल्ट में आवश्यक प्रमाणपत्र सहेजें।</string>
     <string name="apps_cta_discover">योजनाएं खोजें</string>
-    <string name="apps_docs_shortcut_title">दस्तावेज़ और पात्रता हब</string>
-    <string name="apps_docs_shortcut_body">डिजिलॉकर जोड़ें, प्रमाणपत्र अपलोड करें और अलग दस्तावेज़ टैब में योजना की तैयारी कभी भी जांचें।</string>
-    <string name="apps_cta_documents">दस्तावेज़ हब खोलें</string>
+    <string name="apps_docs_shortcut_title">सुरक्षित दस्तावेज़ वॉल्ट</string>
+    <string name="apps_docs_shortcut_body">डिजिलॉकर जोड़ें, प्रमाणपत्र अपलोड करें और दस्तावेज़ टैब में अपने सभी दस्तावेज़ सुरक्षित रखें।</string>
+    <string name="apps_cta_documents">दस्तावेज़ वॉल्ट खोलें</string>
+    <string name="vault_auth_prompt_title">दस्तावेज़ वॉल्ट अनलॉक करें</string>
+    <string name="vault_auth_prompt_subtitle">अपने सहेजे गए दस्तावेज़ देखने के लिए फ़िंगरप्रिंट, फ़ेस या फ़ोन लॉक से सत्यापित करें</string>
+    <string name="vault_locked_title">दस्तावेज़ वॉल्ट लॉक है</string>
+    <string name="vault_locked_subtitle">आपकी गोपनीयता के लिए दस्तावेज़ देखने या प्रबंधित करने से पहले फ़िंगरप्रिंट, फ़ेस या फ़ोन पासवर्ड से सत्यापित करें।</string>
+    <string name="vault_unlock_cta">वॉल्ट अनलॉक करें</string>
+    <string name="vault_auth_failed">सत्यापन विफल रहा। कृपया पुनः प्रयास करें।</string>
     <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
 </resources>

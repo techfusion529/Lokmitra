@@ -376,11 +376,19 @@
 
     <!-- Applications Hub -->
     <string name="apps_hub_title">My Applications</string>
-    <string name="apps_hub_subtitle">Track your benefit applications and next steps</string>
+    <string name="apps_hub_subtitle">Check eligibility, required documents, and application progress</string>
     <string name="apps_empty_title">No active applications yet</string>
-    <string name="apps_empty_subtitle">Start by discovering schemes that fit your household and verifying your required documents in the Documents Hub.</string>
+    <string name="apps_empty_subtitle">Start by discovering schemes that fit your household and storing required certificates in your protected Docs Vault.</string>
     <string name="apps_cta_discover">Discover Schemes</string>
-    <string name="apps_docs_shortcut_title">Documents &amp; Eligibility Hub</string>
-    <string name="apps_docs_shortcut_body">Connect DigiLocker, upload certificates, and check scheme readiness anytime in the dedicated Docs tab.</string>
-    <string name="apps_cta_documents">Open Documents Hub</string>
+    <string name="apps_docs_shortcut_title">Protected Documents Vault</string>
+    <string name="apps_docs_shortcut_body">Connect DigiLocker, upload certificates, and maintain your documents safely in the Docs tab.</string>
+    <string name="apps_cta_documents">Open Docs Vault</string>
+
+    <!-- Biometric / Device Lock Vault Gate -->
+    <string name="vault_auth_prompt_title">Unlock Documents Vault</string>
+    <string name="vault_auth_prompt_subtitle">Verify your fingerprint, face, or screen lock to access your stored documents</string>
+    <string name="vault_locked_title">Documents Vault Locked</string>
+    <string name="vault_locked_subtitle">For your privacy, verify using your fingerprint, face, or phone password to view or manage your documents.</string>
+    <string name="vault_unlock_cta">Unlock Vault</string>
+    <string name="vault_auth_failed">Authentication failed. Please try again.</string>
 </resources>
