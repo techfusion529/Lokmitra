@@ -144,47 +144,66 @@ fun DigiLockerRoute(
                 }
             }
 
+            val isConnected = uiState.activeSession?.status == "succeeded"
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.digilocker_supported_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            if (isConnected) stringResource(R.string.auth_digilocker_title)
+                            else stringResource(R.string.digilocker_supported_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (isConnected) {
+                        StatusBadge(text = stringResource(R.string.digilocker_status_connected), tone = BadgeTone.VERIFIED)
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(R.string.digilocker_supported_body),
+                    if (isConnected) stringResource(R.string.digilocker_already_connected_body)
+                    else stringResource(R.string.digilocker_supported_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = uiState.consentGiven, onCheckedChange = viewModel::setConsent)
-                    Text(
-                        stringResource(R.string.digilocker_consent_checkbox),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        viewModel.startDigiLockerSession { session ->
-                            when (val res = SandboxDigiLockerSdkLauncher.launch(context, session.sdkInit)) {
-                                is SandboxLaunchResult.LaunchedHostedFlow -> Unit
-                                is SandboxLaunchResult.SdkIntegrationRequired -> viewModel.reportLaunchError(res.message)
-                                is SandboxLaunchResult.LaunchFailed -> viewModel.reportLaunchError(res.reason)
+                if (!isConnected) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = uiState.consentGiven, onCheckedChange = viewModel::setConsent)
+                        Text(
+                            stringResource(R.string.digilocker_consent_checkbox),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            viewModel.startDigiLockerSession { session ->
+                                when (val res = SandboxDigiLockerSdkLauncher.launch(context, session.sdkInit)) {
+                                    is SandboxLaunchResult.LaunchedHostedFlow -> Unit
+                                    is SandboxLaunchResult.SdkIntegrationRequired -> viewModel.reportLaunchError(res.message)
+                                    is SandboxLaunchResult.LaunchFailed -> viewModel.reportLaunchError(res.reason)
+                                }
                             }
+                        },
+                        enabled = !uiState.isLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        if (uiState.isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        } else {
+                            Text(stringResource(R.string.digilocker_connect_cta))
                         }
-                    },
-                    enabled = !uiState.isLoading,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    if (uiState.isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-                    } else {
-                        Text(stringResource(R.string.digilocker_connect_cta))
                     }
                 }
                 if (uiState.activeSession != null) {
@@ -197,7 +216,27 @@ fun DigiLockerRoute(
                     ) {
                         Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.digilocker_check_status_cta))
+                        Text(
+                            if (isConnected) stringResource(R.string.digilocker_refresh_cta)
+                            else stringResource(R.string.digilocker_check_status_cta)
+                        )
+                    }
+                    if (isConnected) {
+                        TextButton(
+                            onClick = {
+                                viewModel.startDigiLockerSession { session ->
+                                    when (val res = SandboxDigiLockerSdkLauncher.launch(context, session.sdkInit)) {
+                                        is SandboxLaunchResult.LaunchedHostedFlow -> Unit
+                                        is SandboxLaunchResult.SdkIntegrationRequired -> viewModel.reportLaunchError(res.message)
+                                        is SandboxLaunchResult.LaunchFailed -> viewModel.reportLaunchError(res.reason)
+                                    }
+                                }
+                            },
+                            enabled = !uiState.isLoading,
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text(stringResource(R.string.digilocker_reconnect_cta))
+                        }
                     }
                 }
             }
@@ -453,6 +492,8 @@ private fun formatExtractedFields(raw: Map<String, kotlinx.serialization.json.Js
         val formatted = when (key) {
             "annual_family_income" -> "₹$value"
             "academic_percentage" -> if (value.endsWith("%")) value else "$value%"
+            "aadhaar_masked", "masked_aadhaar", "aadhaar", "aadhaar_number", "uid" -> maskIdValue(value, keepLast = 4, groupAadhaar = true)
+            "pan_number", "pan", "certificate_number", "dl_number", "masked_account_number", "account_number" -> maskIdValue(value, keepLast = 4)
             else -> value
         }
         ordered.add(label to formatted)
@@ -460,10 +501,28 @@ private fun formatExtractedFields(raw: Map<String, kotlinx.serialization.json.Js
     raw.entries.forEach { (key, jsonVal) ->
         if (key in handled) return@forEach
         val value = jsonVal.toString().trim('"').takeIf { it.isNotBlank() && it != "null" } ?: return@forEach
+        val kl = key.lowercase()
+        val display = if (kl.contains("aadhaar") || kl.contains("pan") || kl.contains("cert") || kl.contains("account") || kl.contains("dl_no") || kl.contains("license") || kl.contains("licence")) {
+            maskIdValue(value, keepLast = 4, groupAadhaar = kl.contains("aadhaar"))
+        } else {
+            value
+        }
         val pretty = key.replace('_', ' ').replaceFirstChar { it.uppercase() }
-        ordered.add(pretty to value)
+        ordered.add(pretty to display)
     }
     return ordered
+}
+
+internal fun maskIdValue(raw: String, keepLast: Int = 4, groupAadhaar: Boolean = false): String {
+    val compact = raw.replace(" ", "").trim()
+    if (compact.isEmpty()) return ""
+    if (groupAadhaar) {
+        val digits = compact.filter { it.isDigit() }
+        return if (digits.length >= keepLast) "XXXX-XXXX-${digits.takeLast(keepLast)}" else "XXXX-XXXX-XXXX"
+    }
+    val alnum = compact.filter { it.isLetterOrDigit() }
+    if (alnum.length <= keepLast) return "XXXX"
+    return "XXXX-${alnum.takeLast(keepLast)}"
 }
 
 private fun readPickedDocument(context: Context, uri: Uri): Triple<String, String, ByteArray>? {

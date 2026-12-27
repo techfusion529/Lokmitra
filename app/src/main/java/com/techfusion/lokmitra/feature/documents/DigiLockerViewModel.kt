@@ -43,6 +43,18 @@ class DigiLockerViewModel @Inject constructor(
             )
         }
         refreshDocuments()
+        viewModelScope.launch {
+            repository.getLatestDigiLockerSession().onSuccess { latest ->
+                if (latest != null) {
+                    _uiState.update {
+                        it.copy(
+                            activeSession = latest,
+                            consentGiven = latest.status == "succeeded" || it.consentGiven
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun setConsent(given: Boolean) {

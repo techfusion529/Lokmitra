@@ -314,4 +314,6 @@
     <string name="doc_type_domicile">Domicile Certificate</string>
     <string name="doc_type_marksheet">Academic Marksheet</string>
     <string name="doc_type_bank">Bank Proof</string>
+    <string name="digilocker_already_connected_body">Your DigiLocker account is already connected. You can sync newly issued documents or reconnect anytime.</string>
+    <string name="digilocker_reconnect_cta">Reconnect DigiLocker</string>
 </resources>

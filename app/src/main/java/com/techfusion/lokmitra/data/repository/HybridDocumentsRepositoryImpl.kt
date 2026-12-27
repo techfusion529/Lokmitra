@@ -99,6 +99,9 @@ class HybridDocumentsRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun getLatestDigiLockerSession(): Result<HybridDigiLockerSessionResponseDto?> =
+        runApiCall { resolveApiService().getLatestDigiLockerSdkSession() }
+
     override suspend fun getDigiLockerSessionStatus(
         sessionId: String
     ): Result<HybridDigiLockerSessionResponseDto> = runApiCall {

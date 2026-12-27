@@ -42,6 +42,27 @@ class DigiLockerSessionRepository:
             return found
         return self.get_by_sandbox_session_id(session_id)
 
+    def get_latest_for_user(self, user_id: str) -> Optional[DigiLockerSession]:
+        stmt = (
+            select(DigiLockerSession)
+            .where(DigiLockerSession.user_id == user_id)
+            .order_by(DigiLockerSession.created_at.desc())
+            .limit(1)
+        )
+        return self._db.scalar(stmt)
+
+    def get_latest_succeeded_for_user(self, user_id: str) -> Optional[DigiLockerSession]:
+        stmt = (
+            select(DigiLockerSession)
+            .where(
+                DigiLockerSession.user_id == user_id,
+                DigiLockerSession.status == "succeeded",
+            )
+            .order_by(DigiLockerSession.completed_at.desc(), DigiLockerSession.created_at.desc())
+            .limit(1)
+        )
+        return self._db.scalar(stmt)
+
     def update(self, session: DigiLockerSession) -> DigiLockerSession:
         session.updated_at = _utcnow()
         self._db.add(session)

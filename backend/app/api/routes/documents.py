@@ -82,6 +82,18 @@ async def create_digilocker_session(
 
 
 @router.get(
+    "/api/v1/documents/digilocker/session/latest",
+    response_model=Optional[DigiLockerSessionResponse],
+    dependencies=[Depends(enforce_rate_limit)],
+)
+def get_latest_digilocker_session(
+    user_id: str = Depends(get_current_user_id),
+    service: DigiLockerService = Depends(get_digilocker_service),
+):
+    return service.get_latest_session(user_id=user_id)
+
+
+@router.get(
     "/api/v1/documents/digilocker/session/{session_id}",
     response_model=DigiLockerSessionResponse,
     dependencies=[Depends(enforce_rate_limit)],

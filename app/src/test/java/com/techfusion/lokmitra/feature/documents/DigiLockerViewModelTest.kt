@@ -142,4 +142,12 @@ class DigiLockerViewModelTest {
         advanceUntilIdle()
         assertEquals(0, vm.uiState.value.uploadedDocuments.size)
     }
+
+    @Test
+    fun masksAadhaarPanCertificateAndAccountNumbers() {
+        assertEquals("XXXX-XXXX-9012", maskIdValue("1234 5678 9012", groupAadhaar = true))
+        assertEquals("XXXX-234F", maskIdValue("ABCDE1234F"))
+        assertEquals("XXXX-2021", maskIdValue("6954 / TOO / F / 2021"))
+        assertEquals("XXXX-2345", maskIdValue("PY0120200012345"))
+    }
 }

@@ -134,3 +134,8 @@ def test_webhook_hmac_idempotency_and_consented_retrieve_dedup(dl_env):
     assert "aadhaar" in ret2.json()["skipped_already_retrieved"]
     assert "pan" in ret2.json()["skipped_unconsented_or_unsupported"]
     assert fake_client.fetch_calls == 1
+
+    latest = client.get("/api/v1/documents/digilocker/session/latest", headers={"X-User-Id": "u1"})
+    assert latest.status_code == 200
+    assert latest.json()["id"] == sess["id"]
+    assert latest.json()["status"] == "succeeded"

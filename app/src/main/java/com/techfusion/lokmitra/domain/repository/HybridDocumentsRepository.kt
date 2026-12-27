@@ -23,6 +23,9 @@ interface HybridDocumentsRepository {
         flow: String = "signin"
     ): Result<HybridDigiLockerSessionResponseDto>
 
+    suspend fun getLatestDigiLockerSession(): Result<HybridDigiLockerSessionResponseDto?> =
+        Result.success(null)
+
     suspend fun getDigiLockerSessionStatus(
         sessionId: String
     ): Result<HybridDigiLockerSessionResponseDto>

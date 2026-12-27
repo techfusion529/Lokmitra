@@ -309,5 +309,7 @@
     <string name="doc_type_domicile">निवास प्रमाणपत्र</string>
     <string name="doc_type_marksheet">अंकतालिका</string>
     <string name="doc_type_bank">बैंक प्रमाण</string>
+    <string name="digilocker_already_connected_body">आपका डिजिलॉकर खाता पहले से जुड़ा है। आप नए दस्तावेज़ सिंक कर सकते हैं या कभी भी फिर से जोड़ सकते हैं।</string>
+    <string name="digilocker_reconnect_cta">डिजिलॉकर पुनः जोड़ें</string>
     <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
 </resources>

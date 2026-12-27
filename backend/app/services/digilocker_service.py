@@ -165,6 +165,12 @@ class DigiLockerService:
         log_audit_event("sandbox_digilocker.create_session", user_id, "created", request_id=session.id)
         return self._to_session_response(session, unsupported=unsupported)
 
+    def get_latest_session(self, user_id: str) -> Optional[DigiLockerSessionResponse]:
+        session = self._sessions.get_latest_succeeded_for_user(user_id) or self._sessions.get_latest_for_user(user_id)
+        if session is None:
+            return None
+        return self._to_session_response(session)
+
     async def get_session_status(self, user_id: str, session_id: str) -> DigiLockerSessionResponse:
         session = self._sessions.get_by_any_id(session_id)
         if session is None:
@@ -266,9 +272,15 @@ class DigiLockerService:
             raw = await self._client.retrieve_document(session.sandbox_session_id, sandbox_dt)
             extracted: dict[str, Any] = {}
             if isinstance(raw, dict):
-                for key in ("name", "holder_name", "dob", "gender", "state"):
+                for key in ("name", "holder_name", "dob", "date_of_birth", "gender", "state", "pan_number", "pan", "dl_number", "issued_at", "expiry_date", "valid_upto", "certificate_number"):
                     if raw.get(key):
-                        out_key = "holder_name" if key == "name" else ("domicile_state" if key == "state" else key)
+                        out_key = (
+                            "holder_name" if key == "name"
+                            else "domicile_state" if key == "state"
+                            else "pan_number" if key == "pan"
+                            else "expiry_date" if key == "valid_upto"
+                            else key
+                        )
                         extracted[out_key] = str(raw[key]).strip()
                 if raw.get("uid") or raw.get("aadhaar"):
                     extracted["masked_aadhaar"] = _mask_aadhaar_digits(raw.get("uid") or raw.get("aadhaar"))
