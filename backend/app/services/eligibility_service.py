@@ -13,7 +13,7 @@ from app.integrations.sandbox_digilocker.schemas import (
 )
 from app.models.user_document import UserDocument
 from app.services.document_extraction import NON_DOMICILE_DOC_TYPES
-from app.services.document_verification import name_similarity
+from app.services.document_verification import FAMILY_LEVEL_DOC_TYPES, name_similarity
 from app.services.scheme_catalog import SchemeDefinition, get_scheme_definition
 
 
@@ -64,6 +64,10 @@ class DeterministicEligibilityService:
                     continue
                 # Never use education board / PAN / bank location as the citizen's domicile_state.
                 if key == "domicile_state" and norm_doc_type in NON_DOMICILE_DOC_TYPES:
+                    continue
+                # Household certificates (income / ration card) are often in a parent's name;
+                # do not treat them as conflicting with the applicant's personal ID name.
+                if key == "holder_name" and norm_doc_type in FAMILY_LEVEL_DOC_TYPES:
                     continue
                 field_candidates.setdefault(key, []).append((val, doc))
 

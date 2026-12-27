@@ -83,6 +83,14 @@ def name_similarity(a: str, b: str) -> float:
     return seq_ratio
 
 
+# Household/family-level documents are routinely issued in a parent's or
+# head-of-household's name in India, so a different name on them is not a mismatch.
+FAMILY_LEVEL_DOC_TYPES = {
+    "income_certificate",
+    "ration_card",
+}
+
+
 class UnifiedDocumentVerificationService:
     """Applies deterministic checks identically across DigiLocker and manual uploads.
 
@@ -171,16 +179,22 @@ class UnifiedDocumentVerificationService:
             score = name_similarity(profile_name, str(data["holder_name"]))
             stages["name_match_score"] = round(score, 3)
             if score < self._settings.NAME_MATCH_TOLERANCE:
-                errors.append(
-                    f"Document holder name ('{data['holder_name']}') does not match profile name "
-                    f"('{profile_name}') within tolerance ({self._settings.NAME_MATCH_TOLERANCE})."
-                )
-                return UnifiedVerificationOutcome(
-                    status="needs_correction",
-                    verification_status="failed",
-                    validation_errors=errors,
-                    verification_details=stages,
-                )
+                if expected in FAMILY_LEVEL_DOC_TYPES:
+                    stages["name_match_note"] = (
+                        "Holder name differs from profile name; allowed for household/family "
+                        "certificates that may be issued in a parent or head-of-household name."
+                    )
+                else:
+                    errors.append(
+                        f"Document holder name ('{data['holder_name']}') does not match profile name "
+                        f"('{profile_name}') within tolerance ({self._settings.NAME_MATCH_TOLERANCE})."
+                    )
+                    return UnifiedVerificationOutcome(
+                        status="needs_correction",
+                        verification_status="failed",
+                        validation_errors=errors,
+                        verification_details=stages,
+                    )
 
         missing_fields = [f for f in mandatory_fields if data.get(f) in (None, "")]
         if missing_fields:

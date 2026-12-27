@@ -71,7 +71,14 @@ def test_verification_never_auto_verifies_manual_ocr_and_catches_expiry_and_name
     assert out_exp.status == "needs_correction"
     assert out_exp.verification_status == "expired"
 
-    mismatch = verifier.verify(manual_ok, "income_certificate", source="manual_upload", profile_name="Rohan Verma")
+    personal_doc = ProcessedDocumentResult(
+        detected_format="pdf",
+        detected_mime_type="application/pdf",
+        identified_doc_type="academic_marksheet",
+        extracted_data={"holder_name": "Priya Sen", "academic_percentage": 84.0},
+        confidence=0.92,
+    )
+    mismatch = verifier.verify(personal_doc, "academic_marksheet", source="manual_upload", profile_name="Rohan Verma")
     assert mismatch.status == "needs_correction"
     assert mismatch.verification_status == "failed"
 
@@ -180,6 +187,31 @@ def test_name_similarity_handles_missing_surname_or_initial_on_id():
     out = verifier.verify(marksheet, "academic_marksheet", source="manual_upload", profile_name="Sai Sudhane")
     assert out.validation_errors == []
     assert out.verification_details["name_match_score"] >= 0.9
+
+
+def test_income_certificate_in_fathers_name_does_not_flag_contradiction():
+    verifier = UnifiedDocumentVerificationService(Settings(NAME_MATCH_TOLERANCE=0.8))
+    income_doc = ProcessedDocumentResult(
+        detected_format="pdf",
+        detected_mime_type="application/pdf",
+        identified_doc_type="income_certificate",
+        extracted_data={"holder_name": "Govindarajan", "annual_family_income": 84000, "domicile_state": "Puducherry"},
+        confidence=0.9,
+    )
+    out = verifier.verify(income_doc, "income_certificate", source="manual_upload", profile_name="Sai Sudhane")
+    assert out.status == "manual_review"
+    assert out.validation_errors == []
+    assert "parent or head-of-household" in out.verification_details["name_match_note"]
+
+    engine = DeterministicEligibilityService()
+    docs = [
+        _make_doc("u1", "aadhaar", "digilocker", "verified", "authenticity_verified", {"holder_name": "Sai Sudhane", "domicile_state": "Puducherry"}),
+        _make_doc("u1", "academic_marksheet", "manual_upload", "manual_review", "extracted", {"holder_name": "SAI SUDHANE G"}),
+        _make_doc("u1", "income_certificate", "manual_upload", "manual_review", "extracted", {"holder_name": "Govindarajan", "annual_family_income": 84000, "domicile_state": "Puducherry"}),
+    ]
+    for scheme_id in ("pm-kisan", "pmjay", "wb-student-scholarship"):
+        report = engine.evaluate(scheme_id, docs)
+        assert report.contradictions == []
 
 
 @pytest.fixture()
