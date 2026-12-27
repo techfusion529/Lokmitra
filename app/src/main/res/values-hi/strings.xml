@@ -284,7 +284,7 @@
     <string name="home_bookmark_cd">बुकमार्क</string>
     <string name="discover_subtitle_location">%1$s, %2$s के लिए केंद्र और राज्य योजनाएं</string>
     <string name="discover_refresh_cd">ताज़ा करें</string>
-    <string name="discover_verify_digilocker">डिजिलॉकर से दस्तावेज़ सत्यापित करें</string>
+    <string name="discover_verify_digilocker">डिजिलॉकर और दस्तावेज़ अपलोड</string>
     <string name="discover_official_badge">आधिकारिक · %1$s</string>
     <string name="discover_filter_pension">पेंशन</string>
     <string name="discover_filter_employment">रोज़गार</string>

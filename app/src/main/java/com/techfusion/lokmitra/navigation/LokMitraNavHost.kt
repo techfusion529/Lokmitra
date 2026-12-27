@@ -3,9 +3,13 @@ package com.techfusion.lokmitra.navigation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -139,7 +143,12 @@ fun LokMitraNavHost() {
                     )
                 }
                 composable<LokMitraRoute.Applications> {
-                    MilestonePendingScreen("My Applications", "Delivered in feature branch feat/applications-vault.")
+                    MilestonePendingScreen(
+                        title = "My Applications & Documents",
+                        note = "Application tracking arrives in feat/applications-vault. You can connect DigiLocker or upload certificates now.",
+                        actionLabel = "DigiLocker & Upload Documents",
+                        onAction = { navController.navigate(LokMitraRoute.DigiLockerFlow()) }
+                    )
                 }
                 composable<LokMitraRoute.Profile> {
                     ProfileRoute(
@@ -167,7 +176,12 @@ fun LokMitraNavHost() {
 }
 
 @Composable
-private fun MilestonePendingScreen(title: String, note: String) {
+private fun MilestonePendingScreen(
+    title: String,
+    note: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
     AmbientGlassCanvas(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -179,6 +193,16 @@ private fun MilestonePendingScreen(title: String, note: String) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (actionLabel != null && onAction != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Button(
+                            onClick = onAction,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(actionLabel)
+                        }
+                    }
                 }
             }
         }

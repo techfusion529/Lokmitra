@@ -287,7 +287,7 @@
     <string name="home_bookmark_cd">Bookmark</string>
     <string name="discover_subtitle_location">Central &amp; State benefits tailored for %1$s, %2$s</string>
     <string name="discover_refresh_cd">Refresh</string>
-    <string name="discover_verify_digilocker">Verify Docs with DigiLocker</string>
+    <string name="discover_verify_digilocker">DigiLocker &amp; Upload Documents</string>
     <string name="discover_official_badge">Official · %1$s</string>
     <string name="discover_filter_pension">Pension</string>
     <string name="discover_filter_employment">Employment</string>

@@ -154,6 +154,14 @@ fun ProfileRoute(
                 ) {
                     Text(stringResource(R.string.digilocker_connect_cta))
                 }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onConnectDigiLocker,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.upload_section_title))
+                }
             }
 
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {

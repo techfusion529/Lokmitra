@@ -135,7 +135,7 @@ fun DigiLockerRoute(
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.digilocker_connect_cta), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.discover_verify_digilocker), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
                         uiState.schemeName,
                         style = MaterialTheme.typography.bodySmall,
