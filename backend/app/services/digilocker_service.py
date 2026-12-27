@@ -46,6 +46,23 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+_ALLOWED_REDIRECT_PREFIXES = (
+    "lokmitra://",
+    "https://lokmitra-app-20261221.web.app",
+    "https://lokmitra-app-20261221.firebaseapp.com",
+    "http://localhost:5173",
+)
+
+
+def _validate_redirect_url(requested: Optional[str], default_url: str) -> str:
+    candidate = (requested or "").strip()
+    if not candidate:
+        return default_url
+    if any(candidate.startswith(prefix) for prefix in _ALLOWED_REDIRECT_PREFIXES):
+        return candidate
+    return default_url
+
+
 def _mask_aadhaar_digits(val: str) -> str:
     digits = re.sub(r"\D", "", str(val))
     if len(digits) >= 4:
@@ -118,7 +135,7 @@ class DigiLockerService:
             sandbox_doc_types = ["aadhaar"]
             supported = ["aadhaar"]
 
-        redirect_url = payload.redirect_url or self._settings.SANDBOX_REDIRECT_URL
+        redirect_url = _validate_redirect_url(payload.redirect_url, self._settings.SANDBOX_REDIRECT_URL)
         upstream = await self._client.create_session(
             doc_types=sandbox_doc_types,
             flow=payload.flow,

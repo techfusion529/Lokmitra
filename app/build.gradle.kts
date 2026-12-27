@@ -21,7 +21,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "LOKMITRA_API_BASE_URL", "\"https://api.lokmitra.example.in/\"")
+        buildConfigField("String", "LOKMITRA_API_BASE_URL", "\"https://lokmitra-api-626000916054.asia-south1.run.app/\"")
         buildConfigField("boolean", "USE_MOCK_BACKEND", "false")
     }
 
@@ -36,7 +36,7 @@ android {
             buildConfigField("boolean", "USE_MOCK_BACKEND", "false")
         }
         release {
-            buildConfigField("String", "LOKMITRA_API_BASE_URL", "\"https://api.lokmitra.example.in/\"")
+            buildConfigField("String", "LOKMITRA_API_BASE_URL", "\"https://lokmitra-api-626000916054.asia-south1.run.app/\"")
             buildConfigField("boolean", "USE_MOCK_BACKEND", "false")
             optimization {
                 enable = true

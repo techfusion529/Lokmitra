@@ -1,0 +1,17 @@
+{
+  "name": "LokMitra",
+  "short_name": "LokMitra",
+  "description": "Speak in your language. Know what you qualify for. Apply with confidence.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060C1A",
+  "theme_color": "#060C1A",
+  "icons": [
+    {
+      "src": "/assets/lokmitra_app_icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

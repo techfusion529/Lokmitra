@@ -1,0 +1,1825 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
+import {
+  AlertCircle,
+  Bookmark,
+  CheckCircle2,
+  Circle,
+  Cloud,
+  Compass,
+  Edit3,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  Home,
+  Hourglass,
+  Lock,
+  LogOut,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Upload,
+  User as UserIcon,
+} from 'lucide-react'
+import { auth, googleProvider } from './lib/firebase'
+import {
+  api,
+  type CitizenProfile,
+  type DigiLockerSession,
+  type EligibilityReport,
+  type SchemeChecklist,
+  type SchemeReadiness,
+  type SchemeSummary,
+  type UserDocument,
+} from './lib/api'
+import { BASE_UI_STRINGS } from './lib/languages'
+import { useSarvamScriptText } from './lib/useSarvamScriptText'
+import { BlurLoadingBox, ShimmerScreenSkeleton } from './components/BlurLoader'
+import { DigiLockerLogo, GoogleLogo, LokMitraBannerLogo } from './components/BrandIcons'
+import {
+  FilterChip,
+  LanguageSelectorPill,
+  ModalSheet,
+  StateDistrictDropdownPair,
+  StatusBadge,
+  type BadgeTone,
+} from './components/UiPrimitives'
+import { DocCard } from './components/DocCard'
+
+type Tab = 'home' | 'discover' | 'docs' | 'apps' | 'profile'
+type ThemePreference = 'system' | 'light' | 'dark'
+
+const DOC_UPLOAD_OPTIONS: Array<[string, string]> = [
+  ['income_certificate', 'doc_income'],
+  ['caste_certificate', 'doc_caste'],
+  ['domicile_certificate', 'doc_domicile'],
+  ['academic_marksheet', 'doc_marksheet'],
+  ['bank_proof', 'doc_bank'],
+  ['aadhaar', 'doc_aadhaar'],
+  ['pan', 'doc_pan'],
+  ['driving_licence', 'doc_dl'],
+  ['land_record', 'doc_land'],
+  ['ration_card', 'doc_ration'],
+]
+
+const EMPLOYMENT_OPTIONS: Array<[string, string]> = [
+  ['student', 'emp_student'],
+  ['employed', 'emp_employed'],
+  ['self_employed', 'emp_self_employed'],
+  ['unemployed', 'emp_unemployed'],
+  ['farmer', 'emp_farmer'],
+  ['homemaker', 'emp_homemaker'],
+  ['retired', 'emp_retired'],
+]
+
+const GENDER_OPTIONS: Array<[string, string]> = [
+  ['Male', 'gender_male'],
+  ['Female', 'gender_female'],
+  ['Other', 'gender_other'],
+]
+
+function normalizeCategory(raw: string): string {
+  const c = (raw || '').toLowerCase()
+  if (c.includes('agri') || c.includes('farm')) return 'agriculture'
+  if (c.includes('health') || c.includes('med')) return 'healthcare'
+  if (c.includes('edu') || c.includes('scholar')) return 'education'
+  if (c.includes('hous')) return 'housing'
+  if (c.includes('women') || c.includes('child') || c.includes('matern')) return 'women'
+  if (c.includes('social') || c.includes('pension') || c.includes('secur') || c.includes('welfare')) return 'social'
+  return c
+}
+
+function useResolvedTheme(pref: ThemePreference): boolean {
+  const [sysDark, setSysDark] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : true,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (e: MediaQueryListEvent) => setSysDark(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const isDark = pref === 'dark' || (pref === 'system' && sysDark)
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light')
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', isDark ? '#060C1A' : '#EEF4FF')
+  }, [isDark])
+
+  return isDark
+}
+
+function greetingKey(): string {
+  const h = new Date().getHours()
+  if (h >= 4 && h <= 11) return 'greeting_morning'
+  if (h >= 12 && h <= 16) return 'greeting_afternoon'
+  return 'greeting_evening'
+}
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null)
+  const [authReady, setAuthReady] = useState(false)
+  const [authError, setAuthError] = useState<string | null>(null)
+  const [isSigningIn, setIsSigningIn] = useState(false)
+
+  const [themePref, setThemePref] = useState<ThemePreference>(() => {
+    const saved = localStorage.getItem('lm_theme')
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark'
+  })
+  const isDark = useResolvedTheme(themePref)
+
+  const [tab, setTab] = useState<Tab>('home')
+  const [langCode, setLangCode] = useState<string>(() => localStorage.getItem('lm_lang') || 'en')
+  const [uiStrings, setUiStrings] = useState<Record<string, string>>(BASE_UI_STRINGS)
+  const [isTranslating, setIsTranslating] = useState(false)
+
+  const [selectedState, setSelectedState] = useState<string>(() => localStorage.getItem('lm_state') || 'Puducherry')
+  const [selectedDistrict, setSelectedDistrict] = useState<string>(() => localStorage.getItem('lm_district') || 'Puducherry')
+  const [showLocationSheet, setShowLocationSheet] = useState(false)
+  const [locDraftState, setLocDraftState] = useState(selectedState)
+  const [locDraftDistrict, setLocDraftDistrict] = useState(selectedDistrict)
+
+  const [search, setSearch] = useState('')
+  const [homeCategory, setHomeCategory] = useState<string | null>(null)
+  const [discoverJurisdiction, setDiscoverJurisdiction] = useState<'ALL' | 'CENTRAL' | 'STATE'>('ALL')
+  const [discoverCategory, setDiscoverCategory] = useState<string | null>(null)
+  const [schemes, setSchemes] = useState<SchemeSummary[]>([])
+  const [schemesLoading, setSchemesLoading] = useState(false)
+  const [activeSchemeDetail, setActiveSchemeDetail] = useState<SchemeSummary | null>(null)
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('lm_bookmarks') || '[]')
+    } catch {
+      return []
+    }
+  })
+
+  const [profile, setProfile] = useState<CitizenProfile | null>(null)
+  const [showEditProfile, setShowEditProfile] = useState(false)
+  const [profileDraft, setProfileDraft] = useState<Partial<CitizenProfile>>({})
+  const [savingProfile, setSavingProfile] = useState(false)
+
+  const [dlSession, setDlSession] = useState<DigiLockerSession | null>(null)
+  const [consentGiven, setConsentGiven] = useState(false)
+  const [vaultLocked, setVaultLocked] = useState(false)
+  const [docs, setDocs] = useState<UserDocument[]>([])
+  const [docsLoading, setDocsLoading] = useState(false)
+  const [uploadDocType, setUploadDocType] = useState<string>('income_certificate')
+  const [uploading, setUploading] = useState(false)
+  const [docsStatus, setDocsStatus] = useState<string | null>(null)
+  const [docsError, setDocsError] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement | null>(null)
+  const [replaceDocId, setReplaceDocId] = useState<string | null>(null)
+
+  const [selectedSchemeId, setSelectedSchemeId] = useState<string>('')
+  const [checklist, setChecklist] = useState<SchemeChecklist | null>(null)
+  const [readiness, setReadiness] = useState<SchemeReadiness | null>(null)
+  const [report, setReport] = useState<EligibilityReport | null>(null)
+  const [assessLoading, setAssessLoading] = useState(false)
+
+  const t = (key: string) => uiStrings[key] || BASE_UI_STRINGS[key] || key
+
+  useEffect(() => {
+    localStorage.setItem('lm_theme', themePref)
+  }, [themePref])
+
+  useEffect(() => {
+    localStorage.setItem('lm_bookmarks', JSON.stringify(bookmarkedIds))
+  }, [bookmarkedIds])
+
+  useEffect(() => {
+    return onAuthStateChanged(auth, (u) => {
+      setUser(u)
+      setAuthReady(true)
+    })
+  }, [])
+
+  // Sarvam Translate UI strings (23 Indic languages) with persistent localStorage cache
+  useEffect(() => {
+    localStorage.setItem('lm_lang', langCode)
+    if (langCode === 'en') {
+      setUiStrings(BASE_UI_STRINGS)
+      setIsTranslating(false)
+      return
+    }
+    const cacheKey = `lm_ui_v2_${langCode}`
+    const cached = localStorage.getItem(cacheKey)
+    if (cached) {
+      try {
+        setUiStrings({ ...BASE_UI_STRINGS, ...JSON.parse(cached) })
+        return
+      } catch {
+        /* ignore */
+      }
+    }
+    setIsTranslating(true)
+    const bcp47Map: Record<string, string> = { or: 'od-IN' }
+    const targetBcp47 = bcp47Map[langCode] || `${langCode}-IN`
+    api
+      .translateUiStrings(targetBcp47, BASE_UI_STRINGS)
+      .then((res) => {
+        const merged = { ...BASE_UI_STRINGS, ...(res.strings || {}) }
+        setUiStrings(merged)
+        localStorage.setItem(cacheKey, JSON.stringify(res.strings || {}))
+      })
+      .catch(() => setUiStrings(BASE_UI_STRINGS))
+      .finally(() => setIsTranslating(false))
+  }, [langCode])
+
+  const loadSchemes = () => {
+    setSchemesLoading(true)
+    api
+      .getSchemes(selectedState, selectedDistrict, langCode)
+      .then((data) => {
+        setSchemes(data)
+        if (data.length > 0 && !data.some((s) => s.scheme_id === selectedSchemeId)) {
+          setSelectedSchemeId(data[0].scheme_id)
+        }
+      })
+      .catch(() => {})
+      .finally(() => setSchemesLoading(false))
+  }
+
+  useEffect(() => {
+    loadSchemes()
+    localStorage.setItem('lm_state', selectedState)
+    localStorage.setItem('lm_district', selectedDistrict)
+  }, [selectedState, selectedDistrict, langCode])
+
+  const loadUserWorkspace = async () => {
+    if (!user) return
+    setDocsLoading(true)
+    try {
+      const [p, d, s] = await Promise.all([
+        api.getProfile().catch(() => null),
+        api.listDocuments().catch(() => []),
+        api.getLatestDigiLockerSession().catch(() => null),
+      ])
+      if (p) {
+        setProfile(p)
+        setProfileDraft(p)
+        if (p.domicile_state) setSelectedState(p.domicile_state)
+        if (p.district) setSelectedDistrict(p.district)
+      }
+      setDocs(d)
+      if (s) {
+        setDlSession(s)
+        if (s.status === 'succeeded') setConsentGiven(true)
+      }
+    } finally {
+      setDocsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (user) {
+      loadUserWorkspace()
+      const params = new URLSearchParams(window.location.search)
+      if (window.location.pathname.includes('digilocker/callback') || params.has('session_id')) {
+        setTab('docs')
+        const pendingId = localStorage.getItem('lm_pending_dl_session')
+        if (pendingId) {
+          api
+            .getDigiLockerSessionStatus(pendingId)
+            .then(async (st) => {
+              setDlSession(st)
+              if (st.status === 'succeeded') {
+                await api.retrieveDigiLockerDocs(pendingId)
+                localStorage.removeItem('lm_pending_dl_session')
+                await loadUserWorkspace()
+              }
+            })
+            .catch(() => {})
+        }
+      }
+    } else {
+      setProfile(null)
+      setDocs([])
+      setDlSession(null)
+    }
+  }, [user])
+
+  const loadAssessment = async (sid: string) => {
+    if (!user || !sid) return
+    setAssessLoading(true)
+    try {
+      const [c, r, rep] = await Promise.all([
+        api.getChecklist(sid, langCode),
+        api.getReadiness(sid, langCode),
+        api.getEligibility(sid, langCode),
+      ])
+      setChecklist(c)
+      setReadiness(r)
+      setReport(rep)
+    } catch {
+      /* ignore */
+    } finally {
+      setAssessLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (user && selectedSchemeId) {
+      loadAssessment(selectedSchemeId)
+    }
+  }, [user, selectedSchemeId, langCode])
+
+  const toggleBookmark = (id: string) => {
+    setBookmarkedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const centralCount = useMemo(
+    () => schemes.filter((s) => (s.jurisdiction || '').toUpperCase() !== 'STATE').length,
+    [schemes],
+  )
+  const stateCount = useMemo(
+    () => schemes.filter((s) => (s.jurisdiction || '').toUpperCase() === 'STATE').length,
+    [schemes],
+  )
+
+  const homeSchemes = useMemo(() => {
+    if (!homeCategory) return schemes.slice(0, 6)
+    return schemes.filter((s) => normalizeCategory(s.category) === homeCategory).slice(0, 6)
+  }, [schemes, homeCategory])
+
+  const discoverSchemes = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return schemes.filter((s) => {
+      const isState = (s.jurisdiction || '').toUpperCase() === 'STATE'
+      if (discoverJurisdiction === 'CENTRAL' && isState) return false
+      if (discoverJurisdiction === 'STATE' && !isState) return false
+      if (discoverCategory && normalizeCategory(s.category) !== discoverCategory) return false
+      if (!q) return true
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.department.toLowerCase().includes(q) ||
+        s.benefit_summary.toLowerCase().includes(q) ||
+        s.eligibility_summary.toLowerCase().includes(q)
+      )
+    })
+  }, [schemes, search, discoverJurisdiction, discoverCategory])
+
+  const handleGoogleSignIn = async () => {
+    setAuthError(null)
+    setIsSigningIn(true)
+    try {
+      await signInWithPopup(auth, googleProvider)
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Google Sign-In failed')
+    } finally {
+      setIsSigningIn(false)
+    }
+  }
+
+  const handleConnectDigiLocker = async () => {
+    if (!consentGiven) {
+      setDocsError('Please accept consent before connecting DigiLocker.')
+      return
+    }
+    setDocsError(null)
+    setDocsStatus(null)
+    try {
+      const callbackUrl = `${window.location.origin}/digilocker/callback`
+      const sess = await api.createDigiLockerSession(callbackUrl)
+      setDlSession(sess)
+      localStorage.setItem('lm_pending_dl_session', sess.id)
+      const url = sess.sdk_init?.hosted_url
+      if (url) {
+        window.open(url, '_blank', 'noopener,noreferrer')
+        setDocsStatus('Complete verification inside DigiLocker, then click Refresh Docs.')
+      }
+    } catch (err) {
+      setDocsError(err instanceof Error ? err.message : 'Unable to start DigiLocker session.')
+    }
+  }
+
+  const handleRefreshDigiLocker = async () => {
+    if (!dlSession) return
+    setDocsLoading(true)
+    setDocsError(null)
+    try {
+      const st = await api.getDigiLockerSessionStatus(dlSession.id)
+      setDlSession(st)
+      if (st.status === 'succeeded') {
+        await api.retrieveDigiLockerDocs(dlSession.id)
+        localStorage.removeItem('lm_pending_dl_session')
+        setDocsStatus('DigiLocker documents synced.')
+      }
+      await loadUserWorkspace()
+      if (selectedSchemeId) await loadAssessment(selectedSchemeId)
+    } catch (err) {
+      setDocsError(err instanceof Error ? err.message : 'Refresh failed.')
+    } finally {
+      setDocsLoading(false)
+    }
+  }
+
+  const handleFileChange = async (file: File | undefined) => {
+    if (!file) return
+    setUploading(true)
+    setDocsError(null)
+    setDocsStatus(null)
+    try {
+      if (replaceDocId) {
+        await api.reuploadDocument(replaceDocId, file)
+        setReplaceDocId(null)
+        setDocsStatus('Document replaced successfully.')
+      } else {
+        await api.uploadDocument(uploadDocType, file)
+        setDocsStatus('Document uploaded & extracted with Sarvam Document AI.')
+      }
+      await loadUserWorkspace()
+      if (selectedSchemeId) await loadAssessment(selectedSchemeId)
+    } catch (err) {
+      setDocsError(err instanceof Error ? err.message : 'Upload failed.')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  const handleDeleteDoc = async (id: string) => {
+    try {
+      await api.deleteDocument(id)
+      await loadUserWorkspace()
+      if (selectedSchemeId) await loadAssessment(selectedSchemeId)
+    } catch (err) {
+      setDocsError(err instanceof Error ? err.message : 'Could not delete document.')
+    }
+  }
+
+  const handleSaveProfile = async () => {
+    setSavingProfile(true)
+    try {
+      const updated = await api.updateProfile({
+        full_name: profileDraft.full_name,
+        domicile_state: profileDraft.domicile_state,
+        district: profileDraft.district,
+        date_of_birth: profileDraft.date_of_birth,
+        gender: profileDraft.gender,
+        father_name: profileDraft.father_name,
+        employment_status: profileDraft.employment_status,
+      })
+      setProfile(updated)
+      if (updated.domicile_state) setSelectedState(updated.domicile_state)
+      if (updated.district) setSelectedDistrict(updated.district)
+      setShowEditProfile(false)
+    } catch (err) {
+      setDocsError(err instanceof Error ? err.message : 'Could not save profile.')
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  const dlDocs = docs.filter((d) => d.source === 'digilocker')
+  const manualDocs = docs.filter((d) => d.source !== 'digilocker')
+  const isDlConnected = dlSession?.status === 'succeeded'
+  const displayName = profile?.full_name || user?.displayName || 'Citizen'
+
+  // Mirror Android's rememberSarvamScriptText for dynamic proper nouns (name, location, father's name)
+  const localizedName = useSarvamScriptText(displayName, langCode)
+  const localizedLocation = useSarvamScriptText(`${selectedDistrict}, ${selectedState}`, langCode)
+  const localizedFather = useSarvamScriptText(profile?.father_name, langCode)
+  const localizedDomicileState = useSarvamScriptText(profile?.domicile_state || selectedState, langCode)
+
+  if (!authReady) {
+    return (
+      <div className="lm-ambient-canvas">
+        <div className="lm-ambient-orbs" />
+        <div className="relative z-10 mx-auto max-w-5xl px-4 py-10">
+          <ShimmerScreenSkeleton cardCount={4} />
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <div className="lm-ambient-canvas flex items-center justify-center px-4 py-10">
+        <div className="lm-ambient-orbs" />
+        <div className="relative z-10 w-full min-w-0 max-w-md space-y-4">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <LokMitraBannerLogo isDark={isDark} height={40} />
+            <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
+          </div>
+
+          <div className="space-y-1 pt-2">
+            <h1 className="text-2xl font-bold tracking-tight">{t('welcome_title')}</h1>
+            <p className="text-sm" style={{ color: 'var(--lm-on-surface-variant)' }}>
+              {t('tagline')}
+            </p>
+          </div>
+
+          <BlurLoadingBox loading={isTranslating} label={t('translating')}>
+            <div className="space-y-3.5">
+              {/* Citizen Account Card (matches Android OnboardingScreen) */}
+              <div className="lm-card space-y-3 p-4">
+                <h2 className="text-[15px] font-semibold">Citizen Account</h2>
+                {authError && (
+                  <div
+                    className="rounded-[12px] px-3 py-2 text-xs"
+                    style={{ background: 'var(--lm-danger-bg)', color: 'var(--lm-danger-fg)' }}
+                  >
+                    {authError}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isSigningIn}
+                  className="lm-btn-outlined w-full !h-[50px] !rounded-[14px]"
+                  style={{ color: 'var(--lm-on-surface)' }}
+                >
+                  <GoogleLogo size={20} />
+                  <span>{isSigningIn ? 'Signing in…' : t('sign_in_google')}</span>
+                </button>
+              </div>
+
+              {/* Location Preview Card (matches Android OnboardingScreen) */}
+              <div className="lm-card space-y-3 p-4">
+                <h2 className="text-[15px] font-semibold">{t('select_state_district')}</h2>
+                <StateDistrictDropdownPair
+                  selectedState={selectedState}
+                  selectedDistrict={selectedDistrict}
+                  onStateChange={setSelectedState}
+                  onDistrictChange={setSelectedDistrict}
+                  t={t}
+                />
+              </div>
+
+              {/* Theme Toggle Quick Card */}
+              <div className="lm-card p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">{t('profile_appearance')}</span>
+                  <div className="flex gap-1.5">
+                    {(['system', 'light', 'dark'] as ThemePreference[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setThemePref(mode)}
+                        className="rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
+                        style={{
+                          border:
+                            themePref === mode
+                              ? '2px solid var(--lm-primary)'
+                              : '1px solid var(--lm-outline-variant)',
+                          color: themePref === mode ? 'var(--lm-primary)' : 'var(--lm-on-surface-variant)',
+                        }}
+                      >
+                        {t(`profile_theme_${mode}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <p className="pt-1 text-center text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                {t('profile_sarvam_note')} · sarvam-vision
+              </p>
+            </div>
+          </BlurLoadingBox>
+        </div>
+      </div>
+    )
+  }
+
+  const navItems: Array<{ id: Tab; label: string; icon: typeof Home }> = [
+    { id: 'home', label: t('nav_home'), icon: Home },
+    { id: 'discover', label: t('nav_discover'), icon: Compass },
+    { id: 'docs', label: t('nav_docs'), icon: FileText },
+    { id: 'apps', label: t('nav_apps'), icon: FolderOpen },
+    { id: 'profile', label: t('nav_profile'), icon: UserIcon },
+  ]
+
+  const genderDisplay = (g?: string | null) => {
+    if (!g) return t('profile_not_set')
+    const gl = g.toLowerCase()
+    if (gl === 'm' || gl === 'male') return t('gender_male')
+    if (gl === 'f' || gl === 'female') return t('gender_female')
+    return g
+  }
+
+  const employmentDisplay = (emp?: string | null) => {
+    if (!emp) return t('profile_not_set')
+    const pair = EMPLOYMENT_OPTIONS.find(([k]) => k === emp)
+    return pair ? t(pair[1]) : emp
+  }
+
+  const outcomeMeta = (outcome: string): { label: string; tone: BadgeTone } => {
+    switch (outcome) {
+      case 'eligible':
+        return { label: t('apps_outcome_eligible'), tone: 'verified' }
+      case 'ineligible':
+        return { label: t('apps_outcome_ineligible'), tone: 'danger' }
+      case 'manual_review_required':
+        return { label: t('apps_outcome_review'), tone: 'saffron' }
+      default:
+        return { label: t('apps_outcome_insufficient'), tone: 'primary' }
+    }
+  }
+
+  const criterionMeta = (res: string): { label: string; tone: BadgeTone } => {
+    switch (res) {
+      case 'satisfied':
+        return { label: t('apps_result_satisfied'), tone: 'verified' }
+      case 'not_satisfied':
+        return { label: t('apps_result_not_satisfied'), tone: 'danger' }
+      case 'verification_pending':
+        return { label: t('apps_result_pending'), tone: 'saffron' }
+      default:
+        return { label: t('apps_result_missing'), tone: 'primary' }
+    }
+  }
+
+  const openLocationModal = () => {
+    setLocDraftState(selectedState)
+    setLocDraftDistrict(selectedDistrict)
+    setShowLocationSheet(true)
+  }
+
+  return (
+    <div className="lm-ambient-canvas flex min-h-[100dvh] w-full max-w-full">
+      <div className="lm-ambient-orbs" />
+
+      {/* Tablet/Laptop NavigationRail — exact Material 3 expanded Android shell */}
+      <aside className="lm-nav-surface sticky top-0 z-20 hidden h-screen w-[96px] shrink-0 flex-col items-center justify-between border-r py-5 md:flex">
+        <button
+          type="button"
+          onClick={() => setTab('home')}
+          className="cursor-pointer transition hover:scale-105"
+          title="LokMitra"
+        >
+          <img
+            src="/assets/lokmitra_app_icon.png"
+            alt="LokMitra"
+            className="h-11 w-11 rounded-[12px] object-cover shadow-sm"
+          />
+        </button>
+
+        <nav className="flex w-full flex-col items-center gap-3">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const active = tab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className="group flex w-full flex-col items-center gap-1 py-0.5 cursor-pointer"
+              >
+                <span
+                  className={`lm-nav-pill ${active ? 'lm-nav-pill-active' : ''}`}
+                  style={active ? undefined : { color: 'var(--lm-on-surface-variant)' }}
+                >
+                  <Icon className="h-[21px] w-[21px]" />
+                </span>
+                <span
+                  className={`max-w-[84px] truncate text-[11px] ${active ? 'font-semibold' : 'font-medium'}`}
+                  style={{ color: active ? 'var(--lm-secondary)' : 'var(--lm-on-surface-variant)' }}
+                >
+                  {item.label}
+                </span>
+              </button>
+            )
+          })}
+        </nav>
+
+        <button
+          type="button"
+          onClick={() => signOut(auth)}
+          className="flex flex-col items-center gap-1 rounded-xl p-2 opacity-75 transition hover:opacity-100 cursor-pointer"
+          style={{ color: 'var(--lm-danger-fg)' }}
+          title={t('sign_out')}
+        >
+          <LogOut className="h-5 w-5" />
+        </button>
+      </aside>
+
+      {/* Main Content Area — centered Android flow expanded naturally to laptop */}
+      <main className="relative z-10 min-w-0 flex-1 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-10">
+        <BlurLoadingBox loading={isTranslating} label={t('translating')}>
+          <div className="mx-auto w-full min-w-0 max-w-[1120px] px-4 py-3.5 md:px-8 md:py-6 space-y-4">
+            {/* ==================== HOME ==================== */}
+            {tab === 'home' && (
+              <>
+                <header className="space-y-2.5">
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <LokMitraBannerLogo isDark={isDark} height={36} />
+                    <div className="shrink-0">
+                      <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
+                    </div>
+                  </div>
+                  <div className="pt-1">
+                    <h1 className="text-[22px] font-bold leading-7 md:text-[26px] md:leading-8">
+                      {t(greetingKey())}, {localizedName}
+                    </h1>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                        {localizedLocation}
+                      </span>
+                      <StatusBadge text={t('live_catalog')} tone="verified" />
+                    </div>
+                  </div>
+                </header>
+
+                <section className="space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[16px] font-bold md:text-[18px]">{t('discover_title')}</h2>
+                    <button
+                      type="button"
+                      onClick={() => setTab('discover')}
+                      className="text-sm font-semibold hover:underline cursor-pointer"
+                      style={{ color: 'var(--lm-primary)' }}
+                    >
+                      {t('see_all')} →
+                    </button>
+                  </div>
+
+                  <div className="lm-no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                    <FilterChip
+                      label={t('filter_all')}
+                      selected={homeCategory === null}
+                      onClick={() => setHomeCategory(null)}
+                    />
+                    {[
+                      ['agriculture', 'filter_agriculture'],
+                      ['healthcare', 'filter_healthcare'],
+                      ['education', 'filter_education'],
+                      ['housing', 'filter_housing'],
+                    ].map(([cat, labelKey]) => (
+                      <FilterChip
+                        key={cat}
+                        label={t(labelKey)}
+                        selected={homeCategory === cat}
+                        onClick={() => setHomeCategory(cat)}
+                      />
+                    ))}
+                  </div>
+                </section>
+
+                {schemesLoading ? (
+                  <ShimmerScreenSkeleton cardCount={4} />
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {homeSchemes.map((s) => {
+                      const isState = (s.jurisdiction || '').toUpperCase() === 'STATE'
+                      const saved = bookmarkedIds.includes(s.scheme_id)
+                      return (
+                        <div
+                          key={s.scheme_id}
+                          onClick={() => {
+                            setActiveSchemeDetail(s)
+                            setTab('discover')
+                          }}
+                          className="lm-card lm-card-interactive flex flex-col p-4"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <StatusBadge
+                              text={isState ? s.state_name || t('jurisdiction_state') : t('jurisdiction_central')}
+                              tone={isState ? 'saffron' : 'primary'}
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                toggleBookmark(s.scheme_id)
+                              }}
+                              className="rounded-full p-1.5 opacity-80 hover:opacity-100 cursor-pointer"
+                              aria-label="Bookmark"
+                            >
+                              <Bookmark
+                                className="h-[18px] w-[18px]"
+                                fill={saved ? 'currentColor' : 'none'}
+                                style={{ color: saved ? 'var(--lm-secondary)' : 'var(--lm-on-surface-variant)' }}
+                              />
+                            </button>
+                          </div>
+                          <h3 className="mt-2 line-clamp-2 text-[16px] font-semibold leading-snug">{s.name}</h3>
+                          <p className="mt-1 truncate text-[11px] font-medium" style={{ color: 'var(--lm-primary)' }}>
+                            {s.department}
+                          </p>
+                          <p
+                            className="mt-1.5 line-clamp-3 text-[12px] leading-relaxed"
+                            style={{ color: 'var(--lm-on-surface-variant)' }}
+                          >
+                            {s.benefit_summary}
+                          </p>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* ==================== DISCOVER ==================== */}
+            {tab === 'discover' && (
+              <>
+                <header className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h1 className="text-[22px] font-bold md:text-[26px]">{t('discover_title')}</h1>
+                    <p className="text-xs md:text-sm" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                      {t('discover_subtitle')} {localizedLocation}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="hidden sm:block">
+                      <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={loadSchemes}
+                      className="rounded-full p-2 transition hover:opacity-80 cursor-pointer"
+                      style={{ color: 'var(--lm-on-surface)' }}
+                      aria-label="Refresh"
+                    >
+                      <RefreshCw className={`h-5 w-5 ${schemesLoading ? 'animate-spin' : ''}`} />
+                    </button>
+                  </div>
+                </header>
+
+                {/* Location Banner Card */}
+                <div className="lm-card flex items-center justify-between gap-3 p-4">
+                  <div className="space-y-1">
+                    <div className="text-[15px] font-semibold">
+                      {localizedLocation}
+                    </div>
+                    <StatusBadge text={t('discover_source_verified')} tone="verified" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openLocationModal}
+                    className="rounded-lg px-3 py-1.5 text-sm font-semibold transition hover:opacity-80 cursor-pointer"
+                    style={{ color: 'var(--lm-primary)' }}
+                  >
+                    {t('change')}
+                  </button>
+                </div>
+
+                {/* Search Field */}
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 opacity-60" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={t('discover_search')}
+                    className="lm-input !pl-10"
+                  />
+                </div>
+
+                {/* Jurisdiction Chips */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <FilterChip
+                    label={`${t('discover_filter_all')} (${centralCount + stateCount})`}
+                    selected={discoverJurisdiction === 'ALL'}
+                    onClick={() => setDiscoverJurisdiction('ALL')}
+                  />
+                  <FilterChip
+                    label={`${t('discover_filter_central')} (${centralCount})`}
+                    selected={discoverJurisdiction === 'CENTRAL'}
+                    onClick={() => setDiscoverJurisdiction('CENTRAL')}
+                  />
+                  <FilterChip
+                    label={`${t('discover_filter_state')} (${stateCount})`}
+                    selected={discoverJurisdiction === 'STATE'}
+                    onClick={() => setDiscoverJurisdiction('STATE')}
+                  />
+                </div>
+
+                {/* Category Chips */}
+                <div className="lm-no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                  <FilterChip
+                    label={t('filter_all')}
+                    selected={discoverCategory === null}
+                    onClick={() => setDiscoverCategory(null)}
+                  />
+                  {[
+                    ['agriculture', 'filter_agriculture'],
+                    ['healthcare', 'filter_healthcare'],
+                    ['housing', 'filter_housing'],
+                    ['education', 'filter_education'],
+                    ['women', 'filter_women'],
+                    ['social', 'filter_social'],
+                  ].map(([cat, labelKey]) => (
+                    <FilterChip
+                      key={cat}
+                      label={t(labelKey)}
+                      selected={discoverCategory === cat}
+                      onClick={() => setDiscoverCategory(cat)}
+                    />
+                  ))}
+                </div>
+
+                {schemesLoading ? (
+                  <ShimmerScreenSkeleton cardCount={4} />
+                ) : discoverSchemes.length === 0 ? (
+                  <div className="lm-card p-8 text-center space-y-1.5">
+                    <h3 className="font-semibold">{t('discover_empty_title')}</h3>
+                    <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                      {t('discover_empty_desc')}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {discoverSchemes.map((s) => {
+                      const isState = (s.jurisdiction || '').toUpperCase() === 'STATE'
+                      return (
+                        <div
+                          key={s.scheme_id}
+                          onClick={() => setActiveSchemeDetail(s)}
+                          className="lm-card lm-card-interactive flex h-full flex-col p-4"
+                        >
+                          <StatusBadge
+                            text={isState ? s.state_name || t('jurisdiction_state') : t('jurisdiction_central')}
+                            tone={isState ? 'saffron' : 'primary'}
+                          />
+                          <h3 className="mt-2 text-[16px] font-bold leading-snug">{s.name}</h3>
+                          <p className="mt-0.5 text-[11px] font-medium" style={{ color: 'var(--lm-primary)' }}>
+                            {s.department}
+                          </p>
+                          <p className="mt-2 text-[13px] leading-relaxed" style={{ color: 'var(--lm-on-surface)' }}>
+                            {s.benefit_summary}
+                          </p>
+                          <p className="mt-1.5 text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                            {s.eligibility_summary}
+                          </p>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* ==================== DOCS VAULT ==================== */}
+            {tab === 'docs' && (
+              <>
+                <header className="flex items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-[20px] font-bold md:text-[24px]">{t('docs_title')}</h1>
+                    <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                      {t('docs_subtitle')}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setVaultLocked((v) => !v)}
+                      className="lm-btn-outlined !min-h-[36px] whitespace-nowrap !px-3 !py-1.5 text-xs"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      <span>{vaultLocked ? t('vault_unlock_cta') : t('vault_lock_btn')}</span>
+                    </button>
+                  </div>
+                </header>
+
+                {vaultLocked ? (
+                  <div className="lm-card mx-auto flex max-w-md flex-col items-center space-y-3 p-8 text-center">
+                    <div
+                      className="flex h-14 w-14 items-center justify-center rounded-full"
+                      style={{ background: 'var(--lm-primary-container)', color: 'var(--lm-primary)' }}
+                    >
+                      <Lock className="h-7 w-7" />
+                    </div>
+                    <h2 className="text-lg font-bold">{t('vault_locked_title')}</h2>
+                    <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                      {t('vault_locked_subtitle')}
+                    </p>
+                    <button type="button" onClick={() => setVaultLocked(false)} className="lm-btn-primary w-full">
+                      {t('vault_unlock_cta')}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid gap-3 lg:grid-cols-2">
+                      {/* DigiLocker Card with real ic_digilocker_logo SVG */}
+                      <div className="lm-card flex flex-col space-y-2.5 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <DigiLockerLogo size={36} />
+                            <div className="min-w-0 space-y-1">
+                              <div className="truncate text-[15px] font-semibold">
+                                {isDlConnected ? t('docs_digilocker_title') : t('docs_supported_title')}
+                              </div>
+                              {isDlConnected && <StatusBadge text={t('docs_connected')} tone="verified" />}
+                            </div>
+                          </div>
+                          {dlSession && (
+                            <button
+                              type="button"
+                              onClick={handleRefreshDigiLocker}
+                              disabled={docsLoading}
+                              className="rounded-full p-2 transition hover:opacity-80 cursor-pointer"
+                              style={{ color: 'var(--lm-primary)' }}
+                              title={t('docs_refresh')}
+                            >
+                              <RefreshCw className={`h-5 w-5 ${docsLoading ? 'animate-spin' : ''}`} />
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-xs leading-relaxed" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                          {isDlConnected ? t('docs_already_connected') : t('docs_supported_body')}
+                        </p>
+                        {!isDlConnected ? (
+                          <div className="space-y-2.5 pt-1">
+                            <label className="flex items-start gap-2.5 text-xs" style={{ color: 'var(--lm-on-surface-variant)' }}>
+                              <input
+                                type="checkbox"
+                                checked={consentGiven}
+                                onChange={(e) => setConsentGiven(e.target.checked)}
+                                className="mt-0.5 h-4 w-4 accent-[var(--lm-primary)]"
+                              />
+                              <span>{t('docs_consent')}</span>
+                            </label>
+                            <button type="button" onClick={handleConnectDigiLocker} className="lm-btn-primary w-full">
+                              {t('docs_connect_dl')}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="mt-auto flex justify-end pt-1">
+                            <button
+                              type="button"
+                              onClick={handleConnectDigiLocker}
+                              className="text-xs font-semibold hover:underline cursor-pointer"
+                              style={{ color: 'var(--lm-primary)' }}
+                            >
+                              {t('docs_reconnect')}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Manual Upload Card (Sarvam Document AI) */}
+                      <div className="lm-card flex flex-col space-y-2.5 p-4">
+                        <div className="flex items-center gap-2.5">
+                          <Upload className="h-5 w-5 shrink-0" style={{ color: 'var(--lm-primary)' }} />
+                          <div className="min-w-0">
+                            <div className="text-[15px] font-semibold">{t('docs_upload_title')}</div>
+                            <div className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                              {t('docs_upload_subtitle')}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="lm-no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                          {DOC_UPLOAD_OPTIONS.map(([code, labelKey]) => (
+                            <FilterChip
+                              key={code}
+                              label={t(labelKey)}
+                              selected={uploadDocType === code}
+                              onClick={() => setUploadDocType(code)}
+                            />
+                          ))}
+                        </div>
+
+                        <input
+                          ref={fileRef}
+                          type="file"
+                          accept="application/pdf,image/jpeg,image/png"
+                          className="hidden"
+                          onChange={(e) => handleFileChange(e.target.files?.[0])}
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplaceDocId(null)
+                            fileRef.current?.click()
+                          }}
+                          disabled={uploading}
+                          className="lm-btn-primary w-full"
+                        >
+                          <Upload className="h-[18px] w-[18px]" />
+                          <span>{uploading ? 'Extracting…' : t('docs_upload_btn')}</span>
+                        </button>
+                        <p className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                          {t('docs_formats_hint')}
+                        </p>
+                      </div>
+                    </div>
+
+                    {docsStatus && (
+                      <div
+                        className="rounded-[12px] px-3.5 py-2.5 text-xs font-medium"
+                        style={{ background: 'var(--lm-verified-bg)', color: 'var(--lm-verified-fg)' }}
+                      >
+                        {docsStatus}
+                      </div>
+                    )}
+                    {docsError && (
+                      <div
+                        className="rounded-[12px] px-3.5 py-2.5 text-xs font-medium"
+                        style={{ background: 'var(--lm-danger-bg)', color: 'var(--lm-danger-fg)' }}
+                      >
+                        {docsError}
+                      </div>
+                    )}
+
+                    {docsLoading && docs.length === 0 ? (
+                      <ShimmerScreenSkeleton cardCount={2} />
+                    ) : (
+                      <BlurLoadingBox loading={uploading || docsLoading}>
+                        <div className="space-y-4">
+                          {dlDocs.length > 0 && (
+                            <section className="space-y-2.5">
+                              <h2 className="text-[16px] font-bold">
+                                {t('docs_issued_title')} ({dlDocs.length})
+                              </h2>
+                              <div className="grid gap-3 md:grid-cols-2">
+                                {dlDocs.map((d) => (
+                                  <DocCard key={d.id} doc={d} t={t} onDelete={handleDeleteDoc} />
+                                ))}
+                              </div>
+                            </section>
+                          )}
+
+                          {manualDocs.length > 0 && (
+                            <section className="space-y-2.5">
+                              <h2 className="text-[16px] font-bold">
+                                {t('docs_uploaded_title')} ({manualDocs.length})
+                              </h2>
+                              <div className="grid gap-3 md:grid-cols-2">
+                                {manualDocs.map((d) => (
+                                  <DocCard
+                                    key={d.id}
+                                    doc={d}
+                                    t={t}
+                                    onReplace={() => {
+                                      setReplaceDocId(d.id)
+                                      fileRef.current?.click()
+                                    }}
+                                    onDelete={handleDeleteDoc}
+                                  />
+                                ))}
+                              </div>
+                            </section>
+                          )}
+                        </div>
+                      </BlurLoadingBox>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
+            {/* ==================== APPLICATIONS HUB ==================== */}
+            {tab === 'apps' && (
+              <>
+                <header className="flex items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-[20px] font-bold md:text-[24px]">{t('apps_title')}</h1>
+                    <p className="text-xs md:text-sm" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                      {t('apps_subtitle')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      loadSchemes()
+                      if (selectedSchemeId) loadAssessment(selectedSchemeId)
+                    }}
+                    className="rounded-full p-2 transition hover:opacity-80 cursor-pointer"
+                    style={{ color: 'var(--lm-primary)' }}
+                    aria-label="Refresh"
+                  >
+                    <RefreshCw className={`h-5 w-5 ${assessLoading ? 'animate-spin' : ''}`} />
+                  </button>
+                </header>
+
+                {/* Scheme Selector Card */}
+                {schemes.length > 0 && (
+                  <div className="lm-card space-y-2.5 p-4">
+                    <h2 className="text-[15px] font-semibold">{t('apps_check_title')}</h2>
+                    <div className="lm-no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                      {schemes.map((s) => (
+                        <FilterChip
+                          key={s.scheme_id}
+                          label={s.name}
+                          selected={selectedSchemeId === s.scheme_id}
+                          onClick={() => setSelectedSchemeId(s.scheme_id)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {!readiness && !checklist && !report && assessLoading ? (
+                  <ShimmerScreenSkeleton cardCount={3} />
+                ) : (
+                  <BlurLoadingBox loading={assessLoading} label={t('translating')}>
+                    <div className="space-y-3.5">
+                      {/* Document Readiness Bar */}
+                      {readiness && (
+                        <div className="lm-card space-y-2.5 p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-[15px] font-semibold">{t('apps_readiness_title')}</h2>
+                            <StatusBadge
+                              text={readiness.is_ready_for_application ? t('apps_ready') : t('apps_pending')}
+                              tone={readiness.is_ready_for_application ? 'verified' : 'saffron'}
+                            />
+                          </div>
+                          <div
+                            className="h-2 w-full overflow-hidden rounded-full"
+                            style={{ background: 'var(--lm-secondary-container)' }}
+                          >
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${Math.min(100, (readiness.verified_documents / Math.max(1, readiness.required_documents)) * 100)}%`,
+                                background: 'var(--lm-primary)',
+                              }}
+                            />
+                          </div>
+                          <div className="space-y-1 text-[11px]">
+                            <p style={{ color: 'var(--lm-on-surface-muted)' }}>
+                              {readiness.verified_documents} / {readiness.required_documents} {t('apps_mandatory_progress')}
+                            </p>
+                            {readiness.missing_documents.length > 0 && (
+                              <p style={{ color: 'var(--lm-danger-fg)' }}>
+                                {t('apps_missing_label')}:{' '}
+                                {readiness.missing_documents
+                                  .map(
+                                    (mt) =>
+                                      readiness.items.find((i) => i.document_type === mt)?.display_name ||
+                                      mt.replace(/_/g, ' '),
+                                  )
+                                  .join(', ')}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Side-by-side on laptop: Checklist | Eligibility Report */}
+                      <div className="grid gap-3.5 lg:grid-cols-2">
+                        {checklist && (
+                          <div className="lm-card space-y-2.5 p-4">
+                            <h2 className="text-[15px] font-semibold">{t('apps_checklist_title')}</h2>
+                            <div className="space-y-2">
+                              {checklist.items.map((item) => {
+                                const st = (item.status || '').toLowerCase()
+                                const isDlVer = st === 'verified' && item.source === 'digilocker'
+                                const isVer = st === 'verified'
+                                const isMismatch = st === 'needs_correction' || st === 'rejected'
+                                const isUserVer = st === 'manual_review' && item.source === 'manual_upload'
+                                const isRev = st === 'manual_review' && !isUserVer
+
+                                let badgeLabel = t('apps_action_upload')
+                                let badgeTone: BadgeTone = 'saffron'
+                                if (isDlVer) {
+                                  badgeLabel = t('docs_verified_dl')
+                                  badgeTone = 'verified'
+                                } else if (isVer) {
+                                  badgeLabel = t('docs_status_verified')
+                                  badgeTone = 'verified'
+                                } else if (isUserVer) {
+                                  badgeLabel = t('docs_verified_user')
+                                  badgeTone = 'primary'
+                                } else if (st === 'rejected') {
+                                  badgeLabel = t('apps_action_reupload')
+                                  badgeTone = 'danger'
+                                } else if (st === 'needs_correction') {
+                                  badgeLabel = t('docs_status_correction')
+                                  badgeTone = 'saffron'
+                                } else if (isRev) {
+                                  badgeLabel = t('docs_status_in_review')
+                                  badgeTone = 'primary'
+                                }
+
+                                return (
+                                  <button
+                                    key={item.document_type}
+                                    type="button"
+                                    onClick={() => {
+                                      setUploadDocType(item.document_type)
+                                      setTab('docs')
+                                    }}
+                                    className="lm-subsurface flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition hover:brightness-110 cursor-pointer"
+                                  >
+                                    {isVer ? (
+                                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]" />
+                                    ) : isUserVer ? (
+                                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--lm-primary)' }} />
+                                    ) : isMismatch ? (
+                                      <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--lm-danger-fg)' }} />
+                                    ) : isRev ? (
+                                      <Hourglass className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--lm-primary)' }} />
+                                    ) : (
+                                      <Circle className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--lm-on-surface-muted)' }} />
+                                    )}
+                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="truncate text-[13px] font-semibold">{item.display_name}</span>
+                                        <StatusBadge text={badgeLabel} tone={badgeTone} />
+                                      </div>
+                                      <p className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                                        {item.mandatory ? t('apps_mandatory') : t('apps_optional')} ·{' '}
+                                        {item.digilocker_supported ? t('apps_dl_or_upload') : t('apps_upload_only')}
+                                      </p>
+                                      {isMismatch ? (
+                                        <p className="text-[11px]" style={{ color: 'var(--lm-danger-fg)' }}>
+                                          {item.validation_errors?.length
+                                            ? item.validation_errors.join(' ')
+                                            : t('apps_hint_mismatch')}
+                                        </p>
+                                      ) : isUserVer || isRev ? (
+                                        <p className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                                          {t('apps_hint_user_verified')}
+                                        </p>
+                                      ) : !isVer ? (
+                                        <p className="text-[11px]" style={{ color: 'var(--lm-primary)' }}>
+                                          {item.digilocker_supported ? t('apps_hint_connect_or_upload') : t('apps_hint_missing')}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {report && (
+                          <div className="lm-card space-y-2.5 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h2 className="text-[15px] font-semibold">{t('apps_report_title')}</h2>
+                                <p className="truncate text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                                  {report.scheme_name}
+                                </p>
+                              </div>
+                              <StatusBadge
+                                text={outcomeMeta(report.outcome).label}
+                                tone={outcomeMeta(report.outcome).tone}
+                              />
+                            </div>
+
+                            {report.contradictions?.length > 0 && (
+                              <div
+                                className="rounded-[10px] p-2.5 text-[11px]"
+                                style={{ background: 'var(--lm-danger-bg)', color: 'var(--lm-danger-fg)' }}
+                              >
+                                <div className="font-bold">{t('apps_contradiction_label')}</div>
+                                {report.contradictions.map((msg, i) => (
+                                  <div key={i}>{msg}</div>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="space-y-2">
+                              {report.criteria.map((c) => {
+                                const cm = criterionMeta(c.result)
+                                return (
+                                  <div key={c.criterion_id} className="lm-subsurface space-y-1 p-2.5">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <span className="text-[12px] font-semibold">{c.requirement}</span>
+                                      <StatusBadge text={cm.label} tone={cm.tone} />
+                                    </div>
+                                    {c.explanation && (
+                                      <p className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                                        {c.explanation}
+                                      </p>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                            </div>
+
+                            <div className="space-y-0.5 pt-1 text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                              <p>{t('apps_ocr_disclaimer')}</p>
+                              <p>{t('apps_disclaimer')}</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </BlurLoadingBox>
+                )}
+
+                {/* No Active Applications Card */}
+                <div className="lm-card space-y-3 p-4">
+                  <div className="flex items-start gap-3">
+                    <FolderOpen className="mt-0.5 h-7 w-7 shrink-0" style={{ color: 'var(--lm-primary)' }} />
+                    <div>
+                      <h3 className="text-[14px] font-semibold">{t('apps_empty_title')}</h3>
+                      <p className="mt-0.5 text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                        {t('apps_empty_subtitle')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button type="button" onClick={() => setTab('discover')} className="lm-btn-primary">
+                      <Compass className="h-4 w-4" />
+                      <span>{t('nav_discover')}</span>
+                    </button>
+                    <button type="button" onClick={() => setTab('docs')} className="lm-btn-outlined">
+                      <FileText className="h-4 w-4" />
+                      <span>{t('nav_docs')}</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* ==================== PROFILE ==================== */}
+            {tab === 'profile' && (
+              <>
+                <h1 className="text-[22px] font-bold md:text-[26px]">{t('profile_title')}</h1>
+
+                <div className="grid gap-3.5 lg:grid-cols-2">
+                  {/* Profile & Eligibility Details Card */}
+                  <div className="lm-card space-y-3 p-4">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full text-base font-bold"
+                        style={{
+                          background: 'var(--lm-primary-container)',
+                          color: 'var(--lm-on-primary-container)',
+                        }}
+                      >
+                        {displayName.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[16px] font-bold">{localizedName}</div>
+                        <div className="truncate text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                          {localizedLocation}
+                        </div>
+                        {user.email && (
+                          <div className="truncate text-[11px]" style={{ color: 'var(--lm-primary)' }}>
+                            {user.email}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge text={t('profile_verified_account')} tone="verified" />
+                      <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                        <Cloud className="h-4 w-4" style={{ color: 'var(--lm-primary)' }} />
+                        {t('profile_synced_cloud')}
+                      </span>
+                    </div>
+
+                    <hr style={{ borderColor: 'var(--lm-outline-variant)' }} />
+
+                    <div className="space-y-1.5 text-[13px]">
+                      <h2 className="text-[13px] font-semibold">{t('profile_details')}</h2>
+                      <ProfileDetailRow
+                        label={t('profile_age_dob')}
+                        value={
+                          profile?.date_of_birth
+                            ? `${profile.age ? `${profile.age} ${t('profile_yrs')} · ` : ''}${profile.date_of_birth}`
+                            : t('profile_not_set')
+                        }
+                      />
+                      <ProfileDetailRow label={t('profile_gender')} value={genderDisplay(profile?.gender)} />
+                      <ProfileDetailRow
+                        label={t('profile_father')}
+                        value={localizedFather || t('profile_not_set')}
+                      />
+                      <ProfileDetailRow
+                        label={t('profile_state')}
+                        value={localizedDomicileState || t('profile_not_set')}
+                      />
+                      <ProfileDetailRow
+                        label={t('profile_employment')}
+                        value={employmentDisplay(profile?.employment_status)}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDraft(profile || { full_name: displayName, domicile_state: selectedState, district: selectedDistrict })
+                        setShowEditProfile(true)
+                      }}
+                      className="lm-btn-outlined w-full"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                      <span>{t('profile_edit')}</span>
+                    </button>
+                  </div>
+
+                  {/* Right Column Cards on Laptop */}
+                  <div className="space-y-3.5">
+                    {/* DigiLocker Card */}
+                    <div className="lm-card space-y-2.5 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <DigiLockerLogo size={34} />
+                          <span className="text-[15px] font-semibold">{t('docs_digilocker_title')}</span>
+                        </div>
+                        {isDlConnected && <StatusBadge text={t('docs_connected')} tone="verified" />}
+                      </div>
+                      <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                        {isDlConnected ? t('docs_already_connected') : t('profile_digilocker_desc')}
+                      </p>
+                      <button type="button" onClick={() => setTab('docs')} className="lm-btn-primary w-full">
+                        {isDlConnected ? t('apps_open_vault') : t('docs_connect_dl')}
+                      </button>
+                    </div>
+
+                    {/* Appearance & Theme */}
+                    <div className="lm-card space-y-2.5 p-4">
+                      <h2 className="text-[15px] font-semibold">{t('profile_appearance')}</h2>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(['system', 'light', 'dark'] as ThemePreference[]).map((mode) => {
+                          const selected = themePref === mode
+                          return (
+                            <button
+                              key={mode}
+                              type="button"
+                              onClick={() => setThemePref(mode)}
+                              className="rounded-[12px] px-3 py-2.5 text-sm font-medium transition cursor-pointer"
+                              style={{
+                                border: selected
+                                  ? '2px solid var(--lm-primary)'
+                                  : '1px solid var(--lm-outline-variant)',
+                                color: selected ? 'var(--lm-primary)' : 'var(--lm-on-surface)',
+                              }}
+                            >
+                              {t(`profile_theme_${mode}`)}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Preferred Language (23 Indic Languages) */}
+                    <div className="lm-card space-y-2 p-4">
+                      <h2 className="text-[15px] font-semibold">{t('profile_language')}</h2>
+                      <p className="text-[11px]" style={{ color: 'var(--lm-primary)' }}>
+                        {t('profile_sarvam_note')}
+                      </p>
+                      <div className="pt-1">
+                        <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
+                      </div>
+                    </div>
+
+                    {/* Log Out */}
+                    <button
+                      type="button"
+                      onClick={() => signOut(auth)}
+                      className="lm-btn-outlined w-full !h-12 !rounded-[14px]"
+                      style={{ color: 'var(--lm-danger-fg)' }}
+                    >
+                      <LogOut className="h-[18px] w-[18px]" />
+                      <span>{t('sign_out')}</span>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </BlurLoadingBox>
+      </main>
+
+      {/* Mobile Bottom 5-Tab NavigationBar — exact Android Material 3 match */}
+      <nav className="lm-nav-surface lm-bottom-nav fixed inset-x-0 bottom-0 z-30 flex w-full max-w-full items-center justify-around border-t px-1 md:hidden">
+        {navItems.map((item) => {
+          const Icon = item.icon
+          const active = tab === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 cursor-pointer"
+            >
+              <span
+                className={`lm-nav-pill ${active ? 'lm-nav-pill-active' : ''}`}
+                style={active ? undefined : { color: 'var(--lm-on-surface-variant)' }}
+              >
+                <Icon className="h-[20px] w-[20px]" />
+              </span>
+              <span
+                className={`max-w-[68px] truncate text-[11px] ${active ? 'font-semibold' : 'font-medium'}`}
+                style={{ color: active ? 'var(--lm-secondary)' : 'var(--lm-on-surface-variant)' }}
+              >
+                {item.label}
+              </span>
+            </button>
+          )
+        })}
+      </nav>
+
+      {/* Location Picker Modal Sheet */}
+      {showLocationSheet && (
+        <ModalSheet title={t('select_state_district')} onClose={() => setShowLocationSheet(false)}>
+          <div className="space-y-4">
+            <StateDistrictDropdownPair
+              selectedState={locDraftState}
+              selectedDistrict={locDraftDistrict}
+              onStateChange={setLocDraftState}
+              onDistrictChange={setLocDraftDistrict}
+              t={t}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedState(locDraftState)
+                setSelectedDistrict(locDraftDistrict)
+                setShowLocationSheet(false)
+              }}
+              className="lm-btn-primary w-full"
+            >
+              {t('apply_location')}
+            </button>
+          </div>
+        </ModalSheet>
+      )}
+
+      {/* Scheme Detail Modal Sheet */}
+      {activeSchemeDetail && (
+        <ModalSheet title={activeSchemeDetail.name} onClose={() => setActiveSchemeDetail(null)}>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge
+                text={
+                  (activeSchemeDetail.jurisdiction || '').toUpperCase() === 'STATE'
+                    ? activeSchemeDetail.state_name || t('jurisdiction_state')
+                    : t('jurisdiction_central')
+                }
+                tone={
+                  (activeSchemeDetail.jurisdiction || '').toUpperCase() === 'STATE' ? 'saffron' : 'primary'
+                }
+              />
+              <StatusBadge text={t('discover_source_verified')} tone="verified" />
+            </div>
+            <p className="text-xs font-medium" style={{ color: 'var(--lm-primary)' }}>
+              {activeSchemeDetail.department}
+            </p>
+            <p className="text-sm leading-relaxed">{activeSchemeDetail.benefit_summary}</p>
+            <div className="space-y-1">
+              <h4 className="text-sm font-semibold">{t('discover_conditions')}</h4>
+              <p className="text-xs" style={{ color: 'var(--lm-on-surface-variant)' }}>
+                {activeSchemeDetail.eligibility_summary}
+              </p>
+            </div>
+            {activeSchemeDetail.required_documents?.length > 0 && (
+              <div className="space-y-1">
+                <h4 className="text-sm font-semibold">{t('discover_required_docs')}</h4>
+                <ul className="space-y-1 text-xs" style={{ color: 'var(--lm-on-surface-variant)' }}>
+                  {activeSchemeDetail.required_documents.map((docName, idx) => (
+                    <li key={idx}>• {docName.replace(/_/g, ' ')}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {activeSchemeDetail.last_verified_date && (
+              <p className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                {t('discover_last_verified')}: {activeSchemeDetail.last_verified_date}
+              </p>
+            )}
+            <div className="space-y-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSchemeId(activeSchemeDetail.scheme_id)
+                  setActiveSchemeDetail(null)
+                  setTab('apps')
+                }}
+                className="lm-btn-primary w-full"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>{t('apps_check_title')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSchemeDetail(null)
+                  setTab('docs')
+                }}
+                className="lm-btn-outlined w-full"
+              >
+                <span>{t('discover_verify_digilocker')}</span>
+              </button>
+              {activeSchemeDetail.application_url && (
+                <a
+                  href={activeSchemeDetail.application_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="lm-btn-outlined w-full no-underline"
+                >
+                  <span>{t('discover_open_portal')}</span>
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              )}
+            </div>
+          </div>
+        </ModalSheet>
+      )}
+
+      {/* Edit Profile Modal Sheet */}
+      {showEditProfile && (
+        <ModalSheet title={t('profile_edit')} onClose={() => setShowEditProfile(false)}>
+          <div className="space-y-3">
+            <p className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+              {t('profile_aadhaar_sync_note')}
+            </p>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                Full Name
+              </span>
+              <input
+                value={profileDraft.full_name || ''}
+                onChange={(e) => setProfileDraft({ ...profileDraft, full_name: e.target.value })}
+                className="lm-input"
+              />
+            </label>
+            <StateDistrictDropdownPair
+              selectedState={profileDraft.domicile_state || selectedState}
+              selectedDistrict={profileDraft.district || selectedDistrict}
+              onStateChange={(st) => setProfileDraft({ ...profileDraft, domicile_state: st })}
+              onDistrictChange={(dt) => setProfileDraft({ ...profileDraft, district: dt })}
+              t={t}
+            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                  {t('field_dob')} (DD-MM-YYYY)
+                </span>
+                <input
+                  value={profileDraft.date_of_birth || ''}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, date_of_birth: e.target.value })}
+                  placeholder="29-01-2004"
+                  className="lm-input"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                  {t('profile_father')}
+                </span>
+                <input
+                  value={profileDraft.father_name || ''}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, father_name: e.target.value })}
+                  className="lm-input"
+                />
+              </label>
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                {t('profile_gender')}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {GENDER_OPTIONS.map(([val, labelKey]) => (
+                  <FilterChip
+                    key={val}
+                    label={t(labelKey)}
+                    selected={(profileDraft.gender || '').toLowerCase() === val.toLowerCase()}
+                    onClick={() => setProfileDraft({ ...profileDraft, gender: val })}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                {t('profile_employment')}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {EMPLOYMENT_OPTIONS.map(([val, labelKey]) => (
+                  <FilterChip
+                    key={val}
+                    label={t(labelKey)}
+                    selected={profileDraft.employment_status === val}
+                    onClick={() => setProfileDraft({ ...profileDraft, employment_status: val })}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button type="button" onClick={() => setShowEditProfile(false)} className="lm-btn-outlined flex-1">
+                {t('cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={savingProfile}
+                onClick={handleSaveProfile}
+                className="lm-btn-primary flex-1"
+              >
+                {savingProfile ? 'Saving…' : t('save')}
+              </button>
+            </div>
+          </div>
+        </ModalSheet>
+      )}
+    </div>
+  )
+}
+
+function ProfileDetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-0.5">
+      <span style={{ color: 'var(--lm-on-surface-muted)' }}>{label}</span>
+      <span className="min-w-0 break-words text-right font-semibold" style={{ color: 'var(--lm-on-surface)' }}>
+        {value}
+      </span>
+    </div>
+  )
+}
