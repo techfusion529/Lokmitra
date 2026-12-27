@@ -39,11 +39,22 @@ jobs:
           pip install -r requirements.txt
           python -m pytest -v
 
-      - name: Authenticate to Google Cloud
-        if: ${{ env.HAS_GCP_AUTH == 'true' }}
-        id: auth
+      - name: Check GCP auth secrets
+        id: check_gcp
         env:
-          HAS_GCP_AUTH: ${{ secrets.GCP_SA_KEY != '' || secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          GCP_WIF: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+        run: |
+          if [ -n "$GCP_SA_KEY" ] || [ -n "$GCP_WIF" ]; then
+            echo "has_auth=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_auth=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Cloud Run deploy: add GCP_SA_KEY or GCP_WORKLOAD_IDENTITY_PROVIDER secret to enable."
+          fi
+
+      - name: Authenticate to Google Cloud
+        if: steps.check_gcp.outputs.has_auth == 'true'
+        id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -51,10 +62,10 @@ jobs:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
       - uses: google-github-actions/setup-gcloud@v2
-        if: ${{ steps.auth.outcome == 'success' }}
+        if: steps.check_gcp.outputs.has_auth == 'true' && steps.auth.outcome == 'success'
 
       - name: Deploy to Cloud Run
-        if: ${{ steps.auth.outcome == 'success' }}
+        if: steps.check_gcp.outputs.has_auth == 'true' && steps.auth.outcome == 'success'
         run: |
           gcloud run deploy "$CLOUD_RUN_SERVICE" \
             --project="$GCP_PROJECT_ID" \
@@ -68,12 +79,12 @@ jobs:
             --timeout=300 \
             --min-instances=0 \
             --max-instances=3 \
-            --set-env-vars="APP_ENV=production,AUTH_MODE=firebase,FIREBASE_PROJECT_ID=$GCP_PROJECT_ID,SANDBOX_ENVIRONMENT=production,SANDBOX_BASE_URL=https://api.sandbox.co.in,STORAGE_BACKEND=gcs,GCS_UPLOAD_BUCKET=$GCS_UPLOAD_BUCKET,SARVAM_VISION_ENDPOINT=/doc-ai/v1/job/extract,CORS_ALLOWED_ORIGINS=https://lokmitra-app-20261221.web.app,https://lokmitra-app-20261221.firebaseapp.com,http://localhost:5173" \
+            --set-env-vars="^|^APP_ENV=production|AUTH_MODE=firebase|FIREBASE_PROJECT_ID=$GCP_PROJECT_ID|SANDBOX_ENVIRONMENT=production|SANDBOX_BASE_URL=https://api.sandbox.co.in|STORAGE_BACKEND=gcs|GCS_UPLOAD_BUCKET=$GCS_UPLOAD_BUCKET|SARVAM_VISION_ENDPOINT=/doc-ai/v1/job/extract|CORS_ALLOWED_ORIGINS=https://lokmitra-app-20261221.web.app,https://lokmitra-app-20261221.firebaseapp.com,http://localhost:5173" \
             --set-secrets="DATABASE_URL=DATABASE_URL:latest,SARVAM_API_KEY=SARVAM_API_KEY:latest,SANDBOX_API_KEY=SANDBOX_API_KEY:latest,SANDBOX_API_SECRET=SANDBOX_API_SECRET:latest,SANDBOX_WEBHOOK_SECRET=SANDBOX_WEBHOOK_SECRET:latest,SESSION_SIGNING_SECRET=SESSION_SIGNING_SECRET:latest" \
             --quiet
 
       - name: Verify Cloud Run /health
-        if: ${{ steps.auth.outcome == 'success' }}
+        if: steps.check_gcp.outputs.has_auth == 'true' && steps.auth.outcome == 'success'
         run: curl -fsS "$CLOUD_RUN_URL/health"
 
   deploy-web:
@@ -104,8 +115,20 @@ jobs:
           npm ci
           npm run build
 
+      - name: Check Firebase deploy secret
+        id: check_firebase
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$FIREBASE_SA" ]; then
+            echo "has_secret=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_secret=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Firebase Hosting deploy: add FIREBASE_SERVICE_ACCOUNT secret to enable."
+          fi
+
       - name: Deploy to Firebase Hosting
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        if: steps.check_firebase.outputs.has_secret == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
@@ -131,6 +154,9 @@ jobs:
       - name: Run unit tests & build APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest --no-daemon
@@ -139,9 +165,9 @@ jobs:
             ./gradlew :app:assembleRelease --no-daemon \
               -PLOKMITRA_API_BASE_URL="$CLOUD_RUN_URL/" \
               -Pandroid.injected.signing.store.file="$(pwd)/app/release.keystore" \
-              -Pandroid.injected.signing.store.password="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
-              -Pandroid.injected.signing.key.alias="${{ secrets.ANDROID_KEY_ALIAS }}" \
-              -Pandroid.injected.signing.key.password="${{ secrets.ANDROID_KEY_PASSWORD }}"
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
             cp app/build/outputs/apk/release/app-release.apk lokmitra-latest.apk
           else
             ./gradlew :app:assembleDebug --no-daemon \
