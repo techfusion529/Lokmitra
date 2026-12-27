@@ -208,3 +208,29 @@ async def test_digilocker_xml_ignores_issuer_hq_delhi_and_doc_title():
     res_pan = await svc.extract(pan_xml, "xml", "application/xml", "pan", "digilocker")
     assert res_pan.extracted_fields["holder_name"] == "Sai Sudhane G"
     assert "domicile_state" not in res_pan.extracted_fields
+
+
+@pytest.mark.asyncio
+async def test_academic_marksheet_does_not_map_board_state_to_domicile_state():
+    import json
+    from app.integrations.sarvam.vision import schema_for_document_type
+
+    schema_props = schema_for_document_type("academic_marksheet")["properties"]
+    assert "domicile_state" not in schema_props
+    assert "board_state" in schema_props
+
+    svc = DocumentExtractionService()
+    ms_json = {
+        "holder_name": "SAI SUDHANE G",
+        "board_or_institution": "STATE BOARD OF SCHOOL EXAMINATIONS, TAMILNADU",
+        "domicile_state": "TAMILNADU",
+        "academic_percentage": 93.4,
+    }
+    res = await svc.extract(
+        file_bytes=json.dumps(ms_json).encode("utf-8"),
+        declared_format="json",
+        mime_type="application/json",
+        doc_type_code="academic_marksheet",
+    )
+    assert "domicile_state" not in res.extracted_fields
+    assert res.extracted_fields["board_state"] == "TAMILNADU"

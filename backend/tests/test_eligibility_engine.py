@@ -129,13 +129,57 @@ def test_eligibility_missing_never_ineligible_and_contradiction_triggers_review(
     bad_report = engine.evaluate("wb-student-scholarship", too_high)
     assert bad_report.outcome == "ineligible"
 
-    # Contradictory domicile_state across two docs -> manual_review_required
+    # Contradictory domicile_state across authoritative docs -> manual_review_required
     conflict = passing + [
         _make_doc("u1", "aadhaar", "digilocker", "verified", "authenticity_verified", {"domicile_state": "Puducherry"}),
     ]
     conflict_report = engine.evaluate("wb-student-scholarship", conflict)
     assert conflict_report.outcome == "manual_review_required"
     assert len(conflict_report.contradictions) == 1
+
+    # Education board location on marksheet must NOT trigger a domicile contradiction
+    marksheet_board_only = [
+        _make_doc("u1", "aadhaar", "digilocker", "verified", "authenticity_verified", {"holder_name": "Sai Sudhane", "domicile_state": "Puducherry"}),
+        _make_doc("u1", "academic_marksheet", "manual_upload", "manual_review", "extracted", {"holder_name": "SAI SUDHANE G", "domicile_state": "TAMILNADU", "academic_percentage": 93.4}),
+        _make_doc("u1", "income_certificate", "manual_upload", "manual_review", "extracted", {"domicile_state": "Puducherry", "annual_family_income": 84000}),
+    ]
+    ms_report = engine.evaluate("wb-student-scholarship", marksheet_board_only)
+    assert ms_report.contradictions == []
+    dom_criterion = next(c for c in ms_report.criteria if c.criterion_id == "wb-domicile")
+    assert dom_criterion.extracted_value == "Puducherry"
+
+    # Missing last name / initial on Aadhaar vs marksheet must NOT trigger a holder_name contradiction
+    pmjay_docs = [
+        _make_doc("u1", "aadhaar", "digilocker", "verified", "authenticity_verified", {"holder_name": "Sai Sudhane", "domicile_state": "Puducherry"}),
+        _make_doc("u1", "academic_marksheet", "manual_upload", "manual_review", "extracted", {"holder_name": "SAI SUDHANE G", "domicile_state": "TAMILNADU"}),
+    ]
+    pmjay_report = engine.evaluate("pmjay", pmjay_docs)
+    assert pmjay_report.contradictions == []
+
+
+def test_name_similarity_handles_missing_surname_or_initial_on_id():
+    from app.services.document_verification import name_similarity
+
+    settings = Settings(NAME_MATCH_TOLERANCE=0.8)
+    verifier = UnifiedDocumentVerificationService(settings)
+
+    assert name_similarity("Sai Sudhane", "SAI SUDHANE G") >= 0.9
+    assert name_similarity("Sai Sudhane", "Sai Sudhane Govindarajan") >= 0.9
+    assert name_similarity("Sai Sudhane G", "Sai Sudhane Govindarajan") >= 0.9
+    assert name_similarity("Meera", "Meera Das") >= 0.8
+    assert name_similarity("Priya Sen", "Rohan Verma") < 0.8
+    assert name_similarity("Govindarajan", "Sai Sudhane G") < 0.8
+
+    marksheet = ProcessedDocumentResult(
+        detected_format="pdf",
+        detected_mime_type="application/pdf",
+        identified_doc_type="academic_marksheet",
+        extracted_data={"holder_name": "SAI SUDHANE GOVINDARAJAN", "academic_percentage": 93.4},
+        confidence=0.9,
+    )
+    out = verifier.verify(marksheet, "academic_marksheet", source="manual_upload", profile_name="Sai Sudhane")
+    assert out.validation_errors == []
+    assert out.verification_details["name_match_score"] >= 0.9
 
 
 @pytest.fixture()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -30,14 +31,56 @@ class UnifiedVerificationOutcome:
     verified_at: Optional[datetime] = None
 
 
+def _name_tokens(name: str) -> list[str]:
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", name.lower())
+    return [t for t in cleaned.split() if t]
+
+
+def _tokens_match(short_tok: str, long_tok: str) -> bool:
+    if short_tok == long_tok:
+        return True
+    # Treat single-letter initial (e.g. "G" on marksheet/PAN) as matching a surname starting with it.
+    if len(short_tok) == 1 and long_tok.startswith(short_tok):
+        return True
+    if len(long_tok) == 1 and short_tok.startswith(long_tok):
+        return True
+    return False
+
+
 def name_similarity(a: str, b: str) -> float:
-    norm_a = " ".join(a.lower().split())
-    norm_b = " ".join(b.lower().split())
-    if not norm_a or not norm_b:
+    tokens_a = _name_tokens(a)
+    tokens_b = _name_tokens(b)
+    if not tokens_a or not tokens_b:
         return 0.0
+    norm_a = " ".join(tokens_a)
+    norm_b = " ".join(tokens_b)
     if norm_a == norm_b:
         return 1.0
-    return difflib.SequenceMatcher(None, norm_a, norm_b).ratio()
+
+    seq_ratio = difflib.SequenceMatcher(None, norm_a, norm_b).ratio()
+    if sorted(tokens_a) == sorted(tokens_b):
+        return max(seq_ratio, 0.98)
+
+    # Handle Indian document variance where Aadhaar/PAN omits surname or initial
+    # while marksheets include it (e.g. "Sai Sudhane" vs "SAI SUDHANE G" or "Sai Sudhane Govindarajan").
+    shorter, longer = (tokens_a, tokens_b) if len(tokens_a) <= len(tokens_b) else (tokens_b, tokens_a)
+    used: set[int] = set()
+    all_matched = True
+    for st in shorter:
+        idx = next((i for i, lt in enumerate(longer) if i not in used and _tokens_match(st, lt)), None)
+        if idx is None:
+            all_matched = False
+            break
+        used.add(idx)
+
+    if all_matched:
+        if len(shorter) >= 2:
+            return max(seq_ratio, 0.95)
+        # Single-token given name on ID matching the first token of full name (e.g. "Meera" vs "Meera Das").
+        if len(shorter[0]) >= 3 and _tokens_match(shorter[0], longer[0]):
+            return max(seq_ratio, 0.85)
+
+    return seq_ratio
 
 
 class UnifiedDocumentVerificationService:

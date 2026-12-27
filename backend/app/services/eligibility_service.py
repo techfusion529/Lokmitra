@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -11,6 +12,8 @@ from app.integrations.sandbox_digilocker.schemas import (
     EligibilityReportResponse,
 )
 from app.models.user_document import UserDocument
+from app.services.document_extraction import NON_DOMICILE_DOC_TYPES
+from app.services.document_verification import name_similarity
 from app.services.scheme_catalog import SchemeDefinition, get_scheme_definition
 
 
@@ -20,6 +23,9 @@ class DeterministicEligibilityService:
     Separate from document readiness: a citizen may be eligible based on available facts
     while still missing documents for application submission.
     """
+
+    def __init__(self, name_match_tolerance: float = 0.8) -> None:
+        self._name_match_tolerance = name_match_tolerance
 
     def evaluate(self, scheme_id: str, documents: list[UserDocument]) -> EligibilityReportResponse:
         scheme = get_scheme_definition(scheme_id)
@@ -52,8 +58,12 @@ class DeterministicEligibilityService:
 
         field_candidates: dict[str, list[tuple[Any, UserDocument]]] = {}
         for doc in usable_docs:
+            norm_doc_type = normalize_document_type(doc.document_type)
             for key, val in (doc.extracted_data or {}).items():
                 if val is None or val == "":
+                    continue
+                # Never use education board / PAN / bank location as the citizen's domicile_state.
+                if key == "domicile_state" and norm_doc_type in NON_DOMICILE_DOC_TYPES:
                     continue
                 field_candidates.setdefault(key, []).append((val, doc))
 
@@ -83,8 +93,11 @@ class DeterministicEligibilityService:
                 )
                 continue
 
-            normalized_values = {_normalize_cmp(val) for val, _ in candidates}
-            if len(normalized_values) > 1:
+            if _has_field_contradiction(
+                rule.field_name,
+                [val for val, _ in candidates],
+                name_match_tolerance=self._name_match_tolerance,
+            ):
                 has_pending_review = True
                 msg = (
                     f"Contradictory values found for '{rule.field_name}': "
@@ -184,10 +197,31 @@ def _status_priority(status: str) -> int:
     }.get(status, 0)
 
 
-def _normalize_cmp(value: Any) -> str:
+def _normalize_cmp(value: Any, field_name: str = "") -> str:
     if isinstance(value, (int, float)):
         return str(float(value))
-    return str(value).strip().lower()
+    text = str(value).strip().lower()
+    if field_name == "domicile_state":
+        # Treat "TAMILNADU" and "Tamil Nadu" identically.
+        return re.sub(r"[^a-z]", "", text)
+    return " ".join(text.split())
+
+
+def _has_field_contradiction(
+    field_name: str,
+    values: list[Any],
+    name_match_tolerance: float = 0.8,
+) -> bool:
+    if len(values) <= 1:
+        return False
+    if field_name == "holder_name":
+        str_values = [str(v) for v in values if str(v).strip()]
+        for i in range(len(str_values)):
+            for j in range(i + 1, len(str_values)):
+                if name_similarity(str_values[i], str_values[j]) < name_match_tolerance:
+                    return True
+        return False
+    return len({_normalize_cmp(v, field_name) for v in values}) > 1
 
 
 def _evaluate_rule(actual: Any, operator: str, expected: Any) -> bool:

@@ -36,7 +36,7 @@ _DOC_SCHEMAS: dict[str, dict[str, Any]] = {
             "max_marks": {"type": "number", "description": "Maximum possible marks"},
             "academic_percentage": {"type": "number", "description": "Overall percentage (0-100); compute from total/max if not printed"},
             "result_status": {"type": "string", "description": "PASS or FAIL or grade/division"},
-            "domicile_state": {"type": "string", "description": "Indian State or Union Territory"},
+            "board_state": {"type": "string", "description": "State of the education board only (NOT the student's domicile state)"},
             "issued_at": {"type": "string", "description": "Date or year of issue/passing"},
         },
     },
@@ -181,6 +181,7 @@ class SarvamVisionService:
         instructions = (
             "Read printed and handwritten text carefully. "
             "Never return form labels like 'OF THE CANDIDATE' as holder_name. "
+            "For academic marksheets, never populate domicile_state from the education board or school location. "
             "Never return full 12-digit Aadhaar numbers. "
             "Normalize numbers as plain numeric values."
         )
