@@ -343,4 +343,33 @@
     <string name="doc_field_valid_upto">Valid Upto</string>
     <string name="doc_type_land">Land Record</string>
     <string name="doc_type_ration">Ration Card</string>
+
+    <!-- Eligibility Engine & Document Readiness -->
+    <string name="elig_readiness_title">Document Readiness</string>
+    <string name="elig_readiness_progress">%1$d of %2$d mandatory verified</string>
+    <string name="elig_ready_badge">Ready to Apply</string>
+    <string name="elig_not_ready_badge">Documents Pending</string>
+    <string name="elig_checklist_title">Required Scheme Documents</string>
+    <string name="elig_mandatory_tag">Mandatory</string>
+    <string name="elig_optional_tag">Optional</string>
+    <string name="elig_source_dl_or_upload">DigiLocker / Upload</string>
+    <string name="elig_source_upload_only">Manual Upload</string>
+    <string name="elig_report_title">Eligibility Assessment</string>
+    <string name="elig_outcome_eligible">Eligible</string>
+    <string name="elig_outcome_ineligible">Not Eligible</string>
+    <string name="elig_outcome_insufficient">Insufficient Evidence</string>
+    <string name="elig_outcome_review">Manual Review Needed</string>
+    <string name="elig_result_satisfied">Satisfied</string>
+    <string name="elig_result_not_satisfied">Not Satisfied</string>
+    <string name="elig_result_missing">Evidence Missing</string>
+    <string name="elig_result_pending">Verification Pending</string>
+    <string name="elig_status_verified">Verified</string>
+    <string name="elig_status_needs_correction">Needs Correction</string>
+    <string name="elig_status_rejected">Rejected</string>
+    <string name="elig_status_pending">Pending</string>
+    <string name="elig_ocr_disclaimer">OCR extracts fields for convenience and does not alone prove document authenticity.</string>
+    <string name="elig_official_disclaimer">Preliminary deterministic assessment based on available evidence — not official government approval.</string>
+    <string name="elig_contradiction_label">Contradictory Evidence Detected</string>
+    <string name="elig_missing_docs_label">Missing mandatory: %1$s</string>
+    <string name="elig_check_cta">Check Eligibility</string>
 </resources>

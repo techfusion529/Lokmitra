@@ -3,6 +3,9 @@ package com.techfusion.lokmitra.feature.documents
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.techfusion.lokmitra.data.remote.dto.HybridDigiLockerSessionResponseDto
+import com.techfusion.lokmitra.data.remote.dto.HybridEligibilityReportDto
+import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentChecklistResponseDto
+import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentReadinessResponseDto
 import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
 import com.techfusion.lokmitra.domain.repository.HybridDocumentsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +19,7 @@ import javax.inject.Inject
 data class DigiLockerUiState(
     val schemeId: String? = null,
     val schemeName: String = "Identity Verification",
+    val selectedAssessmentSchemeId: String? = null,
     val consentGiven: Boolean = false,
     val isLoading: Boolean = false,
     val isUploading: Boolean = false,
@@ -23,6 +27,9 @@ data class DigiLockerUiState(
     val activeSession: HybridDigiLockerSessionResponseDto? = null,
     val retrievedDocuments: List<UserDocumentDto> = emptyList(),
     val uploadedDocuments: List<UserDocumentDto> = emptyList(),
+    val checklist: SchemeDocumentChecklistResponseDto? = null,
+    val readiness: SchemeDocumentReadinessResponseDto? = null,
+    val eligibilityReport: HybridEligibilityReportDto? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -36,13 +43,18 @@ class DigiLockerViewModel @Inject constructor(
     val uiState: StateFlow<DigiLockerUiState> = _uiState.asStateFlow()
 
     fun initialize(schemeId: String?, schemeName: String?) {
+        val cleanId = schemeId?.takeIf { s -> s.isNotBlank() }
         _uiState.update {
             it.copy(
-                schemeId = schemeId?.takeIf { s -> s.isNotBlank() },
+                schemeId = cleanId,
+                selectedAssessmentSchemeId = cleanId ?: it.selectedAssessmentSchemeId,
                 schemeName = schemeName?.takeIf { s -> s.isNotBlank() } ?: it.schemeName
             )
         }
         refreshDocuments()
+        if (cleanId != null) {
+            refreshSchemeAssessment(cleanId)
+        }
         viewModelScope.launch {
             repository.getLatestDigiLockerSession().onSuccess { latest ->
                 if (latest != null) {
@@ -53,6 +65,26 @@ class DigiLockerViewModel @Inject constructor(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    fun selectAssessmentScheme(schemeId: String) {
+        _uiState.update { it.copy(selectedAssessmentSchemeId = schemeId, errorMessage = null) }
+        refreshSchemeAssessment(schemeId)
+    }
+
+    fun refreshSchemeAssessment(targetSchemeId: String? = _uiState.value.selectedAssessmentSchemeId) {
+        val id = targetSchemeId?.takeIf { it.isNotBlank() } ?: return
+        viewModelScope.launch {
+            repository.getSchemeChecklist(id).onSuccess { c ->
+                _uiState.update { it.copy(checklist = c) }
+            }
+            repository.getSchemeReadiness(id).onSuccess { r ->
+                _uiState.update { it.copy(readiness = r) }
+            }
+            repository.getSchemeEligibilityReport(id).onSuccess { rep ->
+                _uiState.update { it.copy(eligibilityReport = rep) }
             }
         }
     }
@@ -81,6 +113,7 @@ class DigiLockerViewModel @Inject constructor(
                 }
             }
         }
+        refreshSchemeAssessment()
     }
 
     fun startDigiLockerSession(onLaunchPayload: (HybridDigiLockerSessionResponseDto) -> Unit) {

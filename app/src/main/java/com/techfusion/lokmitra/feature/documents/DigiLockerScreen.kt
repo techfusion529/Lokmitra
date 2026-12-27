@@ -380,10 +380,11 @@ fun DigiLockerRoute(
                     fontWeight = FontWeight.Bold
                 )
                 uiState.uploadedDocuments.forEach { doc ->
+                    val (statusLabelRes, statusTone) = documentStatusBadge(doc.status)
                     DocumentRowCard(
                         doc = doc,
-                        badgeText = stringResource(R.string.digilocker_status_in_review),
-                        badgeTone = BadgeTone.PRIMARY,
+                        badgeText = stringResource(statusLabelRes),
+                        badgeTone = statusTone,
                         onReplace = {
                             pendingReplaceDocId = doc.id
                             filePickerLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
@@ -392,6 +393,21 @@ fun DigiLockerRoute(
                     )
                 }
             }
+
+            if (uiState.schemeId == null) {
+                EligibilitySchemeSelectorCard(
+                    selectedSchemeId = uiState.selectedAssessmentSchemeId,
+                    onSelectScheme = viewModel::selectAssessmentScheme
+                )
+            }
+            uiState.readiness?.let { DocumentReadinessCard(it) }
+            uiState.checklist?.let { checklist ->
+                SchemeChecklistCard(
+                    checklist = checklist,
+                    onSelectDocForUpload = viewModel::selectUploadDocType
+                )
+            }
+            uiState.eligibilityReport?.let { EligibilityReportCard(it) }
         }
     }
 }

@@ -150,4 +150,38 @@ class DigiLockerViewModelTest {
         assertEquals("XXXX-2021", maskIdValue("6954 / TOO / F / 2021"))
         assertEquals("XXXX-2345", maskIdValue("PY0120200012345"))
     }
+
+    @Test
+    fun loadsChecklistReadinessAndEligibilityReport() = runTest {
+        val fakeRepo = object : HybridDocumentsRepository {
+            override val isBackendConfigured = true
+            override suspend fun getSchemeChecklist(schemeId: String) =
+                Result.success(SchemeDocumentChecklistResponseDto(schemeId, "WB Scholarship", listOf("aadhaar")))
+            override suspend fun getSchemeReadiness(schemeId: String) =
+                Result.success(SchemeDocumentReadinessResponseDto(schemeId, requiredDocuments = 4, verifiedDocuments = 1, manualReviewDocuments = 1, isReadyForApplication = false))
+            override suspend fun getSchemeEligibilityReport(schemeId: String) =
+                Result.success(HybridEligibilityReportDto(schemeId, "WB Scholarship", "insufficient_evidence"))
+            override suspend fun createDigiLockerSession(schemeId: String?, docTypes: List<String>, consentGiven: Boolean, flow: String) =
+                Result.failure<HybridDigiLockerSessionResponseDto>(IllegalStateException("unused"))
+            override suspend fun getDigiLockerSessionStatus(sessionId: String) =
+                Result.failure<HybridDigiLockerSessionResponseDto>(IllegalStateException("unused"))
+            override suspend fun retrieveDigiLockerDocuments(sessionId: String, docTypes: List<String>?) =
+                Result.failure<RetrieveDigiLockerDocsResponseDto>(IllegalStateException("unused"))
+            override suspend fun uploadManualDocument(documentType: String, schemeId: String?, filename: String, mimeType: String, bytes: ByteArray) =
+                Result.failure<UserDocumentDto>(IllegalStateException("unused"))
+            override suspend fun reuploadDocument(documentId: String, filename: String, mimeType: String, bytes: ByteArray) =
+                Result.failure<UserDocumentDto>(IllegalStateException("unused"))
+            override suspend fun listDocuments(schemeId: String?) = Result.success(emptyList<UserDocumentDto>())
+            override suspend fun deleteDocument(documentId: String) = Result.success(Unit)
+        }
+
+        val vm = DigiLockerViewModel(fakeRepo)
+        vm.initialize("wb-student-scholarship", "WB Scholarship")
+        advanceUntilIdle()
+
+        assertEquals(listOf("aadhaar"), vm.uiState.value.checklist?.digilockerAvailableDocTypes)
+        assertEquals(false, vm.uiState.value.readiness?.isReadyForApplication)
+        assertEquals(1, vm.uiState.value.readiness?.manualReviewDocuments)
+        assertEquals("insufficient_evidence", vm.uiState.value.eligibilityReport?.outcome)
+    }
 }

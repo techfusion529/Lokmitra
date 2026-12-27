@@ -18,12 +18,18 @@ from app.integrations.sandbox_digilocker.exceptions import HybridDocumentError
 from app.integrations.sandbox_digilocker.schemas import (
     CreateDigiLockerSessionRequest,
     DigiLockerSessionResponse,
+    EligibilityReportResponse,
     RetrieveDigiLockerDocumentsRequest,
     RetrieveDigiLockerDocumentsResponse,
+    SchemeDocumentChecklistResponse,
+    SchemeDocumentReadinessResponse,
     UserDocumentResponse,
 )
+from app.repositories.hybrid_document_repository import UserDocumentRepository
 from app.services.digilocker_service import DigiLockerService
+from app.services.document_readiness import SchemeReadinessService
 from app.services.document_upload_service import ManualDocumentService
+from app.services.eligibility_service import DeterministicEligibilityService
 
 router = APIRouter(tags=["DigiLocker & Documents"])
 logger = logging.getLogger("lokmitra.documents")
@@ -241,3 +247,56 @@ def delete_document(
         return {"deleted": True, "document_id": document_id}
     except HybridDocumentError as exc:
         raise _to_http_exception(exc) from exc
+
+
+@router.get(
+    "/api/v1/schemes/{scheme_id}/document-checklist",
+    response_model=SchemeDocumentChecklistResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+def get_scheme_document_checklist(
+    scheme_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
+    try:
+        return SchemeReadinessService(settings).build_checklist(scheme_id, docs)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
+
+
+@router.get(
+    "/api/v1/schemes/{scheme_id}/document-readiness",
+    response_model=SchemeDocumentReadinessResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+def get_scheme_document_readiness(
+    scheme_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
+    try:
+        return SchemeReadinessService(settings).evaluate_readiness(scheme_id, docs)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
+
+
+@router.get(
+    "/api/v1/schemes/{scheme_id}/eligibility-report",
+    response_model=EligibilityReportResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+def get_scheme_eligibility_report(
+    scheme_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+):
+    docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
+    try:
+        return DeterministicEligibilityService().evaluate(scheme_id, docs)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
