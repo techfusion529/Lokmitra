@@ -173,19 +173,39 @@ class DocumentExtractionService:
         root = ET.fromstring(file_bytes)
         text_chunks: list[str] = []
         fields: dict[str, Any] = {}
+        person_name: Optional[str] = None
+        address_state: Optional[str] = None
+        skip_name_tags = {"certificate", "document", "issuedby", "organization", "org", "docdetails", "digilocker"}
+        skip_name_markers = (
+            "verification record", "driving license", "driving licence", "pan card",
+            "aadhaar", "certificate", "ministry", "department", "income tax",
+            "transport", "government of india", "unique identification",
+        )
 
-        for elem in root.iter():
+        # Track ancestor tag so IssuedBy/Organization addresses (e.g. "New Delhi" HQ)
+        # are never mistaken for the citizen's domicile_state or holder_name.
+        def _walk(elem: ET.Element, in_issuer: bool) -> None:
+            nonlocal person_name, address_state
             tag = elem.tag.split("}")[-1].lower()
+            now_issuer = in_issuer or tag in {"issuedby", "organization", "org"}
+
             for attr_key, attr_val in elem.attrib.items():
                 val = attr_val.strip()
                 if not val:
                     continue
                 ak = attr_key.lower()
-                if ak in {"name", "fullname"} and "holder_name" not in fields:
-                    fields["holder_name"] = _normalize_name(val)
-                elif ak == "state" and "domicile_state" not in fields:
-                    fields["domicile_state"] = _normalize_state(val)
-                elif ak in {"dist", "district"} and "district" not in fields:
+                if ak in {"name", "fullname"} and not now_issuer and tag not in skip_name_tags:
+                    if not any(m in val.lower() for m in skip_name_markers):
+                        if tag == "person" and not person_name:
+                            person_name = _normalize_name(val)
+                        elif "holder_name" not in fields:
+                            fields["holder_name"] = _normalize_name(val)
+                elif ak == "state" and not now_issuer:
+                    if tag in {"address", "poa"} and not address_state:
+                        address_state = _normalize_state(val)
+                    elif "domicile_state" not in fields:
+                        fields["domicile_state"] = _normalize_state(val)
+                elif ak in {"dist", "district"} and not now_issuer and "district" not in fields:
                     fields["district"] = val.strip()
                 elif ak in {"dob", "dateofbirth"} and "date_of_birth" not in fields:
                     fields["date_of_birth"] = val
@@ -201,16 +221,18 @@ class DocumentExtractionService:
                     parsed_pct = _parse_percentage(val)
                     if parsed_pct is not None:
                         fields["academic_percentage"] = parsed_pct
-                text_chunks.append(f"{tag}:{attr_key}={val}")
+                if not now_issuer:
+                    text_chunks.append(f"{tag}:{attr_key}={val}")
 
             if elem.text and elem.text.strip():
                 val = elem.text.strip()
-                text_chunks.append(f"{tag}={val}")
+                if not now_issuer:
+                    text_chunks.append(f"{tag}={val}")
                 if tag in {"income", "annualincome", "annual_family_income"}:
                     parsed = _parse_amount(val)
                     if parsed is not None:
                         fields["annual_family_income"] = parsed
-                elif tag in {"domicilestate", "domicile_state", "state"}:
+                elif tag in {"domicilestate", "domicile_state", "state"} and not now_issuer:
                     fields["domicile_state"] = _normalize_state(val)
                 elif tag in {"percentage", "academic_percentage", "academicpercentage", "markspercentage"}:
                     parsed_pct = _parse_percentage(val)
@@ -222,9 +244,28 @@ class DocumentExtractionService:
                     fields["expiry_date"] = val
                 elif tag in {"issuedate", "issued_at", "dateofissue"}:
                     fields["issued_at"] = val
+                elif tag in {"number", "licencenumber", "licensenumber", "dlnumber"} and doc_type_code in {"driving_licence", "driving_license"}:
+                    fields.setdefault("dl_number", re.sub(r"\s+", "", val).upper())
+
+            for child in elem:
+                _walk(child, now_issuer)
+
+        _walk(root, False)
+        if person_name:
+            fields["holder_name"] = person_name
+        if address_state:
+            fields["domicile_state"] = address_state
 
         joined = "\n".join(text_chunks)
-        fields = _merge_text_heuristics(fields, joined, doc_type_code)
+        # Never infer domicile_state from issuer HQ text on DigiLocker PAN/DL XMLs;
+        # instead derive DL issuing state from the standard 2-letter Indian RTO code prefix.
+        skip_state_scan = doc_type_code in {"pan", "driving_licence", "driving_license"}
+        fields = _merge_text_heuristics(fields, joined, doc_type_code, scan_state_from_text=not skip_state_scan)
+        if doc_type_code in {"driving_licence", "driving_license"} and "domicile_state" not in fields:
+            dl_num = str(fields.get("dl_number") or root.attrib.get("number") or "").strip().upper()
+            rto_state = _RTO_STATE_MAP.get(dl_num[:2])
+            if rto_state:
+                fields["domicile_state"] = rto_state
         return ExtractionResult(
             validated_format="xml",
             mime_type=mime_type,
@@ -581,8 +622,25 @@ def _has_strong_doc_match(doc_type_code: str, fields: dict[str, Any]) -> bool:
     return bool(fields.get("holder_name") and len(fields) >= 2)
 
 
+_RTO_STATE_MAP: dict[str, str] = {
+    "AN": "Andaman and Nicobar Islands", "AP": "Andhra Pradesh", "AR": "Arunachal Pradesh",
+    "AS": "Assam", "BR": "Bihar", "CG": "Chhattisgarh", "CH": "Chandigarh",
+    "DD": "Dadra and Nagar Haveli and Daman and Diu", "DL": "Delhi", "GA": "Goa",
+    "GJ": "Gujarat", "HP": "Himachal Pradesh", "HR": "Haryana", "JH": "Jharkhand",
+    "JK": "Jammu and Kashmir", "KA": "Karnataka", "KL": "Kerala", "LA": "Ladakh",
+    "LD": "Lakshadweep", "MH": "Maharashtra", "ML": "Meghalaya", "MN": "Manipur",
+    "MP": "Madhya Pradesh", "MZ": "Mizoram", "NL": "Nagaland", "OD": "Odisha",
+    "OR": "Odisha", "PB": "Punjab", "PY": "Puducherry", "RJ": "Rajasthan",
+    "SK": "Sikkim", "TN": "Tamil Nadu", "TR": "Tripura", "TS": "Telangana",
+    "UK": "Uttarakhand", "UP": "Uttar Pradesh", "WB": "West Bengal",
+}
+
+
 def _merge_text_heuristics(
-    existing: dict[str, Any], raw_text: str, doc_type_code: str
+    existing: dict[str, Any],
+    raw_text: str,
+    doc_type_code: str,
+    scan_state_from_text: bool = True,
 ) -> dict[str, Any]:
     fields = dict(existing)
     if not raw_text:
@@ -618,7 +676,7 @@ def _merge_text_heuristics(
             if amt is not None:
                 fields["annual_family_income"] = amt
 
-    if "domicile_state" not in fields:
+    if scan_state_from_text and "domicile_state" not in fields:
         for state in _INDIAN_STATES:
             if re.search(rf"\b{re.escape(state)}\b", raw_text, re.IGNORECASE):
                 fields["domicile_state"] = state

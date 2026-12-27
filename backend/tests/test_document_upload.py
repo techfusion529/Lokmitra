@@ -182,3 +182,29 @@ async def test_pan_and_dl_multiline_name_extraction():
     assert _extract_holder_name(pan_text, "pan") == "SAI SUDHANE G"
     dl_text = "Driving Licence\nDL No: PY0120200012345\nName : PRIYA SEN\nValid Upto: 15/08/2035"
     assert _extract_holder_name(dl_text, "driving_licence") == "PRIYA SEN"
+
+
+@pytest.mark.asyncio
+async def test_digilocker_xml_ignores_issuer_hq_delhi_and_doc_title():
+    svc = DocumentExtractionService()
+    dl_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Certificate name="Driving License" number="PY0520260000543">'
+        '<IssuedBy><Organization name="Ministry of Road Transport and Highways, New Delhi"/></IssuedBy>'
+        '<IssuedTo><Person name="Sai Sudhane G" dob="29-01-2004" gender="Male"/></IssuedTo>'
+        '</Certificate>'
+    ).encode("utf-8")
+    res_dl = await svc.extract(dl_xml, "xml", "application/xml", "driving_licence", "digilocker")
+    assert res_dl.extracted_fields["holder_name"] == "Sai Sudhane G"
+    assert res_dl.extracted_fields["domicile_state"] == "Puducherry"
+
+    pan_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Certificate name="PAN Verification Record" number="ABCDE1234F">'
+        '<IssuedBy><Organization name="Income Tax Department, New Delhi"/></IssuedBy>'
+        '<IssuedTo><Person name="Sai Sudhane G" dob="29-01-2004" gender="MALE"/></IssuedTo>'
+        '</Certificate>'
+    ).encode("utf-8")
+    res_pan = await svc.extract(pan_xml, "xml", "application/xml", "pan", "digilocker")
+    assert res_pan.extracted_fields["holder_name"] == "Sai Sudhane G"
+    assert "domicile_state" not in res_pan.extracted_fields
