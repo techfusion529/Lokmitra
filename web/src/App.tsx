@@ -45,6 +45,7 @@ import {
   type BadgeTone,
 } from './components/UiPrimitives'
 import { DocCard } from './components/DocCard'
+import { VaultAuthGate } from './components/VaultAuthGate'
 
 type Tab = 'home' | 'discover' | 'docs' | 'apps' | 'profile'
 type ThemePreference = 'system' | 'light' | 'dark'
@@ -167,7 +168,8 @@ export default function App() {
 
   const [dlSession, setDlSession] = useState<DigiLockerSession | null>(null)
   const [consentGiven, setConsentGiven] = useState(false)
-  const [vaultLocked, setVaultLocked] = useState(false)
+  const [vaultUnlocked, setVaultUnlocked] = useState(false)
+  const [vaultExpiresAt, setVaultExpiresAt] = useState<number | null>(null)
   const [docs, setDocs] = useState<UserDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(false)
   const [uploadDocType, setUploadDocType] = useState<string>('income_certificate')
@@ -193,6 +195,30 @@ export default function App() {
     localStorage.setItem('lm_bookmarks', JSON.stringify(bookmarkedIds))
   }, [bookmarkedIds])
 
+  // Match Android VaultAuthGate: stay unlocked while picking files / DigiLocker tab,
+  // and re-lock whenever navigating away from the Docs tab or when the OTP session expires.
+  useEffect(() => {
+    if (tab !== 'docs') {
+      setVaultUnlocked(false)
+      setVaultExpiresAt(null)
+    }
+  }, [tab])
+
+  useEffect(() => {
+    if (!vaultUnlocked || !vaultExpiresAt) return
+    const msLeft = vaultExpiresAt * 1000 - Date.now()
+    if (msLeft <= 0) {
+      setVaultUnlocked(false)
+      setVaultExpiresAt(null)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setVaultUnlocked(false)
+      setVaultExpiresAt(null)
+    }, msLeft)
+    return () => window.clearTimeout(timer)
+  }, [vaultUnlocked, vaultExpiresAt])
+
   useEffect(() => {
     return onAuthStateChanged(auth, (u) => {
       setUser(u)
@@ -208,7 +234,7 @@ export default function App() {
       setIsTranslating(false)
       return
     }
-    const cacheKey = `lm_ui_v2_${langCode}`
+    const cacheKey = `lm_ui_v4_${langCode}`
     const cached = localStorage.getItem(cacheKey)
     if (cached) {
       try {
@@ -967,35 +993,29 @@ export default function App() {
                       {t('docs_subtitle')}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setVaultLocked((v) => !v)}
-                      className="lm-btn-outlined !min-h-[36px] whitespace-nowrap !px-3 !py-1.5 text-xs"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>{vaultLocked ? t('vault_unlock_cta') : t('vault_lock_btn')}</span>
-                    </button>
-                  </div>
+                  {vaultUnlocked && (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setVaultUnlocked(false)}
+                        className="lm-btn-outlined !min-h-[36px] whitespace-nowrap !px-3 !py-1.5 text-xs"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>{t('vault_lock_btn')}</span>
+                      </button>
+                    </div>
+                  )}
                 </header>
 
-                {vaultLocked ? (
-                  <div className="lm-card mx-auto flex max-w-md flex-col items-center space-y-3 p-8 text-center">
-                    <div
-                      className="flex h-14 w-14 items-center justify-center rounded-full"
-                      style={{ background: 'var(--lm-primary-container)', color: 'var(--lm-primary)' }}
-                    >
-                      <Lock className="h-7 w-7" />
-                    </div>
-                    <h2 className="text-lg font-bold">{t('vault_locked_title')}</h2>
-                    <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                      {t('vault_locked_subtitle')}
-                    </p>
-                    <button type="button" onClick={() => setVaultLocked(false)} className="lm-btn-primary w-full">
-                      {t('vault_unlock_cta')}
-                    </button>
-                  </div>
-                ) : (
+                <VaultAuthGate
+                  user={user}
+                  isUnlocked={vaultUnlocked}
+                  onUnlock={(_token, expiresAt) => {
+                    setVaultExpiresAt(expiresAt)
+                    setVaultUnlocked(true)
+                  }}
+                  t={t}
+                >
                   <>
                     <div className="grid gap-3 lg:grid-cols-2">
                       {/* DigiLocker Card with real ic_digilocker_logo SVG */}
@@ -1164,7 +1184,7 @@ export default function App() {
                       </BlurLoadingBox>
                     )}
                   </>
-                )}
+                </VaultAuthGate>
               </>
             )}
 

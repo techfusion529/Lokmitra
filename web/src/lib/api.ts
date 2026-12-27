@@ -192,6 +192,24 @@ export const api = {
     apiFetch<SchemeReadiness>(`/api/v1/schemes/${encodeURIComponent(schemeId)}/document-readiness?language=${encodeURIComponent(language)}`),
   getEligibility: (schemeId: string, language: string) =>
     apiFetch<EligibilityReport>(`/api/v1/schemes/${encodeURIComponent(schemeId)}/eligibility-report?language=${encodeURIComponent(language)}`),
+  getVaultStatus: () =>
+    apiFetch<{ otp_configured: boolean; email_masked: string; otp_ttl_seconds: number; session_ttl_seconds: number }>(
+      '/api/v1/vault/status',
+    ),
+  sendVaultOtp: () =>
+    apiFetch<{ sent: boolean; email_masked: string; expires_in_seconds: number; resend_after_seconds: number }>(
+      '/api/v1/vault/otp/send',
+      { method: 'POST' },
+    ),
+  verifyVaultOtp: (code: string) =>
+    apiFetch<{ unlocked: boolean; vault_token: string; expires_at: number; expires_in_seconds: number }>(
+      '/api/v1/vault/otp/verify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      },
+    ),
 }
 
 export function maskId(val: string, keepLast = 4, groupAadhaar = false): string {

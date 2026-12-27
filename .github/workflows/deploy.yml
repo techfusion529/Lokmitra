@@ -79,8 +79,8 @@ jobs:
             --timeout=300 \
             --min-instances=0 \
             --max-instances=3 \
-            --set-env-vars="^|^APP_ENV=production|AUTH_MODE=firebase|FIREBASE_PROJECT_ID=$GCP_PROJECT_ID|SANDBOX_ENVIRONMENT=production|SANDBOX_BASE_URL=https://api.sandbox.co.in|STORAGE_BACKEND=gcs|GCS_UPLOAD_BUCKET=$GCS_UPLOAD_BUCKET|SARVAM_VISION_ENDPOINT=/doc-ai/v1/job/extract|CORS_ALLOWED_ORIGINS=https://lokmitra-app-20261221.web.app,https://lokmitra-app-20261221.firebaseapp.com,http://localhost:5173" \
-            --set-secrets="DATABASE_URL=DATABASE_URL:latest,SARVAM_API_KEY=SARVAM_API_KEY:latest,SANDBOX_API_KEY=SANDBOX_API_KEY:latest,SANDBOX_API_SECRET=SANDBOX_API_SECRET:latest,SANDBOX_WEBHOOK_SECRET=SANDBOX_WEBHOOK_SECRET:latest,SESSION_SIGNING_SECRET=SESSION_SIGNING_SECRET:latest" \
+            --set-env-vars="^|^APP_ENV=production|AUTH_MODE=firebase|FIREBASE_PROJECT_ID=$GCP_PROJECT_ID|SANDBOX_ENVIRONMENT=production|SANDBOX_BASE_URL=https://api.sandbox.co.in|STORAGE_BACKEND=gcs|GCS_UPLOAD_BUCKET=$GCS_UPLOAD_BUCKET|SARVAM_VISION_ENDPOINT=/doc-ai/v1/job/extract|CORS_ALLOWED_ORIGINS=https://lokmitra-app-20261221.web.app,https://lokmitra-app-20261221.firebaseapp.com,http://localhost:5173|SMTP_HOST=smtp.gmail.com|SMTP_PORT=587|SMTP_USERNAME=techfusion529@gmail.com|SMTP_FROM_EMAIL=techfusion529@gmail.com|SMTP_FROM_NAME=LokMitra|SMTP_USE_TLS=true" \
+            --set-secrets="DATABASE_URL=DATABASE_URL:latest,SARVAM_API_KEY=SARVAM_API_KEY:latest,SANDBOX_API_KEY=SANDBOX_API_KEY:latest,SANDBOX_API_SECRET=SANDBOX_API_SECRET:latest,SANDBOX_WEBHOOK_SECRET=SANDBOX_WEBHOOK_SECRET:latest,SESSION_SIGNING_SECRET=SESSION_SIGNING_SECRET:latest,SMTP_PASSWORD=SMTP_PASSWORD:latest" \
             --quiet
 
       - name: Verify Cloud Run /health

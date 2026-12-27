@@ -12,6 +12,7 @@ from app.api.routes.auth import router as auth_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.i18n_sarvam import router as i18n_sarvam_router
 from app.api.routes.schemes import router as schemes_router
+from app.api.routes.vault_auth import router as vault_auth_router
 from app.core.config import get_settings
 from app.core.database import init_db
 
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
     application.include_router(documents_router)
     application.include_router(i18n_sarvam_router)
     application.include_router(schemes_router)
+    application.include_router(vault_auth_router)
 
     @application.get("/health", tags=["System"])
     async def health() -> dict:

@@ -47,6 +47,7 @@ def init_db(target_engine=None) -> None:
         document_consent,
         sarvam_cache,
         user_document,
+        vault_otp_challenge,
     )
 
     Base.metadata.create_all(bind=target_engine or engine)
