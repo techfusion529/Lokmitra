@@ -316,4 +316,31 @@
     <string name="doc_type_bank">Bank Proof</string>
     <string name="digilocker_already_connected_body">Your DigiLocker account is already connected. You can sync newly issued documents or reconnect anytime.</string>
     <string name="digilocker_reconnect_cta">Reconnect DigiLocker</string>
+
+    <!-- Document extracted field labels -->
+    <string name="doc_field_holder_name">Holder Name</string>
+    <string name="doc_field_annual_income">Annual Income</string>
+    <string name="doc_field_percentage">Percentage</string>
+    <string name="doc_field_total_marks">Total Marks</string>
+    <string name="doc_field_max_marks">Max Marks</string>
+    <string name="doc_field_exam">Exam</string>
+    <string name="doc_field_board_school">Board / School</string>
+    <string name="doc_field_result">Result</string>
+    <string name="doc_field_state_ut">State / UT</string>
+    <string name="doc_field_district">District</string>
+    <string name="doc_field_category">Category</string>
+    <string name="doc_field_community">Community</string>
+    <string name="doc_field_certificate_no">Certificate No.</string>
+    <string name="doc_field_pan_number">PAN Number</string>
+    <string name="doc_field_dl_number">DL Number</string>
+    <string name="doc_field_aadhaar">Aadhaar</string>
+    <string name="doc_field_account">Account</string>
+    <string name="doc_field_bank">Bank</string>
+    <string name="doc_field_ifsc">IFSC</string>
+    <string name="doc_field_dob">Date of Birth</string>
+    <string name="doc_field_gender">Gender</string>
+    <string name="doc_field_issued_on">Issued On</string>
+    <string name="doc_field_valid_upto">Valid Upto</string>
+    <string name="doc_type_land">Land Record</string>
+    <string name="doc_type_ration">Ration Card</string>
 </resources>

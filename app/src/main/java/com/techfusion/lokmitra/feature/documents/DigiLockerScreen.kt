@@ -417,7 +417,11 @@ private fun DocumentRowCard(
             ) {
                 Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Column {
-                    Text(doc.documentType.replace('_', ' ').uppercase(), fontWeight = FontWeight.SemiBold)
+                    val docTitleRes = documentTitleRes(doc.documentType)
+                    Text(
+                        text = if (docTitleRes != null) stringResource(docTitleRes) else doc.documentType.replace('_', ' ').uppercase(),
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Text(
                         doc.originalFilename ?: doc.issuerName ?: stringResource(R.string.doc_issuer_digilocker),
                         style = MaterialTheme.typography.labelSmall,
@@ -427,7 +431,7 @@ private fun DocumentRowCard(
             }
             StatusBadge(text = badgeText, tone = badgeTone)
         }
-        val displayFields = formatExtractedFields(doc.extractedData)
+        val displayFields = formatExtractedFieldsLocalized(doc.extractedData)
         if (displayFields.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Surface(
@@ -483,36 +487,53 @@ private fun DocumentRowCard(
     }
 }
 
-private fun formatExtractedFields(raw: Map<String, kotlinx.serialization.json.JsonElement>?): List<Pair<String, String>> {
+private fun documentTitleRes(docType: String): Int? = when (docType.lowercase().trim()) {
+    "aadhaar" -> R.string.doc_title_aadhaar
+    "pan" -> R.string.doc_title_pan
+    "driving_licence", "driving_license" -> R.string.doc_title_dl
+    "income_certificate" -> R.string.doc_type_income
+    "caste_certificate" -> R.string.doc_type_caste
+    "domicile_certificate" -> R.string.doc_type_domicile
+    "academic_marksheet" -> R.string.doc_type_marksheet
+    "bank_proof" -> R.string.doc_type_bank
+    "land_record" -> R.string.doc_type_land
+    "ration_card" -> R.string.doc_type_ration
+    else -> null
+}
+
+@Composable
+private fun formatExtractedFieldsLocalized(raw: Map<String, kotlinx.serialization.json.JsonElement>?): List<Pair<String, String>> {
     if (raw.isNullOrEmpty()) return emptyList()
     val labels = linkedMapOf(
-        "holder_name" to "Holder Name",
-        "annual_family_income" to "Annual Income",
-        "academic_percentage" to "Percentage",
-        "total_marks" to "Total Marks",
-        "max_marks" to "Max Marks",
-        "exam_name" to "Exam",
-        "board_or_institution" to "Board / School",
-        "result_status" to "Result",
-        "domicile_state" to "State / UT",
-        "district" to "District",
-        "category" to "Category",
-        "community" to "Community",
-        "certificate_number" to "Certificate No.",
-        "pan_number" to "PAN Number",
-        "dl_number" to "DL Number",
-        "aadhaar_masked" to "Aadhaar",
-        "masked_aadhaar" to "Aadhaar",
-        "masked_account_number" to "Account",
-        "bank_name" to "Bank",
-        "ifsc_code" to "IFSC",
-        "date_of_birth" to "DOB",
-        "issued_at" to "Issued On",
-        "expiry_date" to "Valid Upto"
+        "holder_name" to R.string.doc_field_holder_name,
+        "annual_family_income" to R.string.doc_field_annual_income,
+        "academic_percentage" to R.string.doc_field_percentage,
+        "total_marks" to R.string.doc_field_total_marks,
+        "max_marks" to R.string.doc_field_max_marks,
+        "exam_name" to R.string.doc_field_exam,
+        "board_or_institution" to R.string.doc_field_board_school,
+        "result_status" to R.string.doc_field_result,
+        "domicile_state" to R.string.doc_field_state_ut,
+        "district" to R.string.doc_field_district,
+        "category" to R.string.doc_field_category,
+        "community" to R.string.doc_field_community,
+        "certificate_number" to R.string.doc_field_certificate_no,
+        "pan_number" to R.string.doc_field_pan_number,
+        "dl_number" to R.string.doc_field_dl_number,
+        "aadhaar_masked" to R.string.doc_field_aadhaar,
+        "masked_aadhaar" to R.string.doc_field_aadhaar,
+        "masked_account_number" to R.string.doc_field_account,
+        "bank_name" to R.string.doc_field_bank,
+        "ifsc_code" to R.string.doc_field_ifsc,
+        "date_of_birth" to R.string.doc_field_dob,
+        "dob" to R.string.doc_field_dob,
+        "gender" to R.string.doc_field_gender,
+        "issued_at" to R.string.doc_field_issued_on,
+        "expiry_date" to R.string.doc_field_valid_upto
     )
     val ordered = mutableListOf<Pair<String, String>>()
     val handled = mutableSetOf<String>()
-    labels.forEach { (key, label) ->
+    labels.forEach { (key, labelRes) ->
         val value = raw[key]?.toString()?.trim('"')?.takeIf { it.isNotBlank() && it != "null" } ?: return@forEach
         handled.add(key)
         val formatted = when (key) {
@@ -522,7 +543,7 @@ private fun formatExtractedFields(raw: Map<String, kotlinx.serialization.json.Js
             "pan_number", "pan", "certificate_number", "dl_number", "masked_account_number", "account_number" -> maskIdValue(value, keepLast = 4)
             else -> value
         }
-        ordered.add(label to formatted)
+        ordered.add(stringResource(labelRes) to formatted)
     }
     raw.entries.forEach { (key, jsonVal) ->
         if (key in handled) return@forEach
