@@ -222,8 +222,13 @@ class DocumentExtractionService:
                     fields["masked_aadhaar"] = _mask_to_last4(val)
                 elif ak == "gender" and "gender" not in fields:
                     fields["gender"] = val
-                elif ak in {"co", "careof", "fathername", "father_name"} and not now_issuer and "father_name" not in fields:
-                    cleaned_co = re.sub(r"^(?:S/O|D/O|W/O|C/O|S/D/W)[:\s.-]*", "", val, flags=re.IGNORECASE).strip(" ,.-")
+                elif ak in {"co", "careof", "care_of", "c_o", "fathername", "father_name", "father", "relativename", "guardian", "so", "do", "wo"} and not now_issuer and "father_name" not in fields:
+                    cleaned_co = re.sub(
+                        r"^(?:S/O|D/O|W/O|C/O|S/D/W|Son\s+of|Daughter\s+of|Wife\s+of|Care\s+of)[:\s.-]*",
+                        "",
+                        val,
+                        flags=re.IGNORECASE,
+                    ).strip(" ,.-")
                     if cleaned_co:
                         fields["father_name"] = _normalize_name(cleaned_co)
                 elif ak in {"income", "annualincome"}:
@@ -259,8 +264,13 @@ class DocumentExtractionService:
                     fields["issued_at"] = val
                 elif tag in {"number", "licencenumber", "licensenumber", "dlnumber"} and doc_type_code in {"driving_licence", "driving_license"}:
                     fields.setdefault("dl_number", re.sub(r"\s+", "", val).upper())
-                elif tag in {"co", "careof", "fathername", "father_name"} and not now_issuer and "father_name" not in fields:
-                    cleaned_co = re.sub(r"^(?:S/O|D/O|W/O|C/O|S/D/W)[:\s.-]*", "", val, flags=re.IGNORECASE).strip(" ,.-")
+                elif tag in {"co", "careof", "care_of", "c_o", "fathername", "father_name", "father", "relativename", "guardian", "so", "do", "wo"} and not now_issuer and "father_name" not in fields:
+                    cleaned_co = re.sub(
+                        r"^(?:S/O|D/O|W/O|C/O|S/D/W|Son\s+of|Daughter\s+of|Wife\s+of|Care\s+of)[:\s.-]*",
+                        "",
+                        val,
+                        flags=re.IGNORECASE,
+                    ).strip(" ,.-")
                     if cleaned_co:
                         fields["father_name"] = _normalize_name(cleaned_co)
 
@@ -274,6 +284,16 @@ class DocumentExtractionService:
             fields["domicile_state"] = address_state
 
         joined = "\n".join(text_chunks)
+        if doc_type_code == "aadhaar" and "father_name" not in fields:
+            co_match = re.search(
+                r"\b(?:S/O|D/O|W/O|C/O|Son\s+of|Daughter\s+of|Wife\s+of|Care\s+of)[:\s.-]+([A-Za-z][A-Za-z .]{1,60})",
+                joined,
+                re.IGNORECASE,
+            )
+            if co_match:
+                cleaned_co = _clean_extracted_name(co_match.group(1))
+                if cleaned_co:
+                    fields["father_name"] = cleaned_co
         # Never infer domicile_state from issuer HQ text on DigiLocker PAN/DL XMLs;
         # instead derive DL issuing state from the standard 2-letter Indian RTO code prefix.
         skip_state_scan = doc_type_code in {"pan", "driving_licence", "driving_license"}
