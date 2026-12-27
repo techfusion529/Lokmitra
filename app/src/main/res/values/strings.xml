@@ -408,4 +408,12 @@
     <string name="emp_farmer">Farmer</string>
     <string name="emp_homemaker">Homemaker</string>
     <string name="emp_retired">Retired</string>
+
+    <!-- Actionable Checklist Hints -->
+    <string name="elig_action_upload">Upload</string>
+    <string name="elig_action_reupload">Re-upload</string>
+    <string name="elig_hint_upload_missing">Missing — tap to upload in Docs Vault</string>
+    <string name="elig_hint_connect_or_upload">Missing — connect DigiLocker or upload in Docs Vault</string>
+    <string name="elig_hint_mismatch">Details mismatch — tap to re-upload a clear, valid copy</string>
+    <string name="elig_hint_in_review">Uploaded — awaiting manual verification</string>
 </resources>

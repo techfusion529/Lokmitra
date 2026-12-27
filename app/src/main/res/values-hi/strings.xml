@@ -393,5 +393,11 @@
     <string name="emp_farmer">किसान</string>
     <string name="emp_homemaker">गृहिणी</string>
     <string name="emp_retired">सेवानिवृत्त</string>
+    <string name="elig_action_upload">अपलोड करें</string>
+    <string name="elig_action_reupload">पुनः अपलोड</string>
+    <string name="elig_hint_upload_missing">उपलब्ध नहीं — दस्तावेज़ वॉल्ट में अपलोड करने के लिए टैप करें</string>
+    <string name="elig_hint_connect_or_upload">उपलब्ध नहीं — डिजिलॉकर जोड़ें या दस्तावेज़ वॉल्ट में अपलोड करें</string>
+    <string name="elig_hint_mismatch">विवरण मेल नहीं खाया — स्पष्ट व मान्य प्रति पुनः अपलोड करने के लिए टैप करें</string>
+    <string name="elig_hint_in_review">अपलोड किया गया — सत्यापन की प्रतीक्षा में</string>
     <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
 </resources>

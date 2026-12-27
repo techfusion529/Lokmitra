@@ -8,9 +8,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +34,7 @@ import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.design.components.BadgeTone
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
 import com.techfusion.lokmitra.core.design.components.StatusBadge
+import com.techfusion.lokmitra.core.design.theme.IndiaGreen600
 import com.techfusion.lokmitra.data.remote.dto.HybridEligibilityReportDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentChecklistResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentReadinessResponseDto
@@ -107,8 +115,12 @@ fun DocumentReadinessCard(readiness: SchemeDocumentReadinessResponseDto) {
         )
         if (readiness.missingDocuments.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
+            val missingLabels = readiness.missingDocuments.map { type ->
+                readiness.items.firstOrNull { it.documentType == type }?.displayName
+                    ?: type.replace('_', ' ')
+            }
             Text(
-                text = stringResource(R.string.elig_missing_docs_label, readiness.missingDocuments.joinToString(", ") { it.replace('_', ' ') }),
+                text = stringResource(R.string.elig_missing_docs_label, missingLabels.joinToString(", ")),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error
             )
@@ -130,6 +142,22 @@ fun SchemeChecklistCard(
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             checklist.items.forEach { item ->
+                val isDigiLockerVerified = item.status.equals("verified", ignoreCase = true) &&
+                    item.source.equals("digilocker", ignoreCase = true)
+                val isVerified = item.status.equals("verified", ignoreCase = true)
+                val isMismatch = item.status.equals("needs_correction", ignoreCase = true) ||
+                    item.status.equals("rejected", ignoreCase = true)
+                val isReview = item.status.equals("manual_review", ignoreCase = true)
+
+                val (badgeLabelRes, badgeTone) = when {
+                    isDigiLockerVerified -> R.string.digilocker_verified_badge to BadgeTone.VERIFIED
+                    isVerified -> R.string.elig_status_verified to BadgeTone.VERIFIED
+                    item.status.equals("rejected", ignoreCase = true) -> R.string.elig_action_reupload to BadgeTone.DANGER
+                    item.status.equals("needs_correction", ignoreCase = true) -> R.string.elig_status_needs_correction to BadgeTone.SAFFRON
+                    isReview -> R.string.digilocker_status_in_review to BadgeTone.PRIMARY
+                    else -> R.string.elig_action_upload to BadgeTone.SAFFRON
+                }
+
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
@@ -139,20 +167,85 @@ fun SchemeChecklistCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(item.displayName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        when {
+                            isVerified -> Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = IndiaGreen600,
+                                modifier = Modifier.size(20.dp).padding(top = 1.dp)
+                            )
+                            isMismatch -> Icon(
+                                imageVector = Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp).padding(top = 1.dp)
+                            )
+                            isReview -> Icon(
+                                imageVector = Icons.Outlined.HourglassEmpty,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp).padding(top = 1.dp)
+                            )
+                            else -> Icon(
+                                imageVector = Icons.Outlined.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp).padding(top = 1.dp)
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = item.displayName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatusBadge(text = stringResource(badgeLabelRes), tone = badgeTone)
+                            }
                             Text(
                                 text = "${stringResource(if (item.mandatory) R.string.elig_mandatory_tag else R.string.elig_optional_tag)} · ${stringResource(if (item.digilockerSupported) R.string.elig_source_dl_or_upload else R.string.elig_source_upload_only)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            when {
+                                isMismatch && item.validationErrors.isNotEmpty() -> Text(
+                                    text = item.validationErrors.joinToString(" "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                isMismatch -> Text(
+                                    text = stringResource(R.string.elig_hint_mismatch),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                isReview -> Text(
+                                    text = stringResource(R.string.elig_hint_in_review),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                !isVerified -> Text(
+                                    text = stringResource(
+                                        if (item.digilockerSupported) R.string.elig_hint_connect_or_upload
+                                        else R.string.elig_hint_upload_missing
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
-                        val (labelRes, tone) = documentStatusBadge(item.status)
-                        StatusBadge(text = stringResource(labelRes), tone = tone)
                     }
                 }
             }
