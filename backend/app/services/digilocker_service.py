@@ -291,6 +291,11 @@ class DigiLockerService:
                 continue
 
             now = _utcnow()
+            # Keep only the latest DigiLocker copy per (user_id, document_type) so reconnecting
+            # DigiLocker replaces stale copies instead of creating duplicate cards.
+            for prev in self._docs.list_for_user(user_id, document_type=doc_type):
+                if prev.source == "digilocker" and prev.deleted_at is None:
+                    self._docs.soft_delete(prev)
             doc = self._docs.create(
                 UserDocument(
                     user_id=user_id,

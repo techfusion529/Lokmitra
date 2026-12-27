@@ -580,6 +580,7 @@ private fun formatExtractedFieldsLocalized(raw: Map<String, kotlinx.serializatio
     if (raw.isNullOrEmpty()) return emptyList()
     val labels = linkedMapOf(
         "holder_name" to R.string.doc_field_holder_name,
+        "father_name" to R.string.profile_field_father_name,
         "annual_family_income" to R.string.doc_field_annual_income,
         "academic_percentage" to R.string.doc_field_percentage,
         "total_marks" to R.string.doc_field_total_marks,
