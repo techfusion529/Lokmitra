@@ -69,21 +69,28 @@ class DigiLockerViewModel @Inject constructor(
         }
     }
 
-    fun selectAssessmentScheme(schemeId: String) {
+    private var assessmentLanguage: String = "en"
+
+    fun selectAssessmentScheme(schemeId: String, language: String = assessmentLanguage) {
+        assessmentLanguage = language
         _uiState.update { it.copy(selectedAssessmentSchemeId = schemeId, errorMessage = null) }
-        refreshSchemeAssessment(schemeId)
+        refreshSchemeAssessment(schemeId, language)
     }
 
-    fun refreshSchemeAssessment(targetSchemeId: String? = _uiState.value.selectedAssessmentSchemeId) {
+    fun refreshSchemeAssessment(
+        targetSchemeId: String? = _uiState.value.selectedAssessmentSchemeId,
+        language: String = assessmentLanguage
+    ) {
+        assessmentLanguage = language
         val id = targetSchemeId?.takeIf { it.isNotBlank() } ?: return
         viewModelScope.launch {
-            repository.getSchemeChecklist(id).onSuccess { c ->
+            repository.getSchemeChecklist(id, language).onSuccess { c ->
                 _uiState.update { it.copy(checklist = c) }
             }
-            repository.getSchemeReadiness(id).onSuccess { r ->
+            repository.getSchemeReadiness(id, language).onSuccess { r ->
                 _uiState.update { it.copy(readiness = r) }
             }
-            repository.getSchemeEligibilityReport(id).onSuccess { rep ->
+            repository.getSchemeEligibilityReport(id, language).onSuccess { rep ->
                 _uiState.update { it.copy(eligibilityReport = rep) }
             }
         }

@@ -27,9 +27,9 @@ class DigiLockerViewModelTest {
     fun requiresConsentThenRetrievesDigiLockerDocuments() = runTest {
         val fakeRepo = object : HybridDocumentsRepository {
             override val isBackendConfigured = true
-            override suspend fun getSchemeChecklist(schemeId: String) = Result.success(SchemeDocumentChecklistResponseDto(schemeId, "Test"))
-            override suspend fun getSchemeReadiness(schemeId: String) = Result.success(SchemeDocumentReadinessResponseDto(schemeId))
-            override suspend fun getSchemeEligibilityReport(schemeId: String) = Result.success(HybridEligibilityReportDto(schemeId, "Test", "insufficient_evidence"))
+            override suspend fun getSchemeChecklist(schemeId: String, language: String) = Result.success(SchemeDocumentChecklistResponseDto(schemeId, "Test"))
+            override suspend fun getSchemeReadiness(schemeId: String, language: String) = Result.success(SchemeDocumentReadinessResponseDto(schemeId))
+            override suspend fun getSchemeEligibilityReport(schemeId: String, language: String) = Result.success(HybridEligibilityReportDto(schemeId, "Test", "insufficient_evidence"))
             override suspend fun createDigiLockerSession(schemeId: String?, docTypes: List<String>, consentGiven: Boolean, flow: String) =
                 Result.success(
                     HybridDigiLockerSessionResponseDto(
@@ -92,9 +92,9 @@ class DigiLockerViewModelTest {
         val docs = mutableListOf<UserDocumentDto>()
         val fakeRepo = object : HybridDocumentsRepository {
             override val isBackendConfigured = true
-            override suspend fun getSchemeChecklist(schemeId: String) = Result.success(SchemeDocumentChecklistResponseDto(schemeId, "Test"))
-            override suspend fun getSchemeReadiness(schemeId: String) = Result.success(SchemeDocumentReadinessResponseDto(schemeId))
-            override suspend fun getSchemeEligibilityReport(schemeId: String) = Result.success(HybridEligibilityReportDto(schemeId, "Test", "insufficient_evidence"))
+            override suspend fun getSchemeChecklist(schemeId: String, language: String) = Result.success(SchemeDocumentChecklistResponseDto(schemeId, "Test"))
+            override suspend fun getSchemeReadiness(schemeId: String, language: String) = Result.success(SchemeDocumentReadinessResponseDto(schemeId))
+            override suspend fun getSchemeEligibilityReport(schemeId: String, language: String) = Result.success(HybridEligibilityReportDto(schemeId, "Test", "insufficient_evidence"))
             override suspend fun createDigiLockerSession(schemeId: String?, docTypes: List<String>, consentGiven: Boolean, flow: String) =
                 Result.failure<HybridDigiLockerSessionResponseDto>(IllegalStateException("unused"))
             override suspend fun getDigiLockerSessionStatus(sessionId: String) =
@@ -155,11 +155,11 @@ class DigiLockerViewModelTest {
     fun loadsChecklistReadinessAndEligibilityReport() = runTest {
         val fakeRepo = object : HybridDocumentsRepository {
             override val isBackendConfigured = true
-            override suspend fun getSchemeChecklist(schemeId: String) =
+            override suspend fun getSchemeChecklist(schemeId: String, language: String) =
                 Result.success(SchemeDocumentChecklistResponseDto(schemeId, "WB Scholarship", listOf("aadhaar")))
-            override suspend fun getSchemeReadiness(schemeId: String) =
+            override suspend fun getSchemeReadiness(schemeId: String, language: String) =
                 Result.success(SchemeDocumentReadinessResponseDto(schemeId, requiredDocuments = 4, verifiedDocuments = 1, manualReviewDocuments = 1, isReadyForApplication = false))
-            override suspend fun getSchemeEligibilityReport(schemeId: String) =
+            override suspend fun getSchemeEligibilityReport(schemeId: String, language: String) =
                 Result.success(HybridEligibilityReportDto(schemeId, "WB Scholarship", "insufficient_evidence"))
             override suspend fun createDigiLockerSession(schemeId: String?, docTypes: List<String>, consentGiven: Boolean, flow: String) =
                 Result.failure<HybridDigiLockerSessionResponseDto>(IllegalStateException("unused"))

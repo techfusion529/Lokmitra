@@ -67,13 +67,14 @@ fun ApplicationsHubRoute(
         .orEmpty()
         .map { it.id to it.name }
 
-    LaunchedEffect(availableSchemes) {
+    val activeLangCode = discoverState.selectedLanguage.code
+    LaunchedEffect(availableSchemes, activeLangCode) {
         if (availableSchemes.isNotEmpty()) {
             val current = uiState.selectedAssessmentSchemeId
             if (current == null || availableSchemes.none { it.first == current }) {
-                viewModel.selectAssessmentScheme(availableSchemes.first().first)
+                viewModel.selectAssessmentScheme(availableSchemes.first().first, activeLangCode)
             } else {
-                viewModel.refreshSchemeAssessment(current)
+                viewModel.refreshSchemeAssessment(current, activeLangCode)
             }
         }
     }
@@ -106,7 +107,7 @@ fun ApplicationsHubRoute(
                 IconButton(
                     onClick = {
                         discoverViewModel.refresh()
-                        viewModel.refreshSchemeAssessment()
+                        viewModel.refreshSchemeAssessment(language = activeLangCode)
                     }
                 ) {
                     Icon(
@@ -121,7 +122,7 @@ fun ApplicationsHubRoute(
                 EligibilitySchemeSelectorCard(
                     schemes = availableSchemes,
                     selectedSchemeId = uiState.selectedAssessmentSchemeId,
-                    onSelectScheme = viewModel::selectAssessmentScheme
+                    onSelectScheme = { viewModel.selectAssessmentScheme(it, activeLangCode) }
                 )
             }
 
@@ -177,7 +178,7 @@ fun ApplicationsHubRoute(
                         Icon(Icons.Outlined.Explore, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = stringResource(R.string.apps_cta_discover),
+                            text = stringResource(R.string.nav_discover),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis

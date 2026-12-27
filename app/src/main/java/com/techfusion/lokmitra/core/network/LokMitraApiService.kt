@@ -143,11 +143,20 @@ interface LokMitraApiService {
     suspend fun deleteHybridDocument(@Path("document_id") documentId: String)
 
     @GET("api/v1/schemes/{scheme_id}/document-checklist")
-    suspend fun getSchemeDocumentChecklist(@Path("scheme_id") schemeId: String): SchemeDocumentChecklistResponseDto
+    suspend fun getSchemeDocumentChecklist(
+        @Path("scheme_id") schemeId: String,
+        @Query("language") language: String = "en"
+    ): SchemeDocumentChecklistResponseDto
 
     @GET("api/v1/schemes/{scheme_id}/document-readiness")
-    suspend fun getSchemeDocumentReadiness(@Path("scheme_id") schemeId: String): SchemeDocumentReadinessResponseDto
+    suspend fun getSchemeDocumentReadiness(
+        @Path("scheme_id") schemeId: String,
+        @Query("language") language: String = "en"
+    ): SchemeDocumentReadinessResponseDto
 
     @GET("api/v1/schemes/{scheme_id}/eligibility-report")
-    suspend fun getSchemeEligibilityReport(@Path("scheme_id") schemeId: String): HybridEligibilityReportDto
+    suspend fun getSchemeEligibilityReport(
+        @Path("scheme_id") schemeId: String,
+        @Query("language") language: String = "en"
+    ): HybridEligibilityReportDto
 }

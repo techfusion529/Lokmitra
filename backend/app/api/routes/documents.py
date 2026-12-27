@@ -254,17 +254,39 @@ def delete_document(
     response_model=SchemeDocumentChecklistResponse,
     dependencies=[Depends(enforce_rate_limit)],
 )
-def get_scheme_document_checklist(
+async def get_scheme_document_checklist(
     scheme_id: str,
+    language: str = Query(default="en"),
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
     docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
     try:
-        return SchemeReadinessService(settings).build_checklist(scheme_id, docs)
+        resp = SchemeReadinessService(settings).build_checklist(scheme_id, docs)
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
+    if language.strip().lower() not in {"", "en", "en-in"}:
+        from app.services.sarvam_service import SarvamService
+        sarvam = SarvamService(settings, db)
+        loc = await sarvam.translate_scheme_payload(
+            scheme_id=f"{scheme_id}:checklist:v1",
+            language_code=language,
+            fields={
+                "scheme_name": resp.scheme_name,
+                "display_names": [i.display_name for i in resp.items],
+                "descriptions": [i.description for i in resp.items],
+            },
+        )
+        resp.scheme_name = loc.get("scheme_name", resp.scheme_name)
+        names = loc.get("display_names") or []
+        descs = loc.get("descriptions") or []
+        for idx, item in enumerate(resp.items):
+            if idx < len(names) and names[idx]:
+                item.display_name = names[idx]
+            if idx < len(descs) and descs[idx]:
+                item.description = descs[idx]
+    return resp
 
 
 @router.get(
@@ -272,17 +294,33 @@ def get_scheme_document_checklist(
     response_model=SchemeDocumentReadinessResponse,
     dependencies=[Depends(enforce_rate_limit)],
 )
-def get_scheme_document_readiness(
+async def get_scheme_document_readiness(
     scheme_id: str,
+    language: str = Query(default="en"),
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
     docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
     try:
-        return SchemeReadinessService(settings).evaluate_readiness(scheme_id, docs)
+        resp = SchemeReadinessService(settings).evaluate_readiness(scheme_id, docs)
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
+    if language.strip().lower() not in {"", "en", "en-in"}:
+        from app.services.sarvam_service import SarvamService
+        sarvam = SarvamService(settings, db)
+        loc = await sarvam.translate_scheme_payload(
+            scheme_id=f"{scheme_id}:readiness:v1",
+            language_code=language,
+            fields={
+                "display_names": [i.display_name for i in resp.items],
+            },
+        )
+        names = loc.get("display_names") or []
+        for idx, item in enumerate(resp.items):
+            if idx < len(names) and names[idx]:
+                item.display_name = names[idx]
+    return resp
 
 
 @router.get(
@@ -290,13 +328,42 @@ def get_scheme_document_readiness(
     response_model=EligibilityReportResponse,
     dependencies=[Depends(enforce_rate_limit)],
 )
-def get_scheme_eligibility_report(
+async def get_scheme_eligibility_report(
     scheme_id: str,
+    language: str = Query(default="en"),
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ):
     docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=scheme_id)
     try:
-        return DeterministicEligibilityService().evaluate(scheme_id, docs)
+        resp = DeterministicEligibilityService().evaluate(scheme_id, docs)
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Scheme not found: {scheme_id}") from exc
+    if language.strip().lower() not in {"", "en", "en-in"}:
+        import hashlib
+        from app.services.sarvam_service import SarvamService
+        sarvam = SarvamService(settings, db)
+        raw_sig = "|".join([*(c.explanation for c in resp.criteria), *resp.contradictions]).encode("utf-8")
+        cache_key = f"{scheme_id}:elig:{hashlib.sha1(raw_sig).hexdigest()[:12]}"
+        loc = await sarvam.translate_scheme_payload(
+            scheme_id=cache_key,
+            language_code=language,
+            fields={
+                "scheme_name": resp.scheme_name,
+                "requirements": [c.requirement for c in resp.criteria],
+                "explanations": [c.explanation for c in resp.criteria],
+                "contradictions": list(resp.contradictions),
+            },
+        )
+        resp.scheme_name = loc.get("scheme_name", resp.scheme_name)
+        reqs = loc.get("requirements") or []
+        exps = loc.get("explanations") or []
+        for idx, crit in enumerate(resp.criteria):
+            if idx < len(reqs) and reqs[idx]:
+                crit.requirement = reqs[idx]
+            if idx < len(exps) and exps[idx]:
+                crit.explanation = exps[idx]
+        if loc.get("contradictions"):
+            resp.contradictions = list(loc["contradictions"])
+    return resp

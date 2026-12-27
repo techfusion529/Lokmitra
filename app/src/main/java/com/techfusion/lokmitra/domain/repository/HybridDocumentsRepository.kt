@@ -10,11 +10,11 @@ import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
 interface HybridDocumentsRepository {
     val isBackendConfigured: Boolean
 
-    suspend fun getSchemeChecklist(schemeId: String): Result<SchemeDocumentChecklistResponseDto>
+    suspend fun getSchemeChecklist(schemeId: String, language: String = "en"): Result<SchemeDocumentChecklistResponseDto>
 
-    suspend fun getSchemeReadiness(schemeId: String): Result<SchemeDocumentReadinessResponseDto>
+    suspend fun getSchemeReadiness(schemeId: String, language: String = "en"): Result<SchemeDocumentReadinessResponseDto>
 
-    suspend fun getSchemeEligibilityReport(schemeId: String): Result<HybridEligibilityReportDto>
+    suspend fun getSchemeEligibilityReport(schemeId: String, language: String = "en"): Result<HybridEligibilityReportDto>
 
     suspend fun createDigiLockerSession(
         schemeId: String?,

@@ -146,5 +146,5 @@ class SarvamDynamicStringsManager @Inject constructor(
             }
         }
 
-    private fun cacheKey(language: AppLanguage): String = "ui_map_v11_${language.code}"
+    private fun cacheKey(language: AppLanguage): String = "ui_map_v12_${language.code}"
 }
