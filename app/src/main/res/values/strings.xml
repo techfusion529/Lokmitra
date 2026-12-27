@@ -47,7 +47,8 @@
     <!-- Bottom Navigation -->
     <string name="nav_home">Home</string>
     <string name="nav_discover">Discover</string>
-    <string name="nav_applications">Applications</string>
+    <string name="nav_documents">Docs</string>
+    <string name="nav_applications">Apps</string>
     <string name="nav_profile">Profile</string>
 
     <!-- Home Dashboard -->
@@ -372,4 +373,14 @@
     <string name="elig_contradiction_label">Contradictory Evidence Detected</string>
     <string name="elig_missing_docs_label">Missing mandatory: %1$s</string>
     <string name="elig_check_cta">Check Eligibility</string>
+
+    <!-- Applications Hub -->
+    <string name="apps_hub_title">My Applications</string>
+    <string name="apps_hub_subtitle">Track your benefit applications and next steps</string>
+    <string name="apps_empty_title">No active applications yet</string>
+    <string name="apps_empty_subtitle">Start by discovering schemes that fit your household and verifying your required documents in the Documents Hub.</string>
+    <string name="apps_cta_discover">Discover Schemes</string>
+    <string name="apps_docs_shortcut_title">Documents &amp; Eligibility Hub</string>
+    <string name="apps_docs_shortcut_body">Connect DigiLocker, upload certificates, and check scheme readiness anytime in the dedicated Docs tab.</string>
+    <string name="apps_cta_documents">Open Documents Hub</string>
 </resources>

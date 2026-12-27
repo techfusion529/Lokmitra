@@ -1,34 +1,25 @@
 package com.techfusion.lokmitra.navigation
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -37,8 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.techfusion.lokmitra.R
-import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
-import com.techfusion.lokmitra.core.design.components.LokMitraCard
+import com.techfusion.lokmitra.feature.applications.ApplicationsHubRoute
 import com.techfusion.lokmitra.feature.discovery.DiscoverRoute
 import com.techfusion.lokmitra.feature.documents.DigiLockerRoute
 import com.techfusion.lokmitra.feature.home.HomeRoute
@@ -55,6 +45,7 @@ private data class BottomNavTab(
 private val bottomTabs = listOf(
     BottomNavTab(LokMitraRoute.Home, R.string.nav_home, Icons.Outlined.Home),
     BottomNavTab(LokMitraRoute.Discover, R.string.nav_discover, Icons.Outlined.Explore),
+    BottomNavTab(LokMitraRoute.Documents, R.string.nav_documents, Icons.Outlined.Description),
     BottomNavTab(LokMitraRoute.Applications, R.string.nav_applications, Icons.Outlined.FolderOpen),
     BottomNavTab(LokMitraRoute.Profile, R.string.nav_profile, Icons.Outlined.Person)
 )
@@ -85,7 +76,14 @@ fun LokMitraNavHost() {
                                 }
                             },
                             icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                            label = { Text(stringResource(tab.labelRes), maxLines = 1) }
+                            label = {
+                                Text(
+                                    stringResource(tab.labelRes),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         )
                     }
                 }
@@ -142,11 +140,29 @@ fun LokMitraNavHost() {
                         }
                     )
                 }
-                composable<LokMitraRoute.Applications> {
+                composable<LokMitraRoute.Documents> {
                     DigiLockerRoute(
                         schemeId = null,
                         schemeName = null,
                         onBack = null
+                    )
+                }
+                composable<LokMitraRoute.Applications> {
+                    ApplicationsHubRoute(
+                        onOpenDiscover = {
+                            navController.navigate(LokMitraRoute.Discover) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onOpenDocuments = {
+                            navController.navigate(LokMitraRoute.Documents) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
                     )
                 }
                 composable<LokMitraRoute.Profile> {

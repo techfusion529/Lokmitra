@@ -47,7 +47,8 @@
     <!-- Bottom Navigation -->
     <string name="nav_home">होम</string>
     <string name="nav_discover">खोजें</string>
-    <string name="nav_applications">मेरे आवेदन</string>
+    <string name="nav_documents">दस्तावेज़</string>
+    <string name="nav_applications">आवेदन</string>
     <string name="nav_profile">प्रोफ़ाइल</string>
 
     <!-- Home Dashboard -->
@@ -363,5 +364,13 @@
     <string name="elig_contradiction_label">विरोधाभासी प्रमाण मिले</string>
     <string name="elig_missing_docs_label">अनिवार्य शेष: %1$s</string>
     <string name="elig_check_cta">पात्रता जांचें</string>
+    <string name="apps_hub_title">मेरे आवेदन</string>
+    <string name="apps_hub_subtitle">अपने योजना आवेदनों और अगले कदमों की स्थिति देखें</string>
+    <string name="apps_empty_title">अभी कोई सक्रिय आवेदन नहीं है</string>
+    <string name="apps_empty_subtitle">अपने परिवार के लिए उपयुक्त योजनाएं खोजें और दस्तावेज़ हब में आवश्यक प्रमाणपत्र सत्यापित करें।</string>
+    <string name="apps_cta_discover">योजनाएं खोजें</string>
+    <string name="apps_docs_shortcut_title">दस्तावेज़ और पात्रता हब</string>
+    <string name="apps_docs_shortcut_body">डिजिलॉकर जोड़ें, प्रमाणपत्र अपलोड करें और अलग दस्तावेज़ टैब में योजना की तैयारी कभी भी जांचें।</string>
+    <string name="apps_cta_documents">दस्तावेज़ हब खोलें</string>
     <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
 </resources>
