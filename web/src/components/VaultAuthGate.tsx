@@ -1,39 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { reauthenticateWithPopup, type User } from 'firebase/auth'
-import { Fingerprint, Lock, ShieldAlert } from 'lucide-react'
-import { googleProvider } from '../lib/firebase'
-import { GoogleLogo } from './BrandIcons'
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import type { User } from 'firebase/auth'
+import { Loader2, Mail, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { api } from '../lib/api'
 
-const credKey = (uid: string) => `lm_vault_webauthn_id_${uid}`
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let bin = ''
-  bytes.forEach((b) => {
-    bin += String.fromCharCode(b)
-  })
-  return btoa(bin)
-}
-
-function base64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64)
-  const out = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
-  return out
-}
-
-function toArrayBuffer(u8: Uint8Array): ArrayBuffer {
-  const copy = new Uint8Array(u8.byteLength)
-  copy.set(u8)
-  return copy.buffer
-}
-
-async function isPlatformBiometricAvailable(): Promise<boolean> {
-  if (typeof window === 'undefined' || !window.PublicKeyCredential) return false
-  try {
-    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
-  } catch {
-    return false
-  }
+function maskEmailFallback(email: string | null): string {
+  const clean = (email || '').trim()
+  if (!clean.includes('@')) return '***'
+  const [local, domain] = clean.split('@', 2)
+  const prefix = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2)
+  return `${prefix}***@${domain}`
 }
 
 export function VaultAuthGate({
@@ -45,175 +20,248 @@ export function VaultAuthGate({
 }: {
   user: User
   isUnlocked: boolean
-  onUnlock: () => void
+  onUnlock: (vaultToken: string, expiresAtSec: number) => void
   t: (key: string) => string
   children: ReactNode
 }) {
-  const [biometricSupported, setBiometricSupported] = useState(false)
-  const [hasEnrolledBiometric, setHasEnrolledBiometric] = useState(false)
+  const [emailMasked, setEmailMasked] = useState(() => maskEmailFallback(user.email))
+  const [otpConfigured, setOtpConfigured] = useState<boolean | null>(null)
+  const [step, setStep] = useState<'request' | 'verify'>('request')
+  const [digits, setDigits] = useState<string[]>(['', '', '', '', '', ''])
+  const [cooldown, setCooldown] = useState(0)
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([])
 
   useEffect(() => {
+    if (isUnlocked) return
     let active = true
-    const storedId = localStorage.getItem(credKey(user.uid))
-    setHasEnrolledBiometric(Boolean(storedId))
-
-    isPlatformBiometricAvailable().then((avail) => {
-      if (!active) return
-      setBiometricSupported(avail)
-    })
+    api
+      .getVaultStatus()
+      .then((st) => {
+        if (!active) return
+        setOtpConfigured(st.otp_configured)
+        if (st.email_masked) setEmailMasked(st.email_masked)
+      })
+      .catch(() => {
+        if (!active) return
+        setOtpConfigured(null)
+      })
     return () => {
       active = false
     }
-  }, [user.uid])
+  }, [isUnlocked, user.uid])
 
-  const unlockWithBiometric = async () => {
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = window.setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000)
+    return () => window.clearTimeout(timer)
+  }, [cooldown])
+
+  const sendOtp = async () => {
     setError(null)
     setIsBusy(true)
     try {
-      const storedB64 = localStorage.getItem(credKey(user.uid))
-      const challenge = crypto.getRandomValues(new Uint8Array(32))
-
-      if (!storedB64) {
-        // First-time platform biometric/screen-lock enrollment for this browser device
-        const created = (await navigator.credentials.create({
-          publicKey: {
-            challenge: toArrayBuffer(challenge),
-            rp: { name: 'LokMitra Docs Vault' },
-            user: {
-              id: toArrayBuffer(new TextEncoder().encode(user.uid)),
-              name: user.email || user.uid,
-              displayName: user.displayName || 'Citizen',
-            },
-            pubKeyCredParams: [
-              { type: 'public-key', alg: -7 }, // ES256
-              { type: 'public-key', alg: -257 }, // RS256
-            ],
-            authenticatorSelection: {
-              authenticatorAttachment: 'platform',
-              userVerification: 'required',
-              residentKey: 'preferred',
-            },
-            timeout: 60000,
-          },
-        })) as PublicKeyCredential | null
-
-        if (created?.rawId) {
-          localStorage.setItem(credKey(user.uid), bytesToBase64(new Uint8Array(created.rawId)))
-          setHasEnrolledBiometric(true)
-          onUnlock()
-          return
-        }
-        setError(t('vault_auth_failed'))
-        return
-      }
-
-      const rawIdBytes = base64ToBytes(storedB64)
-      const assertion = await navigator.credentials.get({
-        publicKey: {
-          challenge: toArrayBuffer(challenge),
-          allowCredentials: [
-            {
-              type: 'public-key',
-              id: toArrayBuffer(rawIdBytes),
-              transports: ['internal'],
-            },
-          ],
-          userVerification: 'required',
-          timeout: 60000,
-        },
-      })
-
-      if (assertion) {
-        onUnlock()
-      } else {
-        setError(t('vault_auth_failed'))
-      }
+      const res = await api.sendVaultOtp()
+      if (res.email_masked) setEmailMasked(res.email_masked)
+      setStep('verify')
+      setDigits(['', '', '', '', '', ''])
+      setCooldown(res.resend_after_seconds || 60)
+      window.setTimeout(() => inputRefs.current[0]?.focus(), 80)
     } catch (err) {
-      const name = err instanceof Error ? err.name : ''
-      if (name === 'NotAllowedError' || name === 'AbortError') {
-        setError(t('vault_auth_cancelled'))
-      } else if (name === 'InvalidStateError') {
-        localStorage.removeItem(credKey(user.uid))
-        setHasEnrolledBiometric(false)
-        setError(t('vault_auth_failed'))
-      } else {
-        setError(t('vault_auth_failed'))
-      }
+      setError(err instanceof Error ? err.message : t('vault_auth_failed'))
     } finally {
       setIsBusy(false)
     }
   }
 
-  const unlockWithGoogleReauth = async () => {
+  const verifyCode = async (overrideCode?: string) => {
+    const code = (overrideCode ?? digits.join('')).trim()
+    if (code.length !== 6) return
     setError(null)
     setIsBusy(true)
     try {
-      await reauthenticateWithPopup(user, googleProvider)
-      onUnlock()
-    } catch {
-      setError(t('vault_auth_failed'))
+      const res = await api.verifyVaultOtp(code)
+      if (res.unlocked) {
+        onUnlock(res.vault_token, res.expires_at)
+      } else {
+        setError(t('vault_auth_failed'))
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('vault_auth_failed'))
+      setDigits(['', '', '', '', '', ''])
+      window.setTimeout(() => inputRefs.current[0]?.focus(), 60)
     } finally {
       setIsBusy(false)
+    }
+  }
+
+  const handleDigitChange = (idx: number, raw: string) => {
+    const val = raw.replace(/\D/g, '').slice(-1)
+    const next = [...digits]
+    next[idx] = val
+    setDigits(next)
+    if (val && idx < 5) {
+      inputRefs.current[idx + 1]?.focus()
+    }
+    const joined = next.join('')
+    if (joined.length === 6 && next.every(Boolean)) {
+      verifyCode(joined)
+    }
+  }
+
+  const handleKeyDown = (idx: number, e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !digits[idx] && idx > 0) {
+      inputRefs.current[idx - 1]?.focus()
+    } else if (e.key === 'Enter') {
+      verifyCode()
+    }
+  }
+
+  const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
+    if (!pasted) return
+    e.preventDefault()
+    const next = ['', '', '', '', '', '']
+    for (let i = 0; i < pasted.length; i++) next[i] = pasted[i]
+    setDigits(next)
+    if (pasted.length === 6) {
+      verifyCode(pasted)
+    } else {
+      inputRefs.current[pasted.length]?.focus()
     }
   }
 
   if (isUnlocked) return <>{children}</>
 
+  const codeComplete = digits.every((d) => d.length === 1)
+
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center justify-center py-8 sm:py-14">
-      <div className="lm-card flex w-full flex-col items-center space-y-4 p-7 text-center">
+    <div className="mx-auto flex w-full max-w-md flex-col items-center justify-center py-6 sm:py-12">
+      <div className="lm-card flex w-full flex-col items-center space-y-4 p-6 text-center sm:p-7">
         <div
           className="flex h-16 w-16 items-center justify-center rounded-full"
           style={{ background: 'var(--lm-primary-container)', color: 'var(--lm-primary)' }}
         >
-          {biometricSupported ? <Fingerprint className="h-8 w-8" /> : <Lock className="h-8 w-8" />}
+          {step === 'request' ? <Mail className="h-8 w-8" /> : <ShieldCheck className="h-8 w-8" />}
         </div>
 
         <div className="space-y-1.5">
           <h2 className="text-xl font-bold">{t('vault_locked_title')}</h2>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--lm-on-surface-muted)' }}>
-            {t('vault_locked_subtitle')}
+            {step === 'request'
+              ? t('vault_locked_subtitle')
+              : `${t('vault_otp_sent_to')} ${emailMasked}`}
           </p>
         </div>
 
+        {step === 'request' && (
+          <div
+            className="lm-subsurface flex w-full items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold"
+            style={{ color: 'var(--lm-on-surface)' }}
+          >
+            <Mail className="h-4 w-4 shrink-0" style={{ color: 'var(--lm-primary)' }} />
+            <span className="truncate">{emailMasked}</span>
+          </div>
+        )}
+
+        {otpConfigured === false && (
+          <div
+            className="flex w-full items-start gap-2 rounded-[12px] px-3 py-2.5 text-left text-xs"
+            style={{ background: 'var(--lm-pending-bg)', color: 'var(--lm-pending-fg)' }}
+          >
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{t('vault_otp_not_configured')}</span>
+          </div>
+        )}
+
         {error && (
           <div
-            className="flex w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left text-xs"
+            className="flex w-full items-start gap-2 rounded-[12px] px-3 py-2 text-left text-xs"
             style={{ background: 'var(--lm-danger-bg)', color: 'var(--lm-danger-fg)' }}
           >
-            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="w-full space-y-2.5 pt-1">
-          {biometricSupported && (
-            <button
-              type="button"
-              onClick={unlockWithBiometric}
-              disabled={isBusy}
-              className="lm-btn-primary w-full"
-            >
-              <Fingerprint className="h-[18px] w-[18px]" />
-              <span>
-                {hasEnrolledBiometric ? t('vault_unlock_biometric') : t('vault_setup_biometric')}
-              </span>
-            </button>
-          )}
-
+        {step === 'request' ? (
           <button
             type="button"
-            onClick={unlockWithGoogleReauth}
-            disabled={isBusy}
-            className={biometricSupported ? 'lm-btn-outlined w-full' : 'lm-btn-primary w-full'}
-            style={biometricSupported ? { color: 'var(--lm-on-surface)' } : undefined}
+            onClick={sendOtp}
+            disabled={isBusy || otpConfigured === false}
+            className="lm-btn-primary w-full"
           >
-            <GoogleLogo size={18} />
-            <span>{t('vault_verify_google')}</span>
+            {isBusy ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>{t('vault_sending_otp')}</span>
+              </>
+            ) : (
+              <>
+                <Mail className="h-4 w-4" />
+                <span>{t('vault_send_otp')}</span>
+              </>
+            )}
           </button>
-        </div>
+        ) : (
+          <div className="w-full space-y-4">
+            <div className="flex justify-center gap-2">
+              {digits.map((d, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => {
+                    inputRefs.current[idx] = el
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                  maxLength={1}
+                  value={d}
+                  onChange={(e) => handleDigitChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleKeyDown(idx, e)}
+                  onPaste={handlePaste}
+                  aria-label={`Digit ${idx + 1}`}
+                  className="lm-input !h-12 !w-11 !px-0 text-center text-lg font-bold sm:!w-12"
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => verifyCode()}
+              disabled={isBusy || !codeComplete}
+              className="lm-btn-primary w-full"
+            >
+              {isBusy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>{t('vault_verifying_otp')}</span>
+                </>
+              ) : (
+                <span>{t('vault_verify_otp')}</span>
+              )}
+            </button>
+
+            <div className="text-xs">
+              {cooldown > 0 ? (
+                <span style={{ color: 'var(--lm-on-surface-muted)' }}>
+                  {t('vault_resend_in')} {cooldown}s
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={sendOtp}
+                  disabled={isBusy}
+                  className="font-semibold hover:underline cursor-pointer"
+                  style={{ color: 'var(--lm-primary)' }}
+                >
+                  {t('vault_resend_otp')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         <p className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
           {t('vault_security_note')}

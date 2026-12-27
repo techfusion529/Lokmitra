@@ -75,6 +75,19 @@ class Settings(BaseSettings):
     SARVAM_TIMEOUT_SECONDS: float = 30.0
     SARVAM_MAX_RETRIES: int = 1
 
+    # Docs Vault Email OTP (SMTP — works with Gmail App Password, Resend, Brevo, SendGrid, SES)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_FROM_NAME: str = "LokMitra"
+    SMTP_USE_TLS: bool = True
+    VAULT_OTP_TTL_SECONDS: int = 300
+    VAULT_OTP_RESEND_COOLDOWN_SECONDS: int = 60
+    VAULT_OTP_MAX_ATTEMPTS: int = 5
+    VAULT_SESSION_TTL_SECONDS: int = 900
+
     @field_validator("SANDBOX_BASE_URL", "SARVAM_BASE_URL")
     @classmethod
     def strip_trailing_slash(cls, v: str) -> str:
@@ -108,6 +121,10 @@ class Settings(BaseSettings):
     @property
     def is_sandbox_configured(self) -> bool:
         return bool(self.SANDBOX_API_KEY.strip() and self.SANDBOX_API_SECRET.strip())
+
+    @property
+    def is_email_otp_configured(self) -> bool:
+        return bool(self.SMTP_HOST.strip() and (self.SMTP_FROM_EMAIL.strip() or self.SMTP_USERNAME.strip()))
 
     @property
     def supported_sandbox_doc_types(self) -> list[str]:

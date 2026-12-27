@@ -201,6 +201,44 @@ def get_optional_profile_name(
     return x_profile_name.strip() if x_profile_name and x_profile_name.strip() else None
 
 
+def get_current_user_email(
+    authorization: Optional[str] = Header(default=None),
+    x_user_email: Optional[str] = Header(default=None),
+    settings: Settings = Depends(get_settings),
+) -> str:
+    """Return the authenticated caller's verified email address (used for Docs Vault OTP)."""
+    if settings.AUTH_MODE == "firebase":
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Missing Bearer authentication token.",
+            )
+        token = authorization.split(" ", 1)[1].strip()
+        try:
+            from firebase_admin import auth as firebase_auth
+
+            decoded = firebase_auth.verify_id_token(token)
+            email = str(decoded.get("email") or "").strip().lower()
+            if not email or "@" not in email:
+                raise ValueError("Token missing email claim")
+            return email
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired authentication token.",
+            ) from exc
+
+    # Dev / test mode
+    if x_user_email and "@" in x_user_email:
+        return x_user_email.strip().lower()
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="No verified email address found for your account.",
+    )
+
+
 class InMemoryRateLimiter:
     """Simple per-key sliding-window rate limiter for single-instance/dev deployments."""
 

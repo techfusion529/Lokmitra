@@ -169,6 +169,7 @@ export default function App() {
   const [dlSession, setDlSession] = useState<DigiLockerSession | null>(null)
   const [consentGiven, setConsentGiven] = useState(false)
   const [vaultUnlocked, setVaultUnlocked] = useState(false)
+  const [vaultExpiresAt, setVaultExpiresAt] = useState<number | null>(null)
   const [docs, setDocs] = useState<UserDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(false)
   const [uploadDocType, setUploadDocType] = useState<string>('income_certificate')
@@ -195,12 +196,28 @@ export default function App() {
   }, [bookmarkedIds])
 
   // Match Android VaultAuthGate: stay unlocked while picking files / DigiLocker tab,
-  // and re-lock whenever navigating away from the Docs tab.
+  // and re-lock whenever navigating away from the Docs tab or when the OTP session expires.
   useEffect(() => {
     if (tab !== 'docs') {
       setVaultUnlocked(false)
+      setVaultExpiresAt(null)
     }
   }, [tab])
+
+  useEffect(() => {
+    if (!vaultUnlocked || !vaultExpiresAt) return
+    const msLeft = vaultExpiresAt * 1000 - Date.now()
+    if (msLeft <= 0) {
+      setVaultUnlocked(false)
+      setVaultExpiresAt(null)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setVaultUnlocked(false)
+      setVaultExpiresAt(null)
+    }, msLeft)
+    return () => window.clearTimeout(timer)
+  }, [vaultUnlocked, vaultExpiresAt])
 
   useEffect(() => {
     return onAuthStateChanged(auth, (u) => {
@@ -217,7 +234,7 @@ export default function App() {
       setIsTranslating(false)
       return
     }
-    const cacheKey = `lm_ui_v3_${langCode}`
+    const cacheKey = `lm_ui_v4_${langCode}`
     const cached = localStorage.getItem(cacheKey)
     if (cached) {
       try {
@@ -993,7 +1010,10 @@ export default function App() {
                 <VaultAuthGate
                   user={user}
                   isUnlocked={vaultUnlocked}
-                  onUnlock={() => setVaultUnlocked(true)}
+                  onUnlock={(_token, expiresAt) => {
+                    setVaultExpiresAt(expiresAt)
+                    setVaultUnlocked(true)
+                  }}
                   t={t}
                 >
                   <>
