@@ -24,15 +24,18 @@ from app.services.document_upload_service import ManualDocumentService
 
 
 class _FakeVisionService:
-    async def extract_text(self, file_bytes: bytes, filename: str, content_type: str, language_code=None):
+    async def extract_structured(self, file_bytes: bytes, filename: str, content_type: str, doc_type_code: str = "generic"):
         return VisionExtractResult(
-            extracted_text=(
-                "Income Certificate\n"
-                "Name of Applicant: Meera Das\n"
-                "State: West Bengal\n"
-                "Annual Family Income: Rs. 1,80,000\n"
-            )
+            extracted_text="Income Certificate\nMeera Das\nWest Bengal\n180000",
+            structured_fields={
+                "holder_name": "Meera Das",
+                "domicile_state": "West Bengal",
+                "annual_family_income": 180000,
+            },
         )
+
+    async def extract_text(self, file_bytes: bytes, filename: str, content_type: str, language_code=None):
+        return await self.extract_structured(file_bytes, filename, content_type)
 
 
 def _make_blank_pdf() -> bytes:

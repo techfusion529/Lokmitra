@@ -311,18 +311,28 @@ class DocumentExtractionService:
             warnings.append("PDF text layer extraction failed; OCR may be required.")
 
         raw_text = "\n".join(text_parts).strip()
-        if not raw_text and (self._vision_service or self.sarvam_api_key):
-            ocr_text = await self._call_sarvam_ocr(file_bytes, "document.pdf", "application/pdf")
-            if ocr_text:
-                raw_text = ocr_text
-                warnings.append("Extracted via Sarvam Document AI (sarvam-vision).")
-
         fields = _merge_text_heuristics({}, raw_text, doc_type_code)
-        if not raw_text:
+
+        # Always run Sarvam Document AI v1 for PDFs so handwritten/scanned PDFs with partial
+        # embedded OCR layers (e.g. Adobe Scan) get complete structured field extraction.
+        if self._vision_service or self.sarvam_api_key:
+            ai_res = await self._call_sarvam_doc_ai(file_bytes, "document.pdf", "application/pdf", doc_type_code)
+            if ai_res is not None:
+                if ai_res.structured_fields:
+                    for k, v in ai_res.structured_fields.items():
+                        if v not in (None, ""):
+                            fields[k] = v
+                    warnings.append("Extracted via Sarvam Document AI v1 (sarvam-vision).")
+                elif ai_res.extracted_text and not raw_text:
+                    raw_text = ai_res.extracted_text
+                    fields = _merge_text_heuristics(fields, raw_text, doc_type_code)
+                    warnings.append("Extracted via Sarvam Document AI v1 (sarvam-vision).")
+
+        if not raw_text and not fields:
             warnings.append("No selectable text found in PDF; manual review recommended.")
             confidence = 0.0
         elif fields:
-            confidence = 0.88 if _has_strong_doc_match(doc_type_code, fields) else 0.72
+            confidence = 0.90 if _has_strong_doc_match(doc_type_code, fields) else 0.78
         else:
             confidence = 0.40
             warnings.append("Text extracted but no structured eligibility fields matched.")
@@ -348,9 +358,15 @@ class DocumentExtractionService:
         source_reference: str,
     ) -> ExtractionResult:
         raw_text = ""
+        fields: dict[str, Any] = {}
         if self._vision_service or self.sarvam_api_key:
-            raw_text = await self._call_sarvam_ocr(file_bytes, f"upload.{fmt}", mime_type) or ""
-        if not raw_text:
+            ai_res = await self._call_sarvam_doc_ai(file_bytes, f"upload.{fmt}", mime_type, doc_type_code)
+            if ai_res is not None:
+                if ai_res.structured_fields:
+                    fields.update(ai_res.structured_fields)
+                raw_text = ai_res.extracted_text or ""
+
+        if not raw_text and not fields:
             return ExtractionResult(
                 validated_format=fmt,
                 mime_type=mime_type,
@@ -361,26 +377,28 @@ class DocumentExtractionService:
                 warnings=["Image uploaded without OCR text; manual review required."],
             )
 
-        fields = _merge_text_heuristics({}, raw_text, doc_type_code)
+        if raw_text:
+            fields = _merge_text_heuristics(fields, raw_text, doc_type_code)
         return ExtractionResult(
             validated_format=fmt,
             mime_type=mime_type,
             extracted_fields=fields,
             raw_text_length=len(raw_text),
-            confidence=0.68 if fields else 0.35,
+            confidence=0.82 if fields else 0.35,
             source_reference=source_reference,
-            warnings=["Extracted via Sarvam Document AI OCR; authenticity requires independent verification."],
+            warnings=["Extracted via Sarvam Document AI v1; authenticity requires independent verification."],
             issued_at=_parse_iso_or_indian_date(fields.get("issued_at")),
             expiry_date=_parse_iso_or_indian_date(fields.get("expiry_date")),
         )
 
-    async def _call_sarvam_ocr(
-        self, file_bytes: bytes, filename: str, content_type: str
-    ) -> Optional[str]:
+    async def _call_sarvam_doc_ai(
+        self, file_bytes: bytes, filename: str, content_type: str, doc_type_code: str
+    ) -> Optional[Any]:
         if self._vision_service is not None:
             try:
-                res = await self._vision_service.extract_text(file_bytes, filename, content_type)
-                return res.extracted_text if res else None
+                if hasattr(self._vision_service, "extract_structured"):
+                    return await self._vision_service.extract_structured(file_bytes, filename, content_type, doc_type_code)
+                return await self._vision_service.extract_text(file_bytes, filename, content_type)
             except Exception:
                 return None
         if not self.sarvam_api_key:
@@ -397,8 +415,7 @@ class DocumentExtractionService:
                 }
             )
             vision = SarvamVisionService(base_settings, SarvamClient(base_settings))
-            res = await vision.extract_text(file_bytes, filename, content_type)
-            return res.extracted_text if res else None
+            return await vision.extract_structured(file_bytes, filename, content_type, doc_type_code)
         except Exception:
             return None
 
@@ -483,7 +500,10 @@ def _clean_extracted_name(raw: str) -> Optional[str]:
     text = re.sub(r"\s+", " ", text).strip(" .-")
     if len(text) < 2:
         return None
-    if text.lower() in {"name", "full name", "of", "holder", "applicant", "card", "india", "govt", "government", "pan", "dl"}:
+    if text.lower() in {
+        "name", "full name", "of", "holder", "applicant", "candidate",
+        "of the candidate", "of the applicant", "card", "india", "govt", "government", "pan", "dl",
+    }:
         return None
     return _normalize_name(text)
 

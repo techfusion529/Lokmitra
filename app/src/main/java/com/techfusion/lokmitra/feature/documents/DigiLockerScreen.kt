@@ -362,17 +362,40 @@ private fun DocumentRowCard(
             }
             StatusBadge(text = badgeText, tone = badgeTone)
         }
-        val summaryPairs = doc.extractedData?.entries
-            ?.take(3)
-            ?.map { (k, v) -> "${k.replace('_', ' ')}: ${v.toString().trim('"')}" }
-            .orEmpty()
-        if (summaryPairs.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                summaryPairs.joinToString(" · "),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        val displayFields = formatExtractedFields(doc.extractedData)
+        if (displayFields.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    displayFields.forEach { (label, value) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(0.44f)
+                            )
+                            Text(
+                                text = value,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(0.56f)
+                            )
+                        }
+                    }
+                }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -393,6 +416,54 @@ private fun DocumentRowCard(
             }
         }
     }
+}
+
+private fun formatExtractedFields(raw: Map<String, kotlinx.serialization.json.JsonElement>?): List<Pair<String, String>> {
+    if (raw.isNullOrEmpty()) return emptyList()
+    val labels = linkedMapOf(
+        "holder_name" to "Holder Name",
+        "annual_family_income" to "Annual Income",
+        "academic_percentage" to "Percentage",
+        "total_marks" to "Total Marks",
+        "max_marks" to "Max Marks",
+        "exam_name" to "Exam",
+        "board_or_institution" to "Board / School",
+        "result_status" to "Result",
+        "domicile_state" to "State / UT",
+        "district" to "District",
+        "category" to "Category",
+        "community" to "Community",
+        "certificate_number" to "Certificate No.",
+        "pan_number" to "PAN Number",
+        "dl_number" to "DL Number",
+        "aadhaar_masked" to "Aadhaar",
+        "masked_aadhaar" to "Aadhaar",
+        "masked_account_number" to "Account",
+        "bank_name" to "Bank",
+        "ifsc_code" to "IFSC",
+        "date_of_birth" to "DOB",
+        "issued_at" to "Issued On",
+        "expiry_date" to "Valid Upto"
+    )
+    val ordered = mutableListOf<Pair<String, String>>()
+    val handled = mutableSetOf<String>()
+    labels.forEach { (key, label) ->
+        val value = raw[key]?.toString()?.trim('"')?.takeIf { it.isNotBlank() && it != "null" } ?: return@forEach
+        handled.add(key)
+        val formatted = when (key) {
+            "annual_family_income" -> "₹$value"
+            "academic_percentage" -> if (value.endsWith("%")) value else "$value%"
+            else -> value
+        }
+        ordered.add(label to formatted)
+    }
+    raw.entries.forEach { (key, jsonVal) ->
+        if (key in handled) return@forEach
+        val value = jsonVal.toString().trim('"').takeIf { it.isNotBlank() && it != "null" } ?: return@forEach
+        val pretty = key.replace('_', ' ').replaceFirstChar { it.uppercase() }
+        ordered.add(pretty to value)
+    }
+    return ordered
 }
 
 private fun readPickedDocument(context: Context, uri: Uri): Triple<String, String, ByteArray>? {

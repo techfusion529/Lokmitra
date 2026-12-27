@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     SARVAM_TRANSLATE_MODEL: str = "mayura:v1"
     SARVAM_FORMAL_TRANSLATE_MODEL: str = "sarvam-translate:v1"
     SARVAM_VISION_ENABLED: bool = True
-    SARVAM_VISION_ENDPOINT: str = "/document-intelligence/extract"
+    SARVAM_VISION_ENDPOINT: str = "/doc-ai/v1/job/extract"
     SARVAM_TIMEOUT_SECONDS: float = 30.0
     SARVAM_MAX_RETRIES: int = 1
 
