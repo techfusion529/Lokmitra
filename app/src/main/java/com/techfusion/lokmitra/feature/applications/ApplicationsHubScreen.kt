@@ -36,8 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.techfusion.lokmitra.R
+import com.techfusion.lokmitra.core.common.UiState
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
+import com.techfusion.lokmitra.feature.discovery.DiscoverViewModel
 import com.techfusion.lokmitra.feature.documents.DigiLockerViewModel
 import com.techfusion.lokmitra.feature.documents.DocumentReadinessCard
 import com.techfusion.lokmitra.feature.documents.EligibilityReportCard
@@ -53,15 +55,26 @@ import com.techfusion.lokmitra.feature.documents.SchemeChecklistCard
 fun ApplicationsHubRoute(
     onOpenDiscover: () -> Unit,
     onOpenDocuments: () -> Unit,
-    viewModel: DigiLockerViewModel = hiltViewModel()
+    viewModel: DigiLockerViewModel = hiltViewModel(),
+    discoverViewModel: DiscoverViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val discoverState by discoverViewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
-        if (uiState.selectedAssessmentSchemeId == null) {
-            viewModel.selectAssessmentScheme("pm-kisan")
-        } else {
-            viewModel.refreshSchemeAssessment()
+    val availableSchemes = (discoverState.catalogState as? UiState.Success)
+        ?.data
+        ?.schemes
+        .orEmpty()
+        .map { it.id to it.name }
+
+    LaunchedEffect(availableSchemes) {
+        if (availableSchemes.isNotEmpty()) {
+            val current = uiState.selectedAssessmentSchemeId
+            if (current == null || availableSchemes.none { it.first == current }) {
+                viewModel.selectAssessmentScheme(availableSchemes.first().first)
+            } else {
+                viewModel.refreshSchemeAssessment(current)
+            }
         }
     }
 
@@ -90,7 +103,12 @@ fun ApplicationsHubRoute(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = { viewModel.refreshSchemeAssessment() }) {
+                IconButton(
+                    onClick = {
+                        discoverViewModel.refresh()
+                        viewModel.refreshSchemeAssessment()
+                    }
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
                         contentDescription = stringResource(R.string.discover_refresh_cd),
@@ -99,10 +117,13 @@ fun ApplicationsHubRoute(
                 }
             }
 
-            EligibilitySchemeSelectorCard(
-                selectedSchemeId = uiState.selectedAssessmentSchemeId,
-                onSelectScheme = viewModel::selectAssessmentScheme
-            )
+            if (availableSchemes.isNotEmpty()) {
+                EligibilitySchemeSelectorCard(
+                    schemes = availableSchemes,
+                    selectedSchemeId = uiState.selectedAssessmentSchemeId,
+                    onSelectScheme = viewModel::selectAssessmentScheme
+                )
+            }
 
             uiState.readiness?.let { DocumentReadinessCard(it) }
 

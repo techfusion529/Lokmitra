@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.design.components.BadgeTone
@@ -30,15 +31,9 @@ import com.techfusion.lokmitra.data.remote.dto.HybridEligibilityReportDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentChecklistResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentReadinessResponseDto
 
-private val ASSESSMENT_SCHEMES = listOf(
-    "wb-student-scholarship" to "WB Scholarship",
-    "pm-kisan" to "PM-KISAN",
-    "pmjay" to "PM-JAY",
-    "up-women-pension" to "UP Pension"
-)
-
 @Composable
 fun EligibilitySchemeSelectorCard(
+    schemes: List<Pair<String, String>>,
     selectedSchemeId: String?,
     onSelectScheme: (String) -> Unit
 ) {
@@ -55,11 +50,18 @@ fun EligibilitySchemeSelectorCard(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ASSESSMENT_SCHEMES.forEach { (id, label) ->
+            schemes.forEach { (id, label) ->
                 FilterChip(
                     selected = selectedSchemeId == id,
                     onClick = { onSelectScheme(id) },
-                    label = { Text(label, maxLines = 1) }
+                    label = {
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 )
             }
         }
