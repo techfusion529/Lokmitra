@@ -463,6 +463,14 @@ private fun DocumentRowCard(
                             )
                         }
                     }
+                    if (doc.source != "digilocker") {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.upload_section_subtitle),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
