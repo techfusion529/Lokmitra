@@ -1,0 +1,10 @@
+{
+  "name": "LokMitra",
+  "short_name": "LokMitra",
+  "description": "Speak in your language. Discover government schemes. Verify documents with DigiLocker & Sarvam AI.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": []
+}
