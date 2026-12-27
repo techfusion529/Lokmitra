@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./lokmitra.db"
 
     AUTH_MODE: Literal["dev_header", "firebase"] = "dev_header"
+    FIREBASE_PROJECT_ID: str = ""
     SESSION_SIGNING_SECRET: str = Field(
         default="change-me-in-production-32-byte-secret",
         description="HMAC secret for signing short-lived tokens.",
@@ -46,6 +47,8 @@ class Settings(BaseSettings):
     SANDBOX_SUPPORTED_DOC_TYPES: str = "aadhaar,pan,driving_license"
 
     # Document storage & upload safety limits
+    STORAGE_BACKEND: Literal["local", "gcs"] = "local"
+    GCS_UPLOAD_BUCKET: str = ""
     LOCAL_UPLOAD_STORAGE_DIR: str = "./storage/uploads"
     MAX_DOCUMENT_BYTES: int = 10 * 1024 * 1024
     ALLOWED_UPLOAD_FORMATS: str = "pdf,jpg,jpeg,png"

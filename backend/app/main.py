@@ -22,6 +22,17 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    if settings.AUTH_MODE == "firebase":
+        try:
+            import firebase_admin
+
+            if not firebase_admin._apps:
+                options = {"projectId": settings.FIREBASE_PROJECT_ID} if settings.FIREBASE_PROJECT_ID.strip() else None
+                firebase_admin.initialize_app(options=options)
+                logging.getLogger("lokmitra").info("Firebase Admin initialized via ADC.")
+        except Exception:
+            logging.getLogger("lokmitra").exception("Failed to initialize Firebase Admin SDK.")
     init_db()
     yield
 

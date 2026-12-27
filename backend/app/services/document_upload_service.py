@@ -17,7 +17,7 @@ from app.integrations.sandbox_digilocker.exceptions import (
 from app.integrations.sandbox_digilocker.schemas import UserDocumentResponse
 from app.integrations.sandbox_digilocker.storage import (
     DocumentStorageBackend,
-    LocalSecureStorageBackend,
+    build_storage_backend,
 )
 from app.models.user_document import UserDocument
 from app.repositories.hybrid_document_repository import UserDocumentRepository
@@ -55,7 +55,7 @@ class ManualDocumentService:
         self._db = db
         self._settings = settings
         self._processor = processor or DefaultDocumentProcessor(settings)
-        self._storage = storage or LocalSecureStorageBackend(settings.LOCAL_UPLOAD_STORAGE_DIR)
+        self._storage = storage or build_storage_backend(settings)
         self._verifier = UnifiedDocumentVerificationService(settings)
         self._docs = UserDocumentRepository(db)
 
