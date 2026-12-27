@@ -303,7 +303,7 @@
     <string name="digilocker_check_status_cta">Check Status &amp; Fetch Documents</string>
     <string name="upload_section_title">Upload Documents Manually</string>
     <string name="upload_section_subtitle">Extracted with Sarvam Document AI (sarvam-vision)</string>
-    <string name="upload_pick_file_cta">Pick PDF / Image</string>
+    <string name="upload_pick_file_cta">Upload File</string>
     <string name="upload_camera_cta">Take Photo</string>
     <string name="upload_formats_hint">Accepted: PDF (unlocked), JPG, PNG up to 10 MB.</string>
     <string name="upload_list_title">Uploaded Documents (%1$d)</string>

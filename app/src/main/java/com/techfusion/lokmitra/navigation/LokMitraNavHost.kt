@@ -143,11 +143,10 @@ fun LokMitraNavHost() {
                     )
                 }
                 composable<LokMitraRoute.Applications> {
-                    MilestonePendingScreen(
-                        title = "My Applications & Documents",
-                        note = "Application tracking arrives in feat/applications-vault. You can connect DigiLocker or upload certificates now.",
-                        actionLabel = "DigiLocker & Upload Documents",
-                        onAction = { navController.navigate(LokMitraRoute.DigiLockerFlow()) }
+                    DigiLockerRoute(
+                        schemeId = null,
+                        schemeName = null,
+                        onBack = null
                     )
                 }
                 composable<LokMitraRoute.Profile> {
@@ -169,40 +168,6 @@ fun LokMitraNavHost() {
                         schemeName = args.schemeName,
                         onBack = { navController.popBackStack() }
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MilestonePendingScreen(
-    title: String,
-    note: String,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null
-) {
-    AmbientGlassCanvas(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            LokMitraCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (actionLabel != null && onAction != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Button(
-                            onClick = onAction,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(actionLabel)
-                        }
-                    }
                 }
             }
         }

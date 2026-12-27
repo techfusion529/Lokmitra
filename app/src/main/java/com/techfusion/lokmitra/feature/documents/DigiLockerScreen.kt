@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.Image
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,8 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,7 +81,7 @@ private val UPLOAD_DOC_OPTIONS = listOf(
 fun DigiLockerRoute(
     schemeId: String?,
     schemeName: String?,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     viewModel: DigiLockerViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -131,8 +134,10 @@ fun DigiLockerRoute(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.discover_verify_digilocker), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -153,22 +158,46 @@ fun DigiLockerRoute(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            if (isConnected) stringResource(R.string.auth_digilocker_title)
-                            else stringResource(R.string.digilocker_supported_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                        Image(
+                            painter = painterResource(R.drawable.ic_digilocker_logo),
+                            contentDescription = "DigiLocker",
+                            modifier = Modifier.size(36.dp)
                         )
+                        Column {
+                            Text(
+                                if (isConnected) stringResource(R.string.auth_digilocker_title)
+                                else stringResource(R.string.digilocker_supported_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (isConnected) {
+                                StatusBadge(text = stringResource(R.string.digilocker_status_connected), tone = BadgeTone.VERIFIED)
+                            }
+                        }
                     }
-                    if (isConnected) {
-                        StatusBadge(text = stringResource(R.string.digilocker_status_connected), tone = BadgeTone.VERIFIED)
+                    if (uiState.activeSession != null) {
+                        IconButton(
+                            onClick = viewModel::checkStatusAndRetrieve,
+                            enabled = !uiState.isLoading
+                        ) {
+                            if (uiState.isLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    Icons.Outlined.Refresh,
+                                    contentDescription = stringResource(R.string.digilocker_refresh_cta),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     if (isConnected) stringResource(R.string.digilocker_already_connected_body)
                     else stringResource(R.string.digilocker_supported_body),
@@ -205,23 +234,11 @@ fun DigiLockerRoute(
                             Text(stringResource(R.string.digilocker_connect_cta))
                         }
                     }
-                }
-                if (uiState.activeSession != null) {
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = viewModel::checkStatusAndRetrieve,
-                        enabled = !uiState.isLoading,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
                     ) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (isConnected) stringResource(R.string.digilocker_refresh_cta)
-                            else stringResource(R.string.digilocker_check_status_cta)
-                        )
-                    }
-                    if (isConnected) {
                         TextButton(
                             onClick = {
                                 viewModel.startDigiLockerSession { session ->
@@ -232,8 +249,7 @@ fun DigiLockerRoute(
                                     }
                                 }
                             },
-                            enabled = !uiState.isLoading,
-                            modifier = Modifier.align(Alignment.End)
+                            enabled = !uiState.isLoading
                         ) {
                             Text(stringResource(R.string.digilocker_reconnect_cta))
                         }
@@ -288,7 +304,12 @@ fun DigiLockerRoute(
                         } else {
                             Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.upload_pick_file_cta), maxLines = 1)
+                            Text(
+                                stringResource(R.string.upload_pick_file_cta),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                     OutlinedButton(
@@ -299,7 +320,12 @@ fun DigiLockerRoute(
                     ) {
                         Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.upload_camera_cta), maxLines = 1)
+                        Text(
+                            stringResource(R.string.upload_camera_cta),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 Spacer(Modifier.height(6.dp))

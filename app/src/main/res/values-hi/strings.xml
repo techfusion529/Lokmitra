@@ -298,7 +298,7 @@
     <string name="digilocker_check_status_cta">स्थिति जांचें और दस्तावेज़ लाएं</string>
     <string name="upload_section_title">दस्तावेज़ मैन्युअल रूप से अपलोड करें</string>
     <string name="upload_section_subtitle">Sarvam Document AI (sarvam-vision) द्वारा निष्कर्षित</string>
-    <string name="upload_pick_file_cta">PDF / फ़ोटो चुनें</string>
+    <string name="upload_pick_file_cta">फ़ाइल चुनें</string>
     <string name="upload_camera_cta">फ़ोटो लें</string>
     <string name="upload_formats_hint">स्वीकृत: PDF (बिना पासवर्ड), JPG, PNG अधिकतम 10 MB।</string>
     <string name="upload_list_title">अपलोड किए गए दस्तावेज़ (%1$d)</string>

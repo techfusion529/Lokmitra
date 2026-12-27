@@ -37,7 +37,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.Image
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -139,7 +141,17 @@ fun ProfileRoute(
             }
 
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.auth_digilocker_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Image(
+                        painter = painterResource(com.techfusion.lokmitra.R.drawable.ic_digilocker_logo),
+                        contentDescription = "DigiLocker",
+                        modifier = Modifier.size(34.dp)
+                    )
+                    Text(stringResource(com.techfusion.lokmitra.R.string.auth_digilocker_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.profile_digilocker_desc),
