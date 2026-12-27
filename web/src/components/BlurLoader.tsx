@@ -11,7 +11,7 @@ export function BlurLoadingBox({
   children: ReactNode
 }) {
   return (
-    <div className="relative">
+    <div className="relative w-full min-w-0 max-w-full">
       <div
         className={
           loading

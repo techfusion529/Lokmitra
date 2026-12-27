@@ -61,7 +61,7 @@ export function LokMitraBannerLogo({
       src={isDark ? '/assets/lokmitra_banner_logo_on_dark.png' : '/assets/lokmitra_banner_logo.png'}
       alt="LokMitra"
       style={{ height: `${height}px` }}
-      className={`w-auto object-contain select-none ${className}`}
+      className={`h-auto max-w-[56vw] w-auto object-contain select-none ${className}`}
     />
   )
 }

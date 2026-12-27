@@ -119,18 +119,31 @@
 
 html,
 body {
+  width: 100%;
+  max-width: 100%;
   min-height: 100%;
   margin: 0;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
   font-family: 'Roboto', 'Noto Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color: var(--lm-on-surface);
   background-color: var(--lm-bg-0);
   -webkit-font-smoothing: antialiased;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 /* Android AmbientGlassCanvas exact mesh backdrop */
 .lm-ambient-canvas {
   position: relative;
-  min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100dvh;
+  overflow-x: clip;
   background: linear-gradient(180deg, var(--lm-bg-0) 0%, var(--lm-bg-1) 50%, var(--lm-bg-2) 100%);
 }
 
@@ -149,6 +162,8 @@ body {
 /* Android LokMitraCard exact glassmorphism + hairline gradient border */
 .lm-card {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   border-radius: 18px;
   background:
     linear-gradient(var(--lm-card-bg), var(--lm-card-bg)) padding-box,
@@ -263,17 +278,24 @@ body {
   font-weight: 600;
 }
 
-/* Android Material 3 OutlinedTextField */
+/* Android Material 3 OutlinedTextField — 16px on mobile prevents browser focus auto-zoom */
 .lm-input {
   width: 100%;
+  max-width: 100%;
   border-radius: 14px;
   border: 1px solid var(--lm-outline);
   background: var(--lm-input-bg);
   color: var(--lm-on-surface);
-  font-size: 14px;
+  font-size: 16px;
   padding: 11px 14px;
   outline: none;
   transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+@media (min-width: 640px) {
+  .lm-input {
+    font-size: 14px;
+  }
 }
 
 .lm-input::placeholder {
@@ -297,10 +319,17 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 32px;
+  width: 48px;
+  height: 30px;
   border-radius: 999px;
   transition: background-color 180ms ease, color 180ms ease;
+}
+
+@media (min-width: 640px) {
+  .lm-nav-pill {
+    width: 56px;
+    height: 32px;
+  }
 }
 
 .lm-nav-pill-active {
@@ -330,6 +359,14 @@ body {
   display: none;
 }
 .lm-no-scrollbar {
+  max-width: 100%;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.lm-bottom-nav {
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-top: 8px;
 }

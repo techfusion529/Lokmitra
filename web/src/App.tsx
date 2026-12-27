@@ -496,9 +496,9 @@ export default function App() {
     return (
       <div className="lm-ambient-canvas flex items-center justify-center px-4 py-10">
         <div className="lm-ambient-orbs" />
-        <div className="relative z-10 w-full max-w-md space-y-4">
-          <div className="flex items-center justify-between">
-            <LokMitraBannerLogo isDark={isDark} height={44} />
+        <div className="relative z-10 w-full min-w-0 max-w-md space-y-4">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <LokMitraBannerLogo isDark={isDark} height={40} />
             <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
           </div>
 
@@ -637,7 +637,7 @@ export default function App() {
   }
 
   return (
-    <div className="lm-ambient-canvas flex min-h-screen">
+    <div className="lm-ambient-canvas flex min-h-[100dvh] w-full max-w-full">
       <div className="lm-ambient-orbs" />
 
       {/* Tablet/Laptop NavigationRail — exact Material 3 expanded Android shell */}
@@ -695,16 +695,18 @@ export default function App() {
       </aside>
 
       {/* Main Content Area — centered Android flow expanded naturally to laptop */}
-      <main className="relative z-10 flex-1 pb-24 md:pb-10">
+      <main className="relative z-10 min-w-0 flex-1 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-10">
         <BlurLoadingBox loading={isTranslating} label={t('translating')}>
-          <div className="mx-auto w-full max-w-[1120px] px-4 py-3.5 md:px-8 md:py-6 space-y-4">
+          <div className="mx-auto w-full min-w-0 max-w-[1120px] px-4 py-3.5 md:px-8 md:py-6 space-y-4">
             {/* ==================== HOME ==================== */}
             {tab === 'home' && (
               <>
                 <header className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center justify-between gap-2">
                     <LokMitraBannerLogo isDark={isDark} height={36} />
-                    <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
+                    <div className="shrink-0">
+                      <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
+                    </div>
                   </div>
                   <div className="pt-1">
                     <h1 className="text-[22px] font-bold leading-7 md:text-[26px] md:leading-8">
@@ -958,11 +960,11 @@ export default function App() {
                       {t('docs_subtitle')}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setVaultLocked((v) => !v)}
-                      className="lm-btn-outlined !min-h-[36px] !px-3 !py-1.5 text-xs"
+                      className="lm-btn-outlined !min-h-[36px] whitespace-nowrap !px-3 !py-1.5 text-xs"
                     >
                       <Lock className="h-3.5 w-3.5" />
                       <span>{vaultLocked ? t('vault_unlock_cta') : t('vault_lock_btn')}</span>
@@ -1572,7 +1574,7 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom 5-Tab NavigationBar — exact Android Material 3 match */}
-      <nav className="lm-nav-surface fixed inset-x-0 bottom-0 z-30 flex h-[74px] items-center justify-around border-t px-1 md:hidden">
+      <nav className="lm-nav-surface lm-bottom-nav fixed inset-x-0 bottom-0 z-30 flex w-full max-w-full items-center justify-around border-t px-1 md:hidden">
         {navItems.map((item) => {
           const Icon = item.icon
           const active = tab === item.id
@@ -1581,7 +1583,7 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className="flex flex-1 flex-col items-center justify-center gap-0.5 cursor-pointer"
+              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 cursor-pointer"
             >
               <span
                 className={`lm-nav-pill ${active ? 'lm-nav-pill-active' : ''}`}
@@ -1808,7 +1810,7 @@ function ProfileDetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4 py-0.5">
       <span style={{ color: 'var(--lm-on-surface-muted)' }}>{label}</span>
-      <span className="text-right font-semibold" style={{ color: 'var(--lm-on-surface)' }}>
+      <span className="min-w-0 break-words text-right font-semibold" style={{ color: 'var(--lm-on-surface)' }}>
         {value}
       </span>
     </div>
