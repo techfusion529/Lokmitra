@@ -135,6 +135,16 @@ export const api = {
       },
       false
     ),
+  transliterateText: (text: string, targetLanguageCode: string) =>
+    apiFetch<{ original: string; transliterated: string; target_language_code: string }>(
+      '/api/v1/transliterate/text',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, target_language_code: targetLanguageCode }),
+      },
+      false
+    ),
   getProfile: () => apiFetch<CitizenProfile>('/api/v1/users/profile'),
   updateProfile: (payload: Partial<CitizenProfile>) =>
     apiFetch<CitizenProfile>('/api/v1/users/profile', {

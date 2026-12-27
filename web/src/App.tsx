@@ -33,6 +33,7 @@ import {
   type UserDocument,
 } from './lib/api'
 import { BASE_UI_STRINGS } from './lib/languages'
+import { useSarvamScriptText } from './lib/useSarvamScriptText'
 import { BlurLoadingBox, ShimmerScreenSkeleton } from './components/BlurLoader'
 import { DigiLockerLogo, GoogleLogo, LokMitraBannerLogo } from './components/BrandIcons'
 import {
@@ -481,6 +482,12 @@ export default function App() {
   const isDlConnected = dlSession?.status === 'succeeded'
   const displayName = profile?.full_name || user?.displayName || 'Citizen'
 
+  // Mirror Android's rememberSarvamScriptText for dynamic proper nouns (name, location, father's name)
+  const localizedName = useSarvamScriptText(displayName, langCode)
+  const localizedLocation = useSarvamScriptText(`${selectedDistrict}, ${selectedState}`, langCode)
+  const localizedFather = useSarvamScriptText(profile?.father_name, langCode)
+  const localizedDomicileState = useSarvamScriptText(profile?.domicile_state || selectedState, langCode)
+
   if (!authReady) {
     return (
       <div className="lm-ambient-canvas">
@@ -710,11 +717,11 @@ export default function App() {
                   </div>
                   <div className="pt-1">
                     <h1 className="text-[22px] font-bold leading-7 md:text-[26px] md:leading-8">
-                      {t(greetingKey())}, {displayName}
+                      {t(greetingKey())}, {localizedName}
                     </h1>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <span className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                        {selectedDistrict}, {selectedState}
+                        {localizedLocation}
                       </span>
                       <StatusBadge text={t('live_catalog')} tone="verified" />
                     </div>
@@ -818,7 +825,7 @@ export default function App() {
                   <div className="min-w-0">
                     <h1 className="text-[22px] font-bold md:text-[26px]">{t('discover_title')}</h1>
                     <p className="text-xs md:text-sm" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                      {t('discover_subtitle')} {selectedDistrict}, {selectedState}
+                      {t('discover_subtitle')} {localizedLocation}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -841,7 +848,7 @@ export default function App() {
                 <div className="lm-card flex items-center justify-between gap-3 p-4">
                   <div className="space-y-1">
                     <div className="text-[15px] font-semibold">
-                      {selectedDistrict}, {selectedState}
+                      {localizedLocation}
                     </div>
                     <StatusBadge text={t('discover_source_verified')} tone="verified" />
                   </div>
@@ -1439,9 +1446,9 @@ export default function App() {
                         {displayName.slice(0, 2).toUpperCase()}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[16px] font-bold">{displayName}</div>
+                        <div className="truncate text-[16px] font-bold">{localizedName}</div>
                         <div className="truncate text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                          {selectedDistrict}, {selectedState}
+                          {localizedLocation}
                         </div>
                         {user.email && (
                           <div className="truncate text-[11px]" style={{ color: 'var(--lm-primary)' }}>
@@ -1474,11 +1481,11 @@ export default function App() {
                       <ProfileDetailRow label={t('profile_gender')} value={genderDisplay(profile?.gender)} />
                       <ProfileDetailRow
                         label={t('profile_father')}
-                        value={profile?.father_name || t('profile_not_set')}
+                        value={localizedFather || t('profile_not_set')}
                       />
                       <ProfileDetailRow
                         label={t('profile_state')}
-                        value={profile?.domicile_state || selectedState || t('profile_not_set')}
+                        value={localizedDomicileState || t('profile_not_set')}
                       />
                       <ProfileDetailRow
                         label={t('profile_employment')}
