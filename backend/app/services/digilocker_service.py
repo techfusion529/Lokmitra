@@ -134,7 +134,7 @@ class DigiLockerService:
             "flow": payload.flow,
             "doc_types": sandbox_doc_types,
             "redirect_url": redirect_url,
-            "hosted_url": upstream.get("url") or upstream.get("hosted_url"),
+            "hosted_url": upstream.get("authorization_url") or upstream.get("url") or upstream.get("hosted_url"),
         }
 
         self._consents.create(
@@ -175,14 +175,28 @@ class DigiLockerService:
         if session.status in {"created", "pending"}:
             upstream = await self._client.get_session_status(session.sandbox_session_id)
             raw_status = str(upstream.get("status") or "").lower()
-            if raw_status in {"succeeded", "authenticated", "completed"}:
+            if raw_status in {"succeeded", "success", "authenticated", "completed"}:
                 session.status = "succeeded"
                 session.completed_at = session.completed_at or _utcnow()
-            elif raw_status in {"failed", "revoked", "expired"}:
-                session.status = raw_status
-            consented_raw = upstream.get("doc_types") or upstream.get("consented_doc_types") or []
+            elif raw_status in {"failed", "error", "cancelled", "declined", "revoked", "expired"}:
+                session.status = raw_status if raw_status in {"failed", "expired"} else "failed"
+            consented_raw = (
+                upstream.get("documents_consented")
+                or upstream.get("consented_doc_types")
+                or upstream.get("doc_types")
+                or []
+            )
             if isinstance(consented_raw, list) and consented_raw:
-                session.consented_doc_types = sorted({normalize_document_type(str(c)) for c in consented_raw})
+                norm_consented: set[str] = set()
+                for item in consented_raw:
+                    if isinstance(item, str):
+                        norm_consented.add(normalize_document_type(item))
+                    elif isinstance(item, dict):
+                        dt = item.get("doc_type") or item.get("type") or item.get("document_type")
+                        if dt:
+                            norm_consented.add(normalize_document_type(str(dt)))
+                if norm_consented:
+                    session.consented_doc_types = sorted(norm_consented)
             self._sessions.update(session)
 
         return self._to_session_response(session)
@@ -249,7 +263,7 @@ class DigiLockerService:
                 skipped_dup.append(doc_type)
                 continue
 
-            raw = await self._client.fetch_document(session.sandbox_session_id, sandbox_dt)
+            raw = await self._client.retrieve_document(session.sandbox_session_id, sandbox_dt)
             extracted: dict[str, Any] = {}
             if isinstance(raw, dict):
                 for key in ("name", "holder_name", "dob", "gender", "state"):

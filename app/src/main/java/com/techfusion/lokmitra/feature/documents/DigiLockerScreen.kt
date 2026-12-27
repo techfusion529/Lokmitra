@@ -1,5 +1,12 @@
 package com.techfusion.lokmitra.feature.documents
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,34 +22,57 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.techfusion.lokmitra.R
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.BadgeTone
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
 import com.techfusion.lokmitra.core.design.components.StatusBadge
 import com.techfusion.lokmitra.core.design.theme.IndiaGreen600
+import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
+import java.io.ByteArrayOutputStream
+
+private val UPLOAD_DOC_OPTIONS = listOf(
+    "income_certificate" to R.string.doc_type_income,
+    "caste_certificate" to R.string.doc_type_caste,
+    "domicile_certificate" to R.string.doc_type_domicile,
+    "academic_marksheet" to R.string.doc_type_marksheet,
+    "bank_proof" to R.string.doc_type_bank,
+    "aadhaar" to R.string.doc_title_aadhaar,
+    "pan" to R.string.doc_title_pan,
+    "driving_licence" to R.string.doc_title_dl
+)
 
 @Composable
 fun DigiLockerRoute(
@@ -53,9 +83,43 @@ fun DigiLockerRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var pendingReplaceDocId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(schemeId, schemeName) {
         viewModel.initialize(schemeId, schemeName)
+    }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val replaceId = pendingReplaceDocId
+        pendingReplaceDocId = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        val resolved = readPickedDocument(context, uri)
+        if (resolved == null) {
+            viewModel.reportLaunchError("Could not read selected file. Please try another PDF or image.")
+            return@rememberLauncherForActivityResult
+        }
+        val (name, mime, bytes) = resolved
+        if (replaceId != null) {
+            viewModel.reuploadDocument(replaceId, name, mime, bytes)
+        } else {
+            viewModel.uploadManualDocument(name, mime, bytes)
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap: Bitmap? ->
+        if (bitmap == null) return@rememberLauncherForActivityResult
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+        val bytes = out.toByteArray()
+        viewModel.uploadManualDocument(
+            filename = "${uiState.selectedUploadDocType}.jpg",
+            mimeType = "image/jpeg",
+            bytes = bytes
+        )
     }
 
     AmbientGlassCanvas(modifier = Modifier.fillMaxSize()) {
@@ -68,10 +132,10 @@ fun DigiLockerRoute(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Connect DigiLocker", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.digilocker_connect_cta), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
                         uiState.schemeName,
                         style = MaterialTheme.typography.bodySmall,
@@ -86,11 +150,11 @@ fun DigiLockerRoute(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Supported DigiLocker Documents", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.digilocker_supported_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Sandbox DigiLocker supports Aadhaar, PAN, and Driving Licence. Other certificates (Income, Caste, Domicile, Marksheet) can be uploaded manually in the next step.",
+                    stringResource(R.string.digilocker_supported_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -98,7 +162,7 @@ fun DigiLockerRoute(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = uiState.consentGiven, onCheckedChange = viewModel::setConsent)
                     Text(
-                        "I explicitly consent to retrieve my selected DigiLocker documents. Raw Aadhaar numbers are never stored.",
+                        stringResource(R.string.digilocker_consent_checkbox),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -106,7 +170,11 @@ fun DigiLockerRoute(
                 Button(
                     onClick = {
                         viewModel.startDigiLockerSession { session ->
-                            SandboxDigiLockerSdkLauncher.launch(context, session.sdkInit)
+                            when (val res = SandboxDigiLockerSdkLauncher.launch(context, session.sdkInit)) {
+                                is SandboxLaunchResult.LaunchedHostedFlow -> Unit
+                                is SandboxLaunchResult.SdkIntegrationRequired -> viewModel.reportLaunchError(res.message)
+                                is SandboxLaunchResult.LaunchFailed -> viewModel.reportLaunchError(res.reason)
+                            }
                         }
                     },
                     enabled = !uiState.isLoading,
@@ -116,7 +184,7 @@ fun DigiLockerRoute(
                     if (uiState.isLoading) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                     } else {
-                        Text("Connect DigiLocker")
+                        Text(stringResource(R.string.digilocker_connect_cta))
                     }
                 }
                 if (uiState.activeSession != null) {
@@ -129,9 +197,78 @@ fun DigiLockerRoute(
                     ) {
                         Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Check Status & Fetch Documents")
+                        Text(stringResource(R.string.digilocker_check_status_cta))
                     }
                 }
+            }
+
+            // Manual Document Upload fallback powered by Sarvam Vision / Document AI
+            LokMitraCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Column {
+                        Text(stringResource(R.string.upload_section_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(R.string.upload_section_subtitle),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    UPLOAD_DOC_OPTIONS.forEach { (code, labelRes) ->
+                        FilterChip(
+                            selected = uiState.selectedUploadDocType == code,
+                            onClick = { viewModel.selectUploadDocType(code) },
+                            label = { Text(stringResource(labelRes), maxLines = 1) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = {
+                            pendingReplaceDocId = null
+                            filePickerLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
+                        },
+                        enabled = !uiState.isUploading,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (uiState.isUploading) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                        } else {
+                            Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.upload_pick_file_cta), maxLines = 1)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { cameraLauncher.launch(null) },
+                        enabled = !uiState.isUploading,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.upload_camera_cta), maxLines = 1)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.upload_formats_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             if (!uiState.statusMessage.isNullOrBlank()) {
@@ -155,30 +292,117 @@ fun DigiLockerRoute(
             }
 
             if (uiState.retrievedDocuments.isNotEmpty()) {
-                Text("Retrieved Documents (${uiState.retrievedDocuments.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.digilocker_issued_docs_title, uiState.retrievedDocuments.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
                 uiState.retrievedDocuments.forEach { doc ->
-                    LokMitraCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Column {
-                                    Text(doc.documentType.replace('_', ' ').uppercase(), fontWeight = FontWeight.SemiBold)
-                                    Text(doc.issuerName ?: "DigiLocker Issuer", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            StatusBadge(text = "Retrieved", tone = BadgeTone.VERIFIED)
-                        }
-                    }
+                    DocumentRowCard(
+                        doc = doc,
+                        badgeText = stringResource(R.string.digilocker_verified_badge),
+                        badgeTone = BadgeTone.VERIFIED,
+                        onReplace = null,
+                        onDelete = { viewModel.deleteDocument(doc.id) }
+                    )
+                }
+            }
+
+            if (uiState.uploadedDocuments.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.upload_list_title, uiState.uploadedDocuments.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                uiState.uploadedDocuments.forEach { doc ->
+                    DocumentRowCard(
+                        doc = doc,
+                        badgeText = stringResource(R.string.digilocker_status_in_review),
+                        badgeTone = BadgeTone.PRIMARY,
+                        onReplace = {
+                            pendingReplaceDocId = doc.id
+                            filePickerLauncher.launch(arrayOf("application/pdf", "image/jpeg", "image/png"))
+                        },
+                        onDelete = { viewModel.deleteDocument(doc.id) }
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DocumentRowCard(
+    doc: UserDocumentDto,
+    badgeText: String,
+    badgeTone: BadgeTone,
+    onReplace: (() -> Unit)?,
+    onDelete: () -> Unit
+) {
+    LokMitraCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column {
+                    Text(doc.documentType.replace('_', ' ').uppercase(), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        doc.originalFilename ?: doc.issuerName ?: stringResource(R.string.doc_issuer_digilocker),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            StatusBadge(text = badgeText, tone = badgeTone)
+        }
+        val summaryPairs = doc.extractedData?.entries
+            ?.take(3)
+            ?.map { (k, v) -> "${k.replace('_', ' ')}: ${v.toString().trim('"')}" }
+            .orEmpty()
+        if (summaryPairs.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                summaryPairs.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onReplace != null) {
+                TextButton(onClick = onReplace) {
+                    Text(stringResource(R.string.upload_replace_cta))
+                }
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Outlined.DeleteOutline,
+                    contentDescription = stringResource(R.string.upload_remove_cd),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+private fun readPickedDocument(context: Context, uri: Uri): Triple<String, String, ByteArray>? {
+    return runCatching {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri) ?: "application/octet-stream"
+        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: "document"
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        Triple(name, mime, bytes)
+    }.getOrNull()
 }

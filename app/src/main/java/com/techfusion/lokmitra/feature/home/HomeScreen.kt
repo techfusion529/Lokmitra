@@ -97,9 +97,14 @@ fun HomeRoute(
                                 onLanguageSelected = viewModel::selectLanguage
                             )
                         }
+                        val greetingPrefix = when (java.time.LocalTime.now().hour) {
+                            in 4..11 -> stringResource(R.string.home_greeting_morning)
+                            in 12..16 -> stringResource(R.string.home_greeting_afternoon)
+                            else -> stringResource(R.string.home_greeting_evening)
+                        }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "Namaste, $localizedName",
+                            text = stringResource(R.string.home_greeting_named, greetingPrefix, localizedName),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -113,7 +118,10 @@ fun HomeRoute(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             StatusBadge(
-                                text = if (data.dataSource == SchemeDataSource.FASTAPI_BACKEND) "Live Catalog" else "Curated Offline",
+                                text = stringResource(
+                                    if (data.dataSource == SchemeDataSource.FASTAPI_BACKEND) R.string.home_source_live
+                                    else R.string.home_source_offline
+                                ),
                                 tone = if (data.dataSource == SchemeDataSource.FASTAPI_BACKEND) BadgeTone.VERIFIED else BadgeTone.PRIMARY
                             )
                         }
@@ -131,25 +139,25 @@ fun HomeRoute(
                                 fontWeight = FontWeight.Bold
                             )
                             TextButton(onClick = onOpenDiscover) {
-                                Text("See all →")
+                                Text("${stringResource(R.string.home_see_all)} →")
                             }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = uiState.selectedCategory == null,
                                 onClick = { viewModel.selectCategory(null) },
-                                label = { Text("All") }
+                                label = { Text(stringResource(R.string.home_filter_all)) }
                             )
                             listOf(
-                                SchemeCategory.AGRICULTURE to "Agriculture",
-                                SchemeCategory.HEALTHCARE to "Healthcare",
-                                SchemeCategory.EDUCATION to "Education",
-                                SchemeCategory.HOUSING to "Housing"
-                            ).forEach { (cat, label) ->
+                                SchemeCategory.AGRICULTURE to R.string.home_filter_agriculture,
+                                SchemeCategory.HEALTHCARE to R.string.home_filter_health,
+                                SchemeCategory.EDUCATION to R.string.home_filter_education,
+                                SchemeCategory.HOUSING to R.string.discover_filter_housing
+                            ).forEach { (cat, labelRes) ->
                                 FilterChip(
                                     selected = uiState.selectedCategory == cat,
                                     onClick = { viewModel.selectCategory(cat) },
-                                    label = { Text(label) }
+                                    label = { Text(stringResource(labelRes)) }
                                 )
                             }
                         }
@@ -190,13 +198,17 @@ private fun HomeSchemeCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             StatusBadge(
-                text = if (scheme.jurisdiction == JurisdictionType.STATE) scheme.stateName ?: "State Govt" else "Central Govt",
+                text = if (scheme.jurisdiction == JurisdictionType.STATE) {
+                    scheme.stateName ?: stringResource(R.string.home_jurisdiction_state)
+                } else {
+                    stringResource(R.string.home_jurisdiction_central)
+                },
                 tone = if (scheme.jurisdiction == JurisdictionType.STATE) BadgeTone.SAFFRON else BadgeTone.PRIMARY
             )
             IconButton(onClick = onToggleBookmark) {
                 Icon(
                     imageVector = if (isBookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = "Bookmark"
+                    contentDescription = stringResource(R.string.home_bookmark_cd)
                 )
             }
         }

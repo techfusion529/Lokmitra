@@ -86,4 +86,60 @@ class DigiLockerViewModelTest {
         assertEquals("succeeded", vm.uiState.value.activeSession?.status)
         assertEquals(1, vm.uiState.value.retrievedDocuments.size)
     }
+
+    @Test
+    fun uploadsReplacesAndDeletesManualDocument() = runTest {
+        val docs = mutableListOf<UserDocumentDto>()
+        val fakeRepo = object : HybridDocumentsRepository {
+            override val isBackendConfigured = true
+            override suspend fun getSchemeChecklist(schemeId: String) = Result.success(SchemeDocumentChecklistResponseDto(schemeId, "Test"))
+            override suspend fun getSchemeReadiness(schemeId: String) = Result.success(SchemeDocumentReadinessResponseDto(schemeId))
+            override suspend fun getSchemeEligibilityReport(schemeId: String) = Result.success(HybridEligibilityReportDto(schemeId, "Test", "insufficient_evidence"))
+            override suspend fun createDigiLockerSession(schemeId: String?, docTypes: List<String>, consentGiven: Boolean, flow: String) =
+                Result.failure<HybridDigiLockerSessionResponseDto>(IllegalStateException("unused"))
+            override suspend fun getDigiLockerSessionStatus(sessionId: String) =
+                Result.failure<HybridDigiLockerSessionResponseDto>(IllegalStateException("unused"))
+            override suspend fun retrieveDigiLockerDocuments(sessionId: String, docTypes: List<String>?) =
+                Result.failure<RetrieveDigiLockerDocsResponseDto>(IllegalStateException("unused"))
+            override suspend fun uploadManualDocument(documentType: String, schemeId: String?, filename: String, mimeType: String, bytes: ByteArray): Result<UserDocumentDto> {
+                if (filename == "locked.pdf") return Result.failure(IllegalArgumentException("This PDF is password-protected."))
+                val d = UserDocumentDto("m1", documentType = documentType, source = "manual_upload", originalFilename = filename)
+                docs.add(d)
+                return Result.success(d)
+            }
+            override suspend fun reuploadDocument(documentId: String, filename: String, mimeType: String, bytes: ByteArray): Result<UserDocumentDto> {
+                val idx = docs.indexOfFirst { it.id == documentId }
+                val updated = docs[idx].copy(originalFilename = filename)
+                docs[idx] = updated
+                return Result.success(updated)
+            }
+            override suspend fun listDocuments(schemeId: String?) = Result.success(docs.toList())
+            override suspend fun deleteDocument(documentId: String): Result<Unit> {
+                docs.removeAll { it.id == documentId }
+                return Result.success(Unit)
+            }
+        }
+
+        val vm = DigiLockerViewModel(fakeRepo)
+        vm.initialize("wb-student-scholarship", "WB Scholarship")
+        advanceUntilIdle()
+
+        vm.uploadManualDocument("locked.pdf", "application/pdf", byteArrayOf(1, 2, 3))
+        advanceUntilIdle()
+        assertEquals("This PDF is password-protected.", vm.uiState.value.errorMessage)
+
+        vm.selectUploadDocType("income_certificate")
+        vm.uploadManualDocument("income.pdf", "application/pdf", byteArrayOf(1, 2, 3))
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.uploadedDocuments.size)
+        assertEquals("income.pdf", vm.uiState.value.uploadedDocuments.first().originalFilename)
+
+        vm.reuploadDocument("m1", "income_v2.png", "image/png", byteArrayOf(4, 5))
+        advanceUntilIdle()
+        assertEquals("income_v2.png", vm.uiState.value.uploadedDocuments.first().originalFilename)
+
+        vm.deleteDocument("m1")
+        advanceUntilIdle()
+        assertEquals(0, vm.uiState.value.uploadedDocuments.size)
+    }
 }

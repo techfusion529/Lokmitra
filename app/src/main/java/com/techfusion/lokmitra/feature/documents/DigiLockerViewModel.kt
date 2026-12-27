@@ -18,8 +18,11 @@ data class DigiLockerUiState(
     val schemeName: String = "Identity Verification",
     val consentGiven: Boolean = false,
     val isLoading: Boolean = false,
+    val isUploading: Boolean = false,
+    val selectedUploadDocType: String = "income_certificate",
     val activeSession: HybridDigiLockerSessionResponseDto? = null,
     val retrievedDocuments: List<UserDocumentDto> = emptyList(),
+    val uploadedDocuments: List<UserDocumentDto> = emptyList(),
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -46,11 +49,24 @@ class DigiLockerViewModel @Inject constructor(
         _uiState.update { it.copy(consentGiven = given, errorMessage = null) }
     }
 
+    fun selectUploadDocType(docType: String) {
+        _uiState.update { it.copy(selectedUploadDocType = docType, errorMessage = null) }
+    }
+
+    fun reportLaunchError(message: String) {
+        _uiState.update { it.copy(isLoading = false, statusMessage = null, errorMessage = message) }
+    }
+
     fun refreshDocuments() {
         val schemeId = _uiState.value.schemeId
         viewModelScope.launch {
             repository.listDocuments(schemeId).onSuccess { docs ->
-                _uiState.update { it.copy(retrievedDocuments = docs.filter { d -> d.source == "digilocker" }) }
+                _uiState.update {
+                    it.copy(
+                        retrievedDocuments = docs.filter { d -> d.source == "digilocker" },
+                        uploadedDocuments = docs.filter { d -> d.source != "digilocker" }
+                    )
+                }
             }
         }
     }
@@ -111,6 +127,101 @@ class DigiLockerViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "Status check failed.") }
+                }
+            )
+        }
+    }
+
+    fun uploadManualDocument(filename: String, mimeType: String, bytes: ByteArray) {
+        val snap = _uiState.value
+        if (bytes.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Selected file is empty.") }
+            return
+        }
+        _uiState.update { it.copy(isUploading = true, errorMessage = null, statusMessage = null) }
+        viewModelScope.launch {
+            repository.uploadManualDocument(
+                documentType = snap.selectedUploadDocType,
+                schemeId = snap.schemeId,
+                filename = filename,
+                mimeType = mimeType,
+                bytes = bytes
+            ).fold(
+                onSuccess = { doc ->
+                    _uiState.update {
+                        it.copy(
+                            isUploading = false,
+                            statusMessage = "Uploaded ${doc.documentType.replace('_', ' ')} for review."
+                        )
+                    }
+                    refreshDocuments()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isUploading = false,
+                            errorMessage = err.message ?: "Unable to upload document."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun reuploadDocument(documentId: String, filename: String, mimeType: String, bytes: ByteArray) {
+        if (bytes.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Selected file is empty.") }
+            return
+        }
+        _uiState.update { it.copy(isUploading = true, errorMessage = null, statusMessage = null) }
+        viewModelScope.launch {
+            repository.reuploadDocument(
+                documentId = documentId,
+                filename = filename,
+                mimeType = mimeType,
+                bytes = bytes
+            ).fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            isUploading = false,
+                            statusMessage = "Document replaced successfully."
+                        )
+                    }
+                    refreshDocuments()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isUploading = false,
+                            errorMessage = err.message ?: "Unable to replace document."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun deleteDocument(documentId: String) {
+        _uiState.update { it.copy(isUploading = true, errorMessage = null) }
+        viewModelScope.launch {
+            repository.deleteDocument(documentId).fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            isUploading = false,
+                            statusMessage = "Document removed."
+                        )
+                    }
+                    refreshDocuments()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isUploading = false,
+                            errorMessage = err.message ?: "Unable to remove document."
+                        )
+                    }
                 }
             )
         }
