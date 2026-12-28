@@ -358,6 +358,45 @@ async def voice_turn_stream(
         yield f"event: meta\ndata: {json.dumps(meta, ensure_ascii=False)}\n\n"
 
         full_parts: list[str] = []
+        sentence_buf = ""
+        chunk_index = 0
+        # Sentence/clause delimiters (including Hindi/Indic danda '।')
+        hard_breaks = (".", "!", "?", "।", "॥", "\n")
+        soft_breaks = (",", ";", ":")
+
+        async def _flush_audio_chunk(chunk_text: str):
+            nonlocal chunk_index
+            clean = chunk_text.strip()
+            if not clean or not payload.include_tts_audio:
+                return None
+            try:
+                tts_res = await service.synthesize(
+                    text=clean,
+                    language_code=payload.language_code,
+                    speaker=payload.tts_speaker,
+                )
+                if tts_res.audio_base64:
+                    idx = chunk_index
+                    chunk_index += 1
+                    return (
+                        "event: audio_chunk\ndata: "
+                        + json.dumps(
+                            {
+                                "index": idx,
+                                "text": clean,
+                                "audio_base64": tts_res.audio_base64,
+                                "mime_type": tts_res.mime_type,
+                                "tts_model": tts_res.model,
+                                "tts_speaker": tts_res.speaker,
+                            },
+                            ensure_ascii=False,
+                        )
+                        + "\n\n"
+                    )
+            except SarvamError:
+                return None
+            return None
+
         try:
             async for token in service.chat.stream_reply(
                 utterance=payload.utterance,
@@ -370,37 +409,37 @@ async def voice_turn_stream(
                 interaction_mode=payload.interaction_mode,
             ):
                 full_parts.append(token)
+                sentence_buf += token
                 yield f"event: token\ndata: {json.dumps({'delta': token}, ensure_ascii=False)}\n\n"
+
+                # Real-time streaming TTS: synthesize & emit audio chunk as soon as a natural sentence/clause ends
+                if payload.include_tts_audio and payload.interaction_mode == "call":
+                    stripped = sentence_buf.rstrip()
+                    should_flush = (
+                        (len(stripped) >= 18 and stripped.endswith(hard_breaks))
+                        or (chunk_index == 0 and len(stripped) >= 34 and stripped.endswith(soft_breaks))
+                    )
+                    if should_flush:
+                        ev = await _flush_audio_chunk(sentence_buf)
+                        sentence_buf = ""
+                        if ev:
+                            yield ev
         except SarvamError as exc:
             yield f"event: error\ndata: {json.dumps({'message': exc.message}, ensure_ascii=False)}\n\n"
             return
 
         full_text = "".join(full_parts).strip()
-        if payload.include_tts_audio and full_text:
-            try:
-                tts_res = await service.synthesize(
-                    text=full_text,
-                    language_code=payload.language_code,
-                    speaker=payload.tts_speaker,
-                )
-                if tts_res.audio_base64:
-                    yield (
-                        "event: audio\ndata: "
-                        + json.dumps(
-                            {
-                                "audio_base64": tts_res.audio_base64,
-                                "mime_type": tts_res.mime_type,
-                                "tts_model": tts_res.model,
-                                "tts_speaker": tts_res.speaker,
-                            },
-                            ensure_ascii=False,
-                        )
-                        + "\n\n"
-                    )
-            except SarvamError:
-                pass
+        if payload.include_tts_audio and payload.interaction_mode == "call":
+            if sentence_buf.strip():
+                ev = await _flush_audio_chunk(sentence_buf)
+                if ev:
+                    yield ev
+        elif payload.include_tts_audio and full_text:
+            ev = await _flush_audio_chunk(full_text)
+            if ev:
+                yield ev
 
-        yield f"event: done\ndata: {json.dumps({'reply_text': full_text, 'model': settings.SARVAM_CHAT_MODEL}, ensure_ascii=False)}\n\n"
+        yield f"event: done\ndata: {json.dumps({'reply_text': full_text, 'model': settings.SARVAM_CHAT_MODEL, 'audio_chunks': chunk_index}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         event_gen(),

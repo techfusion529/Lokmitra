@@ -132,8 +132,22 @@ fun LokMitraNavHost() {
                                 restoreState = true
                             }
                         },
-                        onOpenVoice = {
-                            navController.navigate(LokMitraRoute.Voice)
+                        onOpenDocs = {
+                            navController.navigate(LokMitraRoute.Documents) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onOpenApps = {
+                            navController.navigate(LokMitraRoute.Applications) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onOpenVoice = { mode, prompt ->
+                            navController.navigate(LokMitraRoute.Voice(initialMode = mode, initialPrompt = prompt))
                         }
                     )
                 }
@@ -189,8 +203,11 @@ fun LokMitraNavHost() {
                         onBack = { navController.popBackStack() }
                     )
                 }
-                composable<LokMitraRoute.Voice> {
+                composable<LokMitraRoute.Voice> { entry ->
+                    val args = entry.toRoute<LokMitraRoute.Voice>()
                     VoiceAssistantRoute(
+                        initialMode = args.initialMode,
+                        initialPrompt = args.initialPrompt,
                         onBack = { navController.popBackStack() }
                     )
                 }

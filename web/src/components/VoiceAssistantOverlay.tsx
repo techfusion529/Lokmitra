@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  AudioLines,
   Check,
   Copy,
   MessageSquare,
@@ -10,6 +11,7 @@ import {
   PhoneOff,
   RotateCcw,
   Send,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react'
@@ -119,6 +121,8 @@ export function VoiceAssistantOverlay({
   stateName,
   districtName,
   ageBand,
+  initialMode = 'chat',
+  initialPrompt = null,
   onClose,
   t,
 }: {
@@ -128,10 +132,12 @@ export function VoiceAssistantOverlay({
   stateName?: string
   districtName?: string
   ageBand?: string
+  initialMode?: SaarthiMode
+  initialPrompt?: string | null
   onClose: () => void
   t: (k: string) => string
 }) {
-  const [activeMode, setActiveMode] = useState<SaarthiMode>('chat')
+  const [activeMode, setActiveMode] = useState<SaarthiMode>(initialMode)
   const [messages, setMessages] = useState<SaarthiMsg[]>([])
   const [streaming, setStreaming] = useState('')
   const [streamingA2ui, setStreamingA2ui] = useState<A2UISurface | null>(null)
@@ -142,7 +148,7 @@ export function VoiceAssistantOverlay({
   const [chatMicActive, setChatMicActive] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Live Call state (continuous phone call with VAD & true barge-in)
+  // Live Call state (continuous phone call with adaptive noise-floor VAD & barge-in)
   const [callState, setCallState] = useState<CallState>('idle')
   const [callMuted, setCallMuted] = useState(false)
   const [callSeconds, setCallSeconds] = useState(0)
@@ -154,6 +160,12 @@ export function VoiceAssistantOverlay({
   const abortRef = useRef<AbortController | null>(null)
   const chatRecorderRef = useRef<MediaRecorder | null>(null)
   const chatChunksRef = useRef<Blob[]>([])
+  const didInitRef = useRef(false)
+
+  // Gapless FIFO streaming audio chunk queue (for real-time sentence-by-sentence TTS)
+  const audioQueueRef = useRef<string[]>([])
+  const isPlayingQueueRef = useRef(false)
+  const streamDoneRef = useRef(true)
 
   // Live Call audio/VAD refs
   const callActiveRef = useRef(false)
@@ -163,6 +175,8 @@ export function VoiceAssistantOverlay({
   const callCtxRef = useRef<AudioContext | null>(null)
   const callProcessorRef = useRef<ScriptProcessorNode | null>(null)
   const pcmChunksRef = useRef<Float32Array[]>([])
+  const noiseFloorRef = useRef(0.015)
+  const speechStreakRef = useRef(0)
   const speakingDetectedRef = useRef(false)
   const silenceStartRef = useRef<number>(0)
   const bargeStartRef = useRef<number>(0)
@@ -196,7 +210,7 @@ export function VoiceAssistantOverlay({
     return () => window.clearInterval(id)
   }, [callState])
 
-  // Wavy frequency-reactive ribbon visualizer for Live Call mode (NO center sphere)
+  // Wavy frequency-reactive ribbon visualizer for Live Call mode
   useEffect(() => {
     if (activeMode !== 'call') return
     const canvas = canvasRef.current
@@ -214,7 +228,7 @@ export function VoiceAssistantOverlay({
         m === 'listening'
           ? Math.max(0.24, ampRef.current)
           : m === 'speaking'
-          ? 0.52 + 0.22 * Math.sin(phase * 2.2)
+          ? 0.54 + 0.22 * Math.sin(phase * 2.2)
           : m === 'thinking'
           ? 0.34
           : 0.14
@@ -232,10 +246,10 @@ export function VoiceAssistantOverlay({
       const midY = h / 2
       const maxAmp = h * 0.38 * energy
       const waves = [
-        { colors: ['#3B82F6', '#8B5CF6', '#FB923C'], freq: 1.6, dir: 1.0, width: 3.6, alpha: 0.95, scale: 1.0 },
-        { colors: ['#60A5FA', '#A78BFA', '#34D399'], freq: 2.2, dir: -1.3, width: 2.6, alpha: 0.72, scale: 0.76 },
-        { colors: ['#8B5CF6', '#3B82F6', '#60A5FA'], freq: 2.9, dir: 1.7, width: 2.0, alpha: 0.52, scale: 0.56 },
-        { colors: ['#34D399', '#60A5FA', '#FB923C'], freq: 1.2, dir: -0.8, width: 1.6, alpha: 0.38, scale: 0.65 },
+        { colors: ['#3B82F6', '#8B5CF6', '#FB923C'], freq: 1.6, dir: 1.0, width: 3.4, alpha: 0.95, scale: 1.0 },
+        { colors: ['#60A5FA', '#A78BFA', '#34D399'], freq: 2.2, dir: -1.3, width: 2.4, alpha: 0.72, scale: 0.76 },
+        { colors: ['#8B5CF6', '#3B82F6', '#60A5FA'], freq: 2.9, dir: 1.7, width: 1.8, alpha: 0.52, scale: 0.56 },
+        { colors: ['#34D399', '#60A5FA', '#FB923C'], freq: 1.2, dir: -0.8, width: 1.5, alpha: 0.38, scale: 0.65 },
       ]
 
       for (const wv of waves) {
@@ -253,8 +267,8 @@ export function VoiceAssistantOverlay({
           else ctx.lineTo(x, y)
         }
         ctx.strokeStyle = grad
-        ctx.globalAlpha = wv.alpha * 0.25
-        ctx.lineWidth = wv.width * 3.4
+        ctx.globalAlpha = wv.alpha * 0.24
+        ctx.lineWidth = wv.width * 3.2
         ctx.lineCap = 'round'
         ctx.stroke()
 
@@ -270,6 +284,9 @@ export function VoiceAssistantOverlay({
   }, [activeMode])
 
   const stopPlayback = () => {
+    audioQueueRef.current = []
+    isPlayingQueueRef.current = false
+    streamDoneRef.current = true
     try {
       audioRef.current?.pause()
       audioRef.current = null
@@ -277,6 +294,40 @@ export function VoiceAssistantOverlay({
       /* ignore */
     }
     setPlayingMsgId(null)
+  }
+
+  const pumpAudioQueue = () => {
+    if (isPlayingQueueRef.current) return
+    const nextB64 = audioQueueRef.current.shift()
+    if (!nextB64) {
+      if (streamDoneRef.current && callActiveRef.current && callStateRef.current === 'speaking') {
+        pcmChunksRef.current = []
+        speakingDetectedRef.current = false
+        speechStreakRef.current = 0
+        setCallState('listening')
+        setCallCaption('Listening… speak naturally to interrupt')
+      }
+      return
+    }
+    isPlayingQueueRef.current = true
+    if (callActiveRef.current && callStateRef.current !== 'speaking') {
+      setCallState('speaking')
+    }
+    const audio = new Audio(`data:audio/wav;base64,${nextB64}`)
+    audioRef.current = audio
+    const onDone = () => {
+      isPlayingQueueRef.current = false
+      pumpAudioQueue()
+    }
+    audio.onended = onDone
+    audio.onerror = onDone
+    audio.play().catch(onDone)
+  }
+
+  const enqueueAudioChunk = (b64: string) => {
+    if (!b64 || !callActiveRef.current) return
+    audioQueueRef.current.push(b64)
+    pumpAudioQueue()
   }
 
   const endLiveCall = () => {
@@ -296,6 +347,7 @@ export function VoiceAssistantOverlay({
     callCtxRef.current = null
     pcmChunksRef.current = []
     speakingDetectedRef.current = false
+    speechStreakRef.current = 0
     setCallState('idle')
     setCallSeconds(0)
     setCallCaption('Call ended — tap Start Call anytime')
@@ -345,6 +397,8 @@ export function VoiceAssistantOverlay({
     const controller = new AbortController()
     abortRef.current = controller
 
+    stopPlayback()
+    streamDoneRef.current = mode !== 'call'
     setError(null)
     if (mode === 'chat') {
       setIsSending(true)
@@ -379,6 +433,8 @@ export function VoiceAssistantOverlay({
         age_band: ageBand,
       },
     }
+
+    let streamedChunkCount = 0
 
     try {
       const { base, headers } = await getApiBaseAndHeaders()
@@ -425,8 +481,18 @@ export function VoiceAssistantOverlay({
                 fullText += String(data.delta)
                 if (mode === 'chat') setStreaming(fullText)
                 else setCallCaption(fullText)
+              } else if (currentEvent === 'audio_chunk' && data.audio_base64) {
+                // Start speaking clause/sentence immediately while tokens keep streaming!
+                if (mode === 'call' && callActiveRef.current) {
+                  streamedChunkCount++
+                  enqueueAudioChunk(String(data.audio_base64))
+                }
               } else if (currentEvent === 'audio' && data.audio_base64) {
                 audioB64 = String(data.audio_base64)
+                if (mode === 'call' && callActiveRef.current && streamedChunkCount === 0) {
+                  streamedChunkCount++
+                  enqueueAudioChunk(audioB64)
+                }
               }
             } catch {
               /* ignore partial */
@@ -455,15 +521,10 @@ export function VoiceAssistantOverlay({
       setStreamingA2ui(null)
 
       if (mode === 'call') {
-        if (audioB64 && callActiveRef.current) {
-          setCallState('speaking')
-          setCallCaption(finalReply)
-          playAudio(audioB64, newMsg.id, () => {
-            if (callActiveRef.current) {
-              setCallState('listening')
-              setCallCaption('Listening… speak anytime to interrupt')
-            }
-          })
+        streamDoneRef.current = true
+        if (streamedChunkCount > 0) {
+          // If queue already drained while waiting for stream end, switch back to listening
+          pumpAudioQueue()
         } else if (callActiveRef.current) {
           setCallState('listening')
           setCallCaption('Listening…')
@@ -471,7 +532,6 @@ export function VoiceAssistantOverlay({
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
-      // Fallback to non-streaming /voice/turn
       try {
         const res = await api.sendVoiceTurn(payload)
         if (res.prism) setLastPrism(res.prism)
@@ -490,14 +550,9 @@ export function VoiceAssistantOverlay({
         setStreaming('')
         setStreamingA2ui(null)
         if (mode === 'call' && res.audio_base64 && callActiveRef.current) {
-          setCallState('speaking')
+          streamDoneRef.current = true
           setCallCaption(res.reply_text)
-          playAudio(res.audio_base64, newMsg.id, () => {
-            if (callActiveRef.current) {
-              setCallState('listening')
-              setCallCaption('Listening… speak anytime to interrupt')
-            }
-          })
+          enqueueAudioChunk(res.audio_base64)
         } else if (mode === 'call' && callActiveRef.current) {
           setCallState('listening')
         }
@@ -510,6 +565,17 @@ export function VoiceAssistantOverlay({
     }
   }
 
+  // Apply initial prompt/mode once when launched from Home quick actions
+  useEffect(() => {
+    if (didInitRef.current) return
+    didInitRef.current = true
+    if (initialMode === 'call') {
+      startLiveCall()
+    } else if (initialPrompt && initialPrompt.trim()) {
+      runTurn(initialPrompt.trim(), 'chat')
+    }
+  }, [])
+
   // ---- Chat Mode: single-turn Mic STT ----
   const toggleChatMic = async () => {
     if (chatMicActive) {
@@ -518,7 +584,9 @@ export function VoiceAssistantOverlay({
       return
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
       chatChunksRef.current = []
       const recorder = new MediaRecorder(stream)
       chatRecorderRef.current = recorder
@@ -553,7 +621,7 @@ export function VoiceAssistantOverlay({
     }
   }
 
-  // ---- Live Call Mode: continuous hands-free VAD + true barge-in interruption ----
+  // ---- Live Call Mode: adaptive noise-floor VAD + stricter barge-in ----
   const startLiveCall = async () => {
     setError(null)
     try {
@@ -574,12 +642,12 @@ export function VoiceAssistantOverlay({
       setCallState('listening')
       setCallCaption('Listening… speak naturally in any Indian language')
       pcmChunksRef.current = []
+      noiseFloorRef.current = 0.015
+      speechStreakRef.current = 0
       speakingDetectedRef.current = false
 
-      const speechThreshold = 0.032
-      const bargeThreshold = 0.068
-      const silenceMsToSend = 1150
-      const bargeHoldMs = 220
+      const silenceMsToSend = 1100
+      const bargeHoldMs = 480
 
       processor.onaudioprocess = (e) => {
         if (!callActiveRef.current) return
@@ -597,7 +665,8 @@ export function VoiceAssistantOverlay({
         const now = performance.now()
         const st = callStateRef.current
 
-        // TRUE BARGE-IN: if user talks over Saarthi speaking, interrupt immediately!
+        // Strict barge-in: require sustained loud voice over adaptive floor (prevents speaker/fan triggers)
+        const bargeThreshold = Math.max(0.095, noiseFloorRef.current * 4.5)
         if (st === 'speaking') {
           if (rms > bargeThreshold) {
             if (!bargeStartRef.current) bargeStartRef.current = now
@@ -607,6 +676,7 @@ export function VoiceAssistantOverlay({
               abortRef.current?.abort()
               pcmChunksRef.current = [new Float32Array(input)]
               speakingDetectedRef.current = true
+              speechStreakRef.current = 2
               silenceStartRef.current = now
               setCallState('listening')
               setCallCaption('Go ahead, I’m listening…')
@@ -619,19 +689,29 @@ export function VoiceAssistantOverlay({
 
         if (st !== 'listening') return
 
+        // Update room noise floor slowly when not speaking
+        if (!speakingDetectedRef.current && rms < 0.055) {
+          noiseFloorRef.current = noiseFloorRef.current * 0.92 + rms * 0.08
+        }
+        const speechThreshold = Math.max(0.048, noiseFloorRef.current * 3.0)
+
         if (rms > speechThreshold) {
-          speakingDetectedRef.current = true
-          silenceStartRef.current = now
+          speechStreakRef.current += 1
+          if (speechStreakRef.current >= 2) {
+            speakingDetectedRef.current = true
+            silenceStartRef.current = now
+          }
           pcmChunksRef.current.push(new Float32Array(input))
         } else if (speakingDetectedRef.current) {
+          speechStreakRef.current = 0
           pcmChunksRef.current.push(new Float32Array(input))
           if (now - silenceStartRef.current > silenceMsToSend) {
-            // End of user utterance — send automatically to Saaras v4!
             const captured = pcmChunksRef.current
             pcmChunksRef.current = []
             speakingDetectedRef.current = false
+            speechStreakRef.current = 0
             const wav = encodeFloat32ToWav16k(captured, actx.sampleRate)
-            if (wav.size < 4000) return
+            if (wav.size < 6000) return
             setCallState('thinking')
             setCallCaption('Understanding with Saaras v4…')
             api
@@ -655,6 +735,10 @@ export function VoiceAssistantOverlay({
                 }
               })
           }
+        } else {
+          speechStreakRef.current = 0
+          // Keep tiny rolling pre-buffer only
+          if (pcmChunksRef.current.length > 4) pcmChunksRef.current.shift()
         }
       }
 
@@ -704,7 +788,7 @@ export function VoiceAssistantOverlay({
     <div
       className="fixed inset-0 z-50 flex flex-col"
       style={{
-        background: 'linear-gradient(180deg, #060C1A 0%, #0B1429 52%, #060C1A 100%)',
+        background: 'linear-gradient(180deg, #060C1A 0%, #0A1326 52%, #060C1A 100%)',
         color: '#F1F5F9',
       }}
     >
@@ -712,13 +796,13 @@ export function VoiceAssistantOverlay({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 18% 18%, rgba(59,130,246,0.22), transparent 44%), radial-gradient(circle at 86% 74%, rgba(139,92,246,0.20), transparent 46%)',
+            'radial-gradient(circle at 20% 10%, rgba(59,130,246,0.16), transparent 44%), radial-gradient(circle at 82% 84%, rgba(139,92,246,0.15), transparent 46%)',
         }}
       />
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-4xl flex-col px-3.5 py-3 sm:px-5 sm:py-4">
-        {/* Top Bar: Back + Saarthi + Mode Toggle + Language */}
-        <header className="flex flex-wrap items-center justify-between gap-2">
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-3xl flex-col px-4 py-3 sm:px-6 sm:py-4">
+        {/* Clean Gemini-style Top Bar */}
+        <header className="flex flex-wrap items-center justify-between gap-2 pb-2">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -726,32 +810,24 @@ export function VoiceAssistantOverlay({
                 endLiveCall()
                 onClose()
               }}
-              className="rounded-full p-2 text-white hover:bg-white/10 cursor-pointer"
+              className="rounded-full p-2 text-slate-200 hover:bg-white/10 cursor-pointer"
               aria-label="Back"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-base font-bold">Saarthi</span>
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#60A5FA]">
-                  A2UI
-                </span>
-              </div>
-              <div className="truncate text-[10px] text-[#93C5FD]">
-                saaras:v4 · sarvam-prism · 105B · bulbul:v3
-              </div>
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[#60A5FA]" />
+              <span className="text-base font-bold tracking-tight">Saarthi</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Mode Switcher: Chat | Live Call */}
-            <div className="flex rounded-full border border-white/15 bg-white/5 p-0.5 text-xs font-semibold">
+            <div className="flex rounded-full bg-white/[0.06] p-0.5 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => switchMode('chat')}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
-                  activeMode === 'chat' ? 'bg-[#60A5FA] text-[#060C1A]' : 'text-slate-300 hover:text-white'
+                  activeMode === 'chat' ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 <MessageSquare className="h-3.5 w-3.5" />
@@ -761,7 +837,7 @@ export function VoiceAssistantOverlay({
                 type="button"
                 onClick={() => switchMode('call')}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
-                  activeMode === 'call' ? 'bg-[#FB923C] text-[#060C1A]' : 'text-slate-300 hover:text-white'
+                  activeMode === 'call' ? 'bg-[#FB923C]/90 text-[#060C1A] font-semibold' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 <Phone className="h-3.5 w-3.5" />
@@ -772,39 +848,48 @@ export function VoiceAssistantOverlay({
           </div>
         </header>
 
-        {/* Prism readout pill */}
-        {lastPrism && (
-          <div className="mt-2 flex flex-wrap gap-2">
+        {lastPrism && activeMode === 'chat' && (
+          <div className="mb-1 flex flex-wrap gap-2">
             <StatusBadge
-              text={`Prism: ${lastPrism.intent.replace(/_/g, ' ')} · ${Math.round(lastPrism.confidence * 100)}%`}
+              text={`${lastPrism.intent.replace(/_/g, ' ')} · ${Math.round(lastPrism.confidence * 100)}%`}
               tone="primary"
             />
           </div>
         )}
 
         {error && (
-          <div className="mt-2 rounded-xl bg-[#42181E] px-3 py-2 text-xs text-[#F87171]">{error}</div>
+          <div className="mb-2 rounded-xl bg-[#42181E]/90 px-3.5 py-2 text-xs text-[#F87171]">{error}</div>
         )}
 
-        {/* ==================== CHAT MODE (A2UI Rich Chatbot) ==================== */}
+        {/* ==================== GEMINI-STYLE AIRY CHAT MODE ==================== */}
         {activeMode === 'chat' ? (
           <>
-            <div className="mt-3 flex-1 space-y-4 overflow-y-auto pr-1">
+            <div className="mt-1 flex-1 space-y-6 overflow-y-auto px-1 pb-4">
               {messages.length === 0 && !streaming && (
-                <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center space-y-4 text-center">
-                  <div>
-                    <h2 className="text-xl font-bold">Namaste — I’m Saarthi</h2>
-                    <p className="mt-1 text-xs text-slate-300">
-                      Ask about schemes, compare benefits, check document readiness, and open official portals directly.
+                <div className="mx-auto flex h-full max-w-lg flex-col items-center justify-center space-y-6 text-center">
+                  <div className="space-y-2">
+                    <div
+                      className="mx-auto flex h-12 w-12 items-center justify-center rounded-full"
+                      style={{
+                        background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 55%, #FB923C 100%)',
+                      }}
+                    >
+                      <Sparkles className="h-6 w-6 text-white" />
+                    </div>
+                    <h2 className="text-2xl font-semibold tracking-tight text-white">
+                      Hello{firstName ? `, ${firstName}` : ''}
+                    </h2>
+                    <p className="text-sm text-slate-400">
+                      How can I help with schemes, documents, or eligibility today?
                     </p>
                   </div>
-                  <div className="grid w-full gap-2 sm:grid-cols-2">
+                  <div className="flex flex-wrap justify-center gap-2">
                     {STARTER_PROMPTS.map((prompt) => (
                       <button
                         key={prompt}
                         type="button"
                         onClick={() => runTurn(prompt, 'chat')}
-                        className="rounded-[14px] border border-white/15 bg-white/5 px-3.5 py-2.5 text-left text-xs font-medium text-slate-100 transition hover:bg-white/10 cursor-pointer"
+                        className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.09] cursor-pointer"
                       >
                         {prompt}
                       </button>
@@ -816,64 +901,73 @@ export function VoiceAssistantOverlay({
               {messages.map((m, idx) => (
                 <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {m.role === 'user' ? (
-                    <div className="max-w-[82%] rounded-2xl bg-[#60A5FA]/20 px-4 py-2.5 text-sm text-white">
+                    <div className="max-w-[82%] rounded-[22px] bg-[#1E2E4E] px-4 py-2.5 text-[14.5px] leading-relaxed text-slate-100">
                       {m.text}
                     </div>
                   ) : (
-                    <div className="w-full max-w-[96%] rounded-[18px] border border-white/12 bg-[#101D38]/88 p-4">
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#60A5FA]">Saarthi</span>
-                        {m.modelTag && (
-                          <span className="text-[10px] text-slate-400">Token Factory · {m.modelTag}</span>
-                        )}
+                    /* Gemini-style: flowing response, NO outer box border */
+                    <div className="flex w-full items-start gap-3">
+                      <div
+                        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 60%, #FB923C 100%)',
+                        }}
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-white" />
                       </div>
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-100">{m.text}</p>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="whitespace-pre-wrap text-[15px] leading-[1.68] text-slate-100">
+                          {m.text}
+                        </p>
 
-                      {m.a2ui && (
-                        <A2UIRenderer
-                          surface={m.a2ui}
-                          onSuggestionClick={(q) => runTurn(q, 'chat')}
-                        />
-                      )}
+                        {m.a2ui && (
+                          <A2UIRenderer
+                            surface={m.a2ui}
+                            onSuggestionClick={(q) => runTurn(q, 'chat')}
+                          />
+                        )}
 
-                      {/* Chatbot Actions: Copy · Listen · Retry */}
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-2.5">
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(m)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 cursor-pointer"
-                        >
-                          {copiedId === m.id ? (
-                            <Check className="h-3.5 w-3.5 text-[#34D399]" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                          <span>{copiedId === m.id ? 'Copied' : 'Copy'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSpeakMsg(m)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 cursor-pointer"
-                        >
-                          {playingMsgId === m.id ? (
-                            <VolumeX className="h-3.5 w-3.5 text-[#FB923C]" />
-                          ) : (
-                            <Volume2 className="h-3.5 w-3.5" />
-                          )}
-                          <span>{playingMsgId === m.id ? 'Stop' : 'Listen (bulbul:v3)'}</span>
-                        </button>
-                        {idx === messages.length - 1 && m.sourceUtterance && (
+                        {/* Minimal monochrome action icons */}
+                        <div className="flex items-center gap-1 pt-1.5 text-slate-400">
                           <button
                             type="button"
-                            onClick={() =>
-                              runTurn(m.sourceUtterance!, 'chat', m.languageCode, { replaceLastAssistant: true })
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-white/10 cursor-pointer"
+                            onClick={() => handleCopy(m)}
+                            title="Copy response"
+                            className="rounded-full p-1.5 transition hover:bg-white/10 hover:text-white cursor-pointer"
                           >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            <span>Retry</span>
+                            {copiedId === m.id ? (
+                              <Check className="h-4 w-4 text-[#34D399]" />
+                            ) : (
+                              <Copy className="h-4 w-4" />
+                            )}
                           </button>
-                        )}
+                          <button
+                            type="button"
+                            onClick={() => handleSpeakMsg(m)}
+                            title={playingMsgId === m.id ? 'Stop' : 'Listen'}
+                            className="rounded-full p-1.5 transition hover:bg-white/10 hover:text-white cursor-pointer"
+                          >
+                            {playingMsgId === m.id ? (
+                              <VolumeX className="h-4 w-4 text-[#FB923C]" />
+                            ) : (
+                              <Volume2 className="h-4 w-4" />
+                            )}
+                          </button>
+                          {idx === messages.length - 1 && m.sourceUtterance && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                runTurn(m.sourceUtterance!, 'chat', m.languageCode, {
+                                  replaceLastAssistant: true,
+                                })
+                              }
+                              title="Retry"
+                              className="rounded-full p-1.5 transition hover:bg-white/10 hover:text-white cursor-pointer"
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -881,80 +975,109 @@ export function VoiceAssistantOverlay({
               ))}
 
               {(streaming || streamingA2ui) && (
-                <div className="w-full max-w-[96%] rounded-[18px] border border-white/12 bg-[#101D38]/88 p-4">
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#60A5FA]">Saarthi</span>
-                    <span className="text-[10px] text-[#FB923C]">Streaming · sarvam-105b-conversations</span>
+                <div className="flex w-full items-start gap-3">
+                  <div
+                    className="mt-0.5 flex h-7 w-7 shrink-0 animate-pulse items-center justify-center rounded-full"
+                    style={{
+                      background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 60%, #FB923C 100%)',
+                    }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-white" />
                   </div>
-                  {streaming && <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-100">{streaming}</p>}
-                  {streamingA2ui && (
-                    <A2UIRenderer surface={streamingA2ui} onSuggestionClick={(q) => runTurn(q, 'chat')} />
-                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {streaming && (
+                      <p className="whitespace-pre-wrap text-[15px] leading-[1.68] text-slate-100">
+                        {streaming}
+                      </p>
+                    )}
+                    {streamingA2ui && (
+                      <A2UIRenderer
+                        surface={streamingA2ui}
+                        onSuggestionClick={(q) => runTurn(q, 'chat')}
+                      />
+                    )}
+                  </div>
                 </div>
               )}
               <div ref={scrollEndRef} />
             </div>
 
-            {/* Chat Composer with Mic STT + Text + Send */}
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleChatMic}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition cursor-pointer"
-                style={{
-                  background: chatMicActive ? '#FB923C' : 'rgba(255,255,255,0.1)',
-                  color: chatMicActive ? '#060C1A' : '#F1F5F9',
-                }}
-                aria-label="Speak to type"
-                title="Voice input (Saaras v4)"
-              >
-                <Mic className="h-5 w-5" />
-              </button>
-              <input
-                value={textInput}
-                onChange={(e) => setTextInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && textInput.trim() && !isSending) {
-                    const v = textInput
-                    setTextInput('')
-                    runTurn(v, 'chat')
-                  }
-                }}
-                placeholder="Ask Saarthi about any scheme, document, or eligibility…"
-                className="lm-input !rounded-full !border-white/20 !bg-white/5 !text-white"
-              />
-              <button
-                type="button"
-                disabled={!textInput.trim() || isSending}
-                onClick={() => {
-                  const v = textInput
-                  setTextInput('')
-                  runTurn(v, 'chat')
-                }}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#60A5FA] text-[#060C1A] disabled:opacity-40 cursor-pointer"
-                aria-label="Send"
-              >
-                <Send className="h-5 w-5" />
-              </button>
+            {/* Floating Gemini-style Pill Composer */}
+            <div className="pt-2">
+              <div className="flex items-center gap-1.5 rounded-full border border-white/12 bg-[#111C33]/92 py-1.5 pl-4 pr-1.5 shadow-xl">
+                <input
+                  value={textInput}
+                  onChange={(e) => setTextInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && textInput.trim() && !isSending) {
+                      const v = textInput
+                      setTextInput('')
+                      runTurn(v, 'chat')
+                    }
+                  }}
+                  placeholder="Ask Saarthi…"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-white placeholder-slate-400 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={toggleChatMic}
+                  title="Voice input (Saaras v4)"
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
+                    chatMicActive
+                      ? 'bg-[#FB923C] text-[#060C1A]'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Mic className="h-4.5 w-4.5" />
+                </button>
+                {textInput.trim() ? (
+                  <button
+                    type="button"
+                    disabled={isSending}
+                    onClick={() => {
+                      const v = textInput
+                      setTextInput('')
+                      runTurn(v, 'chat')
+                    }}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#60A5FA] text-[#060C1A] disabled:opacity-40 cursor-pointer"
+                    aria-label="Send"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      switchMode('call')
+                      startLiveCall()
+                    }}
+                    title="Start Live Call"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/12 text-white transition hover:bg-[#FB923C] hover:text-[#060C1A] cursor-pointer"
+                    aria-label="Live Call"
+                  >
+                    <AudioLines className="h-4.5 w-4.5" />
+                  </button>
+                )}
+              </div>
             </div>
           </>
         ) : (
-          /* ==================== LIVE CALL MODE (Real-Time Phone Call + Barge-In) ==================== */
-          <div className="flex flex-1 flex-col items-center justify-between py-6 text-center">
+          /* ==================== AIRY LIVE CALL MODE (Streaming Clause TTS + Adaptive VAD) ==================== */
+          <div className="flex flex-1 flex-col items-center justify-between py-8 text-center">
             <div className="space-y-1.5">
-              <div className="text-2xl font-bold tracking-tight">Saarthi Live Call</div>
-              <div className="text-xs text-[#93C5FD]">
+              <div className="text-2xl font-semibold tracking-tight text-white">Saarthi Live</div>
+              <div className="text-xs font-medium text-[#93C5FD]">
                 {callState === 'idle'
-                  ? 'Hands-free conversation with automatic interruption (barge-in)'
+                  ? 'Real-time voice with noise suppression & barge-in'
                   : `${formatCallTime(callSeconds)} · ${callState.toUpperCase()}`}
               </div>
             </div>
 
-            <div className="w-full max-w-2xl space-y-5">
-              <canvas ref={canvasRef} className="h-[160px] w-full" />
-              <div className="mx-auto min-h-[56px] max-w-xl rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm leading-relaxed text-slate-100">
+            <div className="w-full max-w-2xl space-y-6">
+              <canvas ref={canvasRef} className="h-[170px] w-full" />
+              <p className="mx-auto min-h-[56px] max-w-lg px-4 text-[15px] leading-relaxed text-slate-200">
                 {callCaption}
-              </div>
+              </p>
             </div>
 
             <div className="flex items-center gap-4">
@@ -972,7 +1095,7 @@ export function VoiceAssistantOverlay({
                   <button
                     type="button"
                     onClick={() => setCallMuted((m) => !m)}
-                    className="flex h-13 w-13 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+                    className="flex h-13 w-13 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
                     aria-label={callMuted ? 'Unmute' : 'Mute'}
                   >
                     {callMuted ? <MicOff className="h-5 w-5 text-[#F87171]" /> : <Mic className="h-5 w-5" />}

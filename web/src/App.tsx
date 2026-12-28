@@ -19,6 +19,8 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
+  AudioLines,
   Upload,
   User as UserIcon,
 } from 'lucide-react'
@@ -118,6 +120,19 @@ function useResolvedTheme(pref: ThemePreference): boolean {
   return isDark
 }
 
+function formatCitizenGreetingName(raw: string): string {
+  const clean = (raw || '').trim()
+  if (!clean) return 'Citizen'
+  const beforeAt = clean.split('@')[0]
+  if (clean.includes(' ') && beforeAt === clean) return clean
+  const stripped = beforeAt.replace(/[._-]+/g, ' ').replace(/\d+$/g, '').trim()
+  if (!stripped) return beforeAt
+  return stripped
+    .split(/\s+/)
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
+    .join(' ')
+}
+
 function greetingKey(): string {
   const h = new Date().getHours()
   if (h >= 4 && h <= 11) return 'greeting_morning'
@@ -172,7 +187,13 @@ export default function App() {
   const [consentGiven, setConsentGiven] = useState(false)
   const [vaultUnlocked, setVaultUnlocked] = useState(false)
   const [vaultExpiresAt, setVaultExpiresAt] = useState<number | null>(null)
-  const [showVoice, setShowVoice] = useState(false)
+  const [voiceLaunch, setVoiceLaunch] = useState<{
+    open: boolean
+    mode: 'chat' | 'call'
+    prompt: string | null
+  }>({ open: false, mode: 'chat', prompt: null })
+  const openSaarthi = (mode: 'chat' | 'call' = 'chat', prompt: string | null = null) =>
+    setVoiceLaunch({ open: true, mode, prompt })
   const [docs, setDocs] = useState<UserDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(false)
   const [uploadDocType, setUploadDocType] = useState<string>('income_certificate')
@@ -509,7 +530,7 @@ export default function App() {
   const dlDocs = docs.filter((d) => d.source === 'digilocker')
   const manualDocs = docs.filter((d) => d.source !== 'digilocker')
   const isDlConnected = dlSession?.status === 'succeeded'
-  const displayName = profile?.full_name || user?.displayName || 'Citizen'
+  const displayName = formatCitizenGreetingName(profile?.full_name || user?.displayName || 'Citizen')
 
   // Mirror Android's rememberSarvamScriptText for dynamic proper nouns (name, location, father's name)
   const localizedName = useSarvamScriptText(displayName, langCode)
@@ -757,41 +778,128 @@ export default function App() {
                   </div>
                 </header>
 
-                {/* Talk to Saarthi Hero Card (matches Android HomeScreen) */}
+                {/* Elevated Gemini-inspired Saarthi Hero Card */}
                 <div
-                  onClick={() => setShowVoice(true)}
-                  className="lm-card lm-card-interactive flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="relative overflow-hidden rounded-[24px] p-5"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 12% 10%, rgba(59,130,246,0.18), transparent 52%), radial-gradient(circle at 90% 80%, rgba(251,146,60,0.12), transparent 48%), var(--lm-surface-high)',
+                    border: '1px solid rgba(96,165,250,0.38)',
+                  }}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white shadow-md"
-                      style={{
-                        background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 55%, #FB923C 100%)',
-                      }}
-                    >
-                      <Mic className="h-6 w-6" />
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <div
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-md"
+                        style={{
+                          background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 55%, #FB923C 100%)',
+                        }}
+                      >
+                        <Sparkles className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[19px] font-bold tracking-tight">Saarthi</span>
+                          <span className="rounded-full bg-sky-400/15 px-2.5 py-0.5 text-[10px] font-semibold text-sky-300">
+                            AI Guide
+                          </span>
+                        </div>
+                        <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                          Ask schemes in 23 languages or talk hands-free
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-[16px] font-bold">Saarthi · AI Guide &amp; Live Call</div>
-                      <p className="truncate text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                        A2UI rich chat with KPIs, tables &amp; portals — or hands-free Live Call with interruptions.
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-medium" style={{ color: 'var(--lm-primary)' }}>
-                        saaras:v4 · sarvam-prism · 105B · bulbul:v3 · A2UI
-                      </p>
+
+                    <div className="flex flex-col gap-2.5 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={() => openSaarthi('chat', null)}
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[14px] bg-[#60A5FA] px-4 text-sm font-semibold text-[#060C1A] transition hover:opacity-92 cursor-pointer"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        <span>Ask Saarthi</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openSaarthi('call', null)}
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[14px] border border-[#FB923C]/65 bg-[#FB923C]/8 px-4 text-sm font-semibold text-[#FB923C] transition hover:bg-[#FB923C]/16 cursor-pointer"
+                      >
+                        <AudioLines className="h-4 w-4" />
+                        <span>Live Call</span>
+                      </button>
+                    </div>
+
+                    <div className="lm-no-scrollbar flex gap-2 overflow-x-auto">
+                      {[
+                        ['PM-KISAN status', 'Check my PM-KISAN eligibility'],
+                        ['Health cover ₹5L', 'Ayushman Bharat (PM-JAY) details'],
+                        ['Student grants', 'Show education scholarships for me'],
+                      ].map(([label, prompt]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => openSaarthi('chat', prompt)}
+                          className="shrink-0 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium transition hover:bg-white/[0.1] cursor-pointer"
+                          style={{ color: 'var(--lm-on-surface)' }}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setShowVoice(true)
-                    }}
-                    className="lm-btn-primary shrink-0"
-                  >
-                    <Mic className="h-4 w-4" />
-                    <span>Talk to Saarthi</span>
-                  </button>
+                </div>
+
+                {/* 3 Interactive Quick-Shortcut Tiles */}
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                  {[
+                    {
+                      tab: 'discover' as Tab,
+                      icon: Compass,
+                      accent: '#60A5FA',
+                      bg: 'rgba(96,165,250,0.16)',
+                      title: t('nav_discover'),
+                      subtitle: `${schemes.length} schemes`,
+                    },
+                    {
+                      tab: 'docs' as Tab,
+                      icon: FileText,
+                      accent: '#34D399',
+                      bg: 'rgba(52,211,153,0.16)',
+                      title: 'Docs Vault',
+                      subtitle: 'Protected',
+                    },
+                    {
+                      tab: 'apps' as Tab,
+                      icon: FolderOpen,
+                      accent: '#FB923C',
+                      bg: 'rgba(251,146,60,0.16)',
+                      title: t('nav_apps'),
+                      subtitle: 'Eligibility',
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <button
+                        key={item.tab}
+                        type="button"
+                        onClick={() => setTab(item.tab)}
+                        className="lm-card lm-card-interactive flex flex-col items-start gap-2 p-3.5 text-left cursor-pointer"
+                      >
+                        <span
+                          className="flex h-8.5 w-8.5 items-center justify-center rounded-[10px]"
+                          style={{ background: item.bg, color: item.accent }}
+                        >
+                          <Icon className="h-[18px] w-[18px]" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-semibold">{item.title}</div>
+                          <div className="truncate text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                            {item.subtitle}
+                          </div>
+                        </div>
+                      </button>
+                    )
+                  })}
                 </div>
 
                 <section className="space-y-2.5 pt-1">
@@ -1869,7 +1977,7 @@ export default function App() {
           </div>
         </ModalSheet>
       )}
-      {showVoice && (
+      {voiceLaunch.open && (
         <VoiceAssistantOverlay
           langCode={langCode}
           onLanguageChange={setLangCode}
@@ -1877,7 +1985,9 @@ export default function App() {
           stateName={selectedState}
           districtName={selectedDistrict}
           ageBand={profile?.age ? `${profile.age} yrs` : undefined}
-          onClose={() => setShowVoice(false)}
+          initialMode={voiceLaunch.mode}
+          initialPrompt={voiceLaunch.prompt}
+          onClose={() => setVoiceLaunch({ open: false, mode: 'chat', prompt: null })}
           t={t}
         />
       )}

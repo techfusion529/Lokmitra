@@ -31,5 +31,8 @@ sealed interface LokMitraRoute {
     ) : LokMitraRoute
 
     @Serializable
-    data object Voice : LokMitraRoute
+    data class Voice(
+        val initialMode: String = "chat",
+        val initialPrompt: String? = null
+    ) : LokMitraRoute
 }

@@ -250,28 +250,43 @@ class VoiceAssistantViewModel @Inject constructor(
         startVadLoop()
     }
 
-    private fun startVadLoop() {
+    fun startVadLoop() {
         vadJob?.cancel()
         vadJob = viewModelScope.launch(Dispatchers.Default) {
+            var noiseFloor = 0.04f
+            var speechStreak = 0
             var heardSpeech = false
             var lastVoiceAt = 0L
             var bargeStartAt = 0L
+
             while (isActive && _uiState.value.isCallActive) {
                 delay(80)
-                if (_uiState.value.isMuted) continue
+                if (_uiState.value.isMuted) {
+                    speechStreak = 0
+                    bargeStartAt = 0L
+                    continue
+                }
                 val amp = recorder.amplitude.value
                 val now = System.currentTimeMillis()
                 val curMode = _uiState.value.mode
 
-                // TRUE BARGE-IN: user starts talking while Saarthi speaks
+                // Track adaptive ambient room noise floor when idle/listening quietly
+                if (curMode == VoiceSessionMode.LISTENING && !heardSpeech && amp < 0.22f) {
+                    noiseFloor = (noiseFloor * 0.90f + amp * 0.10f).coerceIn(0.02f, 0.16f)
+                }
+
+                // STRICT BARGE-IN: ignore speaker bleed, fans & brief clicks; require sustained loud voice
                 if (curMode == VoiceSessionMode.SPEAKING) {
-                    if (amp > 0.24f) {
+                    val bargeThreshold = maxOf(0.55f, noiseFloor * 4.5f)
+                    if (amp > bargeThreshold) {
                         if (bargeStartAt == 0L) bargeStartAt = now
-                        if (now - bargeStartAt > 240L) {
+                        if (now - bargeStartAt >= 480L) {
                             bargeStartAt = 0L
                             player.stop()
                             turnJob?.cancel()
+                            recorder.clearBuffer()
                             heardSpeech = true
+                            speechStreak = 2
                             lastVoiceAt = now
                             _uiState.update {
                                 it.copy(mode = VoiceSessionMode.LISTENING, statusHint = "Go ahead, I’m listening…")
@@ -285,16 +300,23 @@ class VoiceAssistantViewModel @Inject constructor(
 
                 if (curMode != VoiceSessionMode.LISTENING) continue
 
-                if (amp > 0.14f) {
-                    heardSpeech = true
-                    lastVoiceAt = now
-                } else if (heardSpeech && (now - lastVoiceAt) > 1150L) {
-                    heardSpeech = false
-                    val wav = recorder.stopAndBuildWav()
-                    if (wav.size > 3200 && _uiState.value.isCallActive) {
-                        processLiveCallTurn(wav)
-                    } else if (_uiState.value.isCallActive) {
-                        recorder.start()
+                val speechThreshold = maxOf(0.26f, noiseFloor * 3.0f)
+                if (amp > speechThreshold) {
+                    speechStreak++
+                    if (speechStreak >= 2) {
+                        heardSpeech = true
+                        lastVoiceAt = now
+                    }
+                } else {
+                    speechStreak = 0
+                    if (heardSpeech && (now - lastVoiceAt) > 1200L) {
+                        heardSpeech = false
+                        val wav = recorder.stopAndBuildWav()
+                        if (wav.size > 5600 && _uiState.value.isCallActive) {
+                            processLiveCallTurn(wav)
+                        } else if (_uiState.value.isCallActive) {
+                            recorder.start()
+                        }
                     }
                 }
             }
@@ -431,7 +453,25 @@ class VoiceAssistantViewModel @Inject constructor(
         var fullText = ""
         var a2ui: A2UISurfaceDto? = null
         var audioB64: String? = null
+        var streamedAudioChunks = 0
         var gotToken = false
+
+        if (interactionMode == "call" && _uiState.value.isCallActive) {
+            player.startStreamingSession(
+                onAllCompleted = {
+                    if (_uiState.value.isCallActive) {
+                        _uiState.update { it.copy(mode = VoiceSessionMode.LISTENING, statusHint = "Listening… speak anytime to interrupt") }
+                    }
+                },
+                onError = {
+                    if (_uiState.value.isCallActive) {
+                        _uiState.update { it.copy(mode = VoiceSessionMode.LISTENING, statusHint = "Listening…") }
+                    }
+                }
+            )
+            // Keep hardware-AEC mic active for barge-in while Saarthi speaks chunks
+            recorder.start()
+        }
 
         runCatching {
             okHttpClient.newCall(req).execute().use { resp ->
@@ -467,10 +507,19 @@ class VoiceAssistantViewModel @Inject constructor(
                                         }
                                     }
                                 }
-                                "audio" -> {
-                                    audioB64 = runCatching {
+                                "audio_chunk", "audio" -> {
+                                    val chunkB64 = runCatching {
                                         json.parseToJsonElement(data).jsonObject["audio_base64"]?.jsonPrimitive?.content
                                     }.getOrNull()
+                                    if (!chunkB64.isNullOrBlank()) {
+                                        if (interactionMode == "call" && _uiState.value.isCallActive) {
+                                            streamedAudioChunks++
+                                            _uiState.update { it.copy(mode = VoiceSessionMode.SPEAKING) }
+                                            player.enqueueBase64Wav(chunkB64)
+                                        } else {
+                                            audioB64 = chunkB64
+                                        }
+                                    }
                                 }
                                 "error" -> return@withContext false
                             }
@@ -478,10 +527,16 @@ class VoiceAssistantViewModel @Inject constructor(
                     }
                 }
             }
-        }.onFailure { return@withContext false }
+        }.onFailure {
+            if (interactionMode == "call") player.stop()
+            return@withContext false
+        }
 
-        if (!gotToken && fullText.isBlank()) return@withContext false
-        finishReply(fullText.trim(), utterance, languageCode, interactionMode, a2ui, audioB64)
+        if (!gotToken && fullText.isBlank()) {
+            if (interactionMode == "call") player.stop()
+            return@withContext false
+        }
+        finishReply(fullText.trim(), utterance, languageCode, interactionMode, a2ui, audioB64, streamedAlready = streamedAudioChunks > 0)
         true
     }
 
@@ -514,7 +569,8 @@ class VoiceAssistantViewModel @Inject constructor(
         languageCode: String,
         interactionMode: String,
         a2ui: A2UISurfaceDto?,
-        audioB64: String?
+        audioB64: String?,
+        streamedAlready: Boolean = false
     ) {
         val msg = VoiceMessage(
             id = "a_${System.currentTimeMillis()}",
@@ -534,9 +590,11 @@ class VoiceAssistantViewModel @Inject constructor(
             )
         }
         if (interactionMode == "call" && _uiState.value.isCallActive) {
-            if (!audioB64.isNullOrBlank()) {
+            if (streamedAlready) {
+                // Real-time chunks are already playing in BulbulAudioPlayer FIFO queue
+                player.markStreamComplete()
+            } else if (!audioB64.isNullOrBlank()) {
                 _uiState.update { it.copy(mode = VoiceSessionMode.SPEAKING, statusHint = reply) }
-                // Keep mic active during speaking so barge-in VAD detects interruptions!
                 recorder.start()
                 player.playBase64Wav(
                     audioB64,

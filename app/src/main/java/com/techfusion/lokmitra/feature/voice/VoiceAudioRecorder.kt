@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,8 +15,9 @@ import java.nio.ByteOrder
 import kotlin.math.sqrt
 
 /**
- * Lightweight 16 kHz mono 16-bit PCM -> WAV recorder exposing live RMS amplitude
- * for real-time voice-frequency wave animation.
+ * Telephony-grade 16 kHz mono 16-bit PCM -> WAV recorder using `VOICE_COMMUNICATION`
+ * plus hardware AcousticEchoCanceler & NoiseSuppressor so speaker bleed and ambient
+ * room noise don't trigger false barge-in interruptions.
  */
 class VoiceAudioRecorder {
     private val sampleRate = 16000
@@ -24,6 +27,8 @@ class VoiceAudioRecorder {
     @Volatile
     private var isRecording = false
     private var audioRecord: AudioRecord? = null
+    private var echoCanceler: AcousticEchoCanceler? = null
+    private var noiseSuppressor: NoiseSuppressor? = null
     private var recordingThread: Thread? = null
     private val pcmBuffer = ByteArrayOutputStream()
 
@@ -37,34 +42,53 @@ class VoiceAudioRecorder {
         if (minBuf <= 0) return false
         val bufferSize = maxOf(minBuf * 2, 4096)
 
+        // Prefer VOICE_COMMUNICATION for hardware DSP echo cancellation + noise suppression
         val record = runCatching {
-            AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, channelConfig, encoding, bufferSize)
-        }.getOrNull() ?: return false
+            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, sampleRate, channelConfig, encoding, bufferSize)
+        }.getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
+            ?: runCatching {
+                AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, channelConfig, encoding, bufferSize)
+            }.getOrNull()
+            ?: return false
 
         if (record.state != AudioRecord.STATE_INITIALIZED) {
             record.release()
             return false
         }
 
+        // Enable hardware Acoustic Echo Cancellation & Noise Suppression when available
+        runCatching {
+            if (AcousticEchoCanceler.isAvailable()) {
+                echoCanceler = AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
+            }
+        }
+        runCatching {
+            if (NoiseSuppressor.isAvailable()) {
+                noiseSuppressor = NoiseSuppressor.create(record.audioSessionId)?.apply { enabled = true }
+            }
+        }
+
         pcmBuffer.reset()
         audioRecord = record
         isRecording = true
         runCatching { record.startRecording() }.onFailure {
-            isRecording = false
-            record.release()
-            audioRecord = null
+            releaseResources()
             return false
         }
 
         recordingThread = Thread {
             val buf = ByteArray(2048)
+            var smoothed = 0f
             while (isRecording) {
                 val read = record.read(buf, 0, buf.size)
                 if (read > 0) {
                     synchronized(pcmBuffer) {
                         pcmBuffer.write(buf, 0, read)
                     }
-                    _amplitude.value = computeNormalizedRms(buf, read)
+                    val raw = computeNormalizedRms(buf, read)
+                    // Light smoothing suppresses single-frame clicks / pops
+                    smoothed = smoothed * 0.45f + raw * 0.55f
+                    _amplitude.value = smoothed
                 }
             }
             _amplitude.value = 0f
@@ -72,16 +96,15 @@ class VoiceAudioRecorder {
         return true
     }
 
+    fun clearBuffer() {
+        synchronized(pcmBuffer) { pcmBuffer.reset() }
+    }
+
     fun stopAndBuildWav(): ByteArray {
         isRecording = false
         runCatching { recordingThread?.join(500) }
         recordingThread = null
-
-        runCatching {
-            audioRecord?.stop()
-            audioRecord?.release()
-        }
-        audioRecord = null
+        releaseResources()
         _amplitude.value = 0f
 
         val pcm = synchronized(pcmBuffer) { pcmBuffer.toByteArray() }
@@ -93,13 +116,21 @@ class VoiceAudioRecorder {
         isRecording = false
         runCatching { recordingThread?.join(300) }
         recordingThread = null
+        releaseResources()
+        synchronized(pcmBuffer) { pcmBuffer.reset() }
+        _amplitude.value = 0f
+    }
+
+    private fun releaseResources() {
+        runCatching { echoCanceler?.release() }
+        echoCanceler = null
+        runCatching { noiseSuppressor?.release() }
+        noiseSuppressor = null
         runCatching {
             audioRecord?.stop()
             audioRecord?.release()
         }
         audioRecord = null
-        synchronized(pcmBuffer) { pcmBuffer.reset() }
-        _amplitude.value = 0f
     }
 
     private fun computeNormalizedRms(data: ByteArray, length: Int): Float {
@@ -116,7 +147,9 @@ class VoiceAudioRecorder {
         }
         if (count == 0) return 0f
         val rms = sqrt(sum / count)
-        return (rms / 7500.0).toFloat().coerceIn(0f, 1f)
+        // Noise gate floor so faint room hiss drops to 0
+        if (rms < 220.0) return 0f
+        return ((rms - 180.0) / 8500.0).toFloat().coerceIn(0f, 1f)
     }
 
     private fun wrapPcmAsWav(pcm: ByteArray, sampleRate: Int, channels: Int, bitsPerSample: Int): ByteArray {
@@ -128,7 +161,7 @@ class VoiceAudioRecorder {
             put("WAVE".toByteArray(Charsets.US_ASCII))
             put("fmt ".toByteArray(Charsets.US_ASCII))
             putInt(16)
-            putShort(1) // PCM
+            putShort(1)
             putShort(channels.toShort())
             putInt(sampleRate)
             putInt(byteRate)
