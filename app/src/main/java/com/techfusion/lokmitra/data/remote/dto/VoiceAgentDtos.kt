@@ -33,6 +33,7 @@ data class VoiceTurnRequestDto(
     @SerialName("scheme_id") val schemeId: String? = null,
     @SerialName("include_tts_audio") val includeTtsAudio: Boolean = true,
     @SerialName("tts_speaker") val ttsSpeaker: String? = null,
+    @SerialName("interaction_mode") val interactionMode: String = "chat",
     val history: List<VoiceHistoryTurnDto> = emptyList(),
     val context: MinimalVoiceContextDto = MinimalVoiceContextDto()
 )
@@ -48,6 +49,41 @@ data class PrismDecisionDto(
 )
 
 @Serializable
+data class A2UIKpiItemDto(
+    val label: String = "",
+    val value: String = "",
+    val tone: String = "neutral"
+)
+
+@Serializable
+data class A2UILinkItemDto(
+    val label: String = "",
+    val url: String = "",
+    val meta: String = ""
+)
+
+@Serializable
+data class A2UIComponentDto(
+    val type: String = "",
+    val title: String? = null,
+    val subtitle: String? = null,
+    val badge: String? = null,
+    @SerialName("image_key") val imageKey: String? = null,
+    val summary: String? = null,
+    val columns: List<String> = emptyList(),
+    val rows: List<List<String>> = emptyList(),
+    val items: List<String> = emptyList()
+)
+
+@Serializable
+data class A2UISurfaceDto(
+    val version: String = "a2ui/1.0",
+    @SerialName("surface_id") val surfaceId: String = "",
+    @SerialName("agent_name") val agentName: String = "Saarthi",
+    val components: kotlinx.serialization.json.JsonArray = kotlinx.serialization.json.JsonArray(emptyList())
+)
+
+@Serializable
 data class VoiceTurnResponseDto(
     @SerialName("reply_text") val replyText: String = "",
     @SerialName("language_code") val languageCode: String = "en-IN",
@@ -57,8 +93,25 @@ data class VoiceTurnResponseDto(
     @SerialName("matched_scheme_name") val matchedSchemeName: String? = null,
     @SerialName("eligibility_hint") val eligibilityHint: String? = null,
     val prism: PrismDecisionDto? = null,
+    val a2ui: A2UISurfaceDto? = null,
     @SerialName("audio_base64") val audioBase64: String? = null,
     @SerialName("audio_mime_type") val audioMimeType: String? = null,
     @SerialName("tts_model") val ttsModel: String? = null,
     @SerialName("tts_speaker") val ttsSpeaker: String? = null
+)
+
+@Serializable
+data class VoiceTtsRequestDto(
+    val text: String,
+    @SerialName("language_code") val languageCode: String = "en-IN",
+    val speaker: String? = null,
+    val pace: Float = 1.0f
+)
+
+@Serializable
+data class VoiceTtsResponseDto(
+    @SerialName("audio_base64") val audioBase64: String = "",
+    @SerialName("mime_type") val mimeType: String = "audio/wav",
+    val model: String = "bulbul:v3",
+    val speaker: String = "shubh"
 )

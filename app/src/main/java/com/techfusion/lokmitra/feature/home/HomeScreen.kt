@@ -167,12 +167,12 @@ fun HomeRoute(
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = stringResource(R.string.home_talk_title),
+                                        text = "Saarthi · AI Guide & Live Call",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = stringResource(R.string.home_talk_subtitle),
+                                        text = "A2UI rich chat with KPIs, tables & portals — or hands-free Live Call with interruptions.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,
@@ -195,7 +195,7 @@ fun HomeRoute(
                                     onClick = onOpenVoice,
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text(stringResource(R.string.home_talk_cta))
+                                    Text("Talk to Saarthi")
                                 }
                             }
                         }

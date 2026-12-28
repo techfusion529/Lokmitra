@@ -757,7 +757,7 @@ export default function App() {
                   </div>
                 </header>
 
-                {/* Talk to LokMitra Voice Hero Card (matches Android HomeScreen) */}
+                {/* Talk to Saarthi Hero Card (matches Android HomeScreen) */}
                 <div
                   onClick={() => setShowVoice(true)}
                   className="lm-card lm-card-interactive flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -772,12 +772,12 @@ export default function App() {
                       <Mic className="h-6 w-6" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[16px] font-bold">Talk to LokMitra</div>
+                      <div className="text-[16px] font-bold">Saarthi · AI Guide &amp; Live Call</div>
                       <p className="truncate text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                        Ask about schemes, check eligibility, or get step-by-step voice help.
+                        A2UI rich chat with KPIs, tables &amp; portals — or hands-free Live Call with interruptions.
                       </p>
                       <p className="mt-0.5 text-[11px] font-medium" style={{ color: 'var(--lm-primary)' }}>
-                        saaras:v4 · sarvam-prism · 105B · bulbul:v3
+                        saaras:v4 · sarvam-prism · 105B · bulbul:v3 · A2UI
                       </p>
                     </div>
                   </div>
@@ -790,7 +790,7 @@ export default function App() {
                     className="lm-btn-primary shrink-0"
                   >
                     <Mic className="h-4 w-4" />
-                    <span>Start Voice Assistant</span>
+                    <span>Talk to Saarthi</span>
                   </button>
                 </div>
 

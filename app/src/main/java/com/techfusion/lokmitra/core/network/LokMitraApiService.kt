@@ -18,6 +18,8 @@ import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentReadinessResponseDt
 import com.techfusion.lokmitra.data.remote.dto.SchemeSummaryDto
 import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
 import com.techfusion.lokmitra.data.remote.dto.VoiceSttResponseDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceTtsRequestDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceTtsResponseDto
 import com.techfusion.lokmitra.data.remote.dto.VoiceTurnRequestDto
 import com.techfusion.lokmitra.data.remote.dto.VoiceTurnResponseDto
 import kotlinx.serialization.SerialName
@@ -173,4 +175,7 @@ interface LokMitraApiService {
 
     @POST("api/v1/voice/turn")
     suspend fun sendVoiceTurn(@Body request: VoiceTurnRequestDto): VoiceTurnResponseDto
+
+    @POST("api/v1/voice/tts")
+    suspend fun synthesizeVoiceTts(@Body request: VoiceTtsRequestDto): VoiceTtsResponseDto
 }

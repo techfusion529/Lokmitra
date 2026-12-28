@@ -22,6 +22,7 @@ from app.core.database import get_db
 from app.core.security import enforce_rate_limit, get_current_user_id
 from app.integrations.sarvam.exceptions import SarvamError
 from app.repositories.hybrid_document_repository import UserDocumentRepository
+from app.services.a2ui_service import build_a2ui_surface
 from app.services.eligibility_service import DeterministicEligibilityService
 from app.services.sarvam_service import SarvamService
 from app.services.scheme_catalog import list_scheme_definitions
@@ -50,6 +51,7 @@ class VoiceTurnRequest(BaseModel):
     scheme_id: Optional[str] = None
     include_tts_audio: bool = True
     tts_speaker: Optional[str] = None
+    interaction_mode: str = Field(default="chat", pattern="^(chat|call)$")
     history: list[VoiceHistoryTurn] = Field(default_factory=list)
     context: MinimalVoiceContextDto = Field(default_factory=MinimalVoiceContextDto)
 
@@ -63,6 +65,7 @@ class VoiceTurnResponse(BaseModel):
     matched_scheme_name: Optional[str] = None
     eligibility_hint: Optional[str] = None
     prism: Optional[dict[str, Any]] = None
+    a2ui: Optional[dict[str, Any]] = None
     audio_base64: Optional[str] = None
     audio_mime_type: Optional[str] = None
     tts_provider: Optional[str] = None
@@ -101,7 +104,7 @@ def _resolve_grounding(
     db: Session,
     user_id: str,
     payload: VoiceTurnRequest,
-) -> tuple[list[dict[str, Any]], Any, Optional[dict[str, Any]], Optional[str]]:
+) -> tuple[list[dict[str, Any]], list[Any], Any, Optional[dict[str, Any]], Optional[str], dict[str, tuple[str, str]]]:
     target_state = (payload.context.state or "").strip().lower()
     all_schemes = list_scheme_definitions()
     relevant = [
@@ -134,18 +137,31 @@ def _resolve_grounding(
         ),
         None,
     )
+    user_docs = UserDocumentRepository(db).list_for_user(user_id)
+    doc_status_by_type: dict[str, tuple[str, str]] = {}
+    for d in user_docs:
+        dt = (d.document_type or "").lower().strip()
+        st = (d.status or "").lower().strip()
+        src = (d.source or "").lower().strip()
+        if not dt:
+            continue
+        # Prefer verified DigiLocker record if multiple exist
+        existing = doc_status_by_type.get(dt)
+        if existing is None or (st == "verified" and existing[0] != "verified"):
+            doc_status_by_type[dt] = (st, src)
+
     eligibility_snapshot: Optional[dict[str, Any]] = None
     eligibility_hint: Optional[str] = None
     if matched is not None:
-        docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=matched.scheme_id)
-        report = DeterministicEligibilityService().evaluate(matched.scheme_id, docs)
+        scheme_docs = [d for d in user_docs if not d.scheme_id or d.scheme_id == matched.scheme_id]
+        report = DeterministicEligibilityService().evaluate(matched.scheme_id, scheme_docs)
         eligibility_snapshot = {
             "scheme_id": report.scheme_id,
             "scheme_name": report.scheme_name,
             "outcome": report.outcome,
         }
         eligibility_hint = report.outcome.replace("_", " ").title()
-    return grounded_dicts, matched, eligibility_snapshot, eligibility_hint
+    return grounded_dicts, relevant, matched, eligibility_snapshot, eligibility_hint, doc_status_by_type
 
 
 @router.post("/stt", dependencies=[Depends(enforce_rate_limit)])
@@ -224,8 +240,22 @@ async def voice_turn(
     db: Session = Depends(get_db),
     service: SarvamService = Depends(get_sarvam_service),
 ) -> VoiceTurnResponse:
-    grounded_dicts, matched, eligibility_snapshot, eligibility_hint = _resolve_grounding(db, user_id, payload)
+    import time
+
+    grounded_dicts, relevant, matched, eligibility_snapshot, eligibility_hint, doc_status = _resolve_grounding(
+        db, user_id, payload
+    )
     prism_res = await service.classify_intent(payload.utterance)
+    a2ui_payload = build_a2ui_surface(
+        surface_id=f"saarthi_{int(time.time() * 1000)}",
+        relevant_schemes=relevant,
+        matched_scheme=matched,
+        user_doc_status_by_type=doc_status,
+        eligibility_outcome=eligibility_snapshot.get("outcome") if eligibility_snapshot else None,
+        state_name=payload.context.state,
+        prism=prism_res,
+        mode=payload.interaction_mode,
+    )
 
     try:
         chat_res = await service.generate_chat_reply(
@@ -236,6 +266,7 @@ async def voice_turn(
             grounded_schemes=grounded_dicts,
             eligibility_snapshot=eligibility_snapshot,
             prism_intent=prism_res.intent if prism_res else None,
+            interaction_mode=payload.interaction_mode,
         )
     except SarvamError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
@@ -270,6 +301,7 @@ async def voice_turn(
         matched_scheme_name=matched.name if matched else None,
         eligibility_hint=eligibility_hint,
         prism=prism_res.to_dict() if prism_res else None,
+        a2ui=a2ui_payload,
         audio_base64=audio_b64,
         audio_mime_type=audio_mime,
         tts_provider=tts_provider,
@@ -286,13 +318,29 @@ async def voice_turn_stream(
     settings: Settings = Depends(get_settings),
     service: SarvamService = Depends(get_sarvam_service),
 ) -> StreamingResponse:
-    """SSE stream: Sarvam Prism decision -> meta -> Token Factory tokens -> Bulbul audio -> done."""
-    grounded_dicts, matched, eligibility_snapshot, eligibility_hint = _resolve_grounding(db, user_id, payload)
+    """SSE stream: prism -> a2ui -> meta -> Token Factory tokens -> Bulbul audio -> done."""
+    import time
+
+    grounded_dicts, relevant, matched, eligibility_snapshot, eligibility_hint, doc_status = _resolve_grounding(
+        db, user_id, payload
+    )
 
     async def event_gen():
         prism_res = await service.classify_intent(payload.utterance)
         if prism_res is not None:
             yield f"event: prism\ndata: {json.dumps(prism_res.to_dict(), ensure_ascii=False)}\n\n"
+
+        a2ui_payload = build_a2ui_surface(
+            surface_id=f"saarthi_{int(time.time() * 1000)}",
+            relevant_schemes=relevant,
+            matched_scheme=matched,
+            user_doc_status_by_type=doc_status,
+            eligibility_outcome=eligibility_snapshot.get("outcome") if eligibility_snapshot else None,
+            state_name=payload.context.state,
+            prism=prism_res,
+            mode=payload.interaction_mode,
+        )
+        yield f"event: a2ui\ndata: {json.dumps(a2ui_payload, ensure_ascii=False)}\n\n"
 
         meta = {
             "model": settings.SARVAM_CHAT_MODEL,
@@ -301,6 +349,8 @@ async def voice_turn_stream(
             "tts_speaker": payload.tts_speaker or settings.SARVAM_TTS_SPEAKER,
             "prism_model": settings.SARVAM_PRISM_MODEL,
             "provider": "sarvam_token_factory",
+            "agent_name": "Saarthi",
+            "interaction_mode": payload.interaction_mode,
             "matched_scheme_id": matched.scheme_id if matched else None,
             "matched_scheme_name": matched.name if matched else None,
             "eligibility_hint": eligibility_hint,
@@ -317,6 +367,7 @@ async def voice_turn_stream(
                 grounded_schemes=grounded_dicts,
                 eligibility_snapshot=eligibility_snapshot,
                 prism_intent=prism_res.intent if prism_res else None,
+                interaction_mode=payload.interaction_mode,
             ):
                 full_parts.append(token)
                 yield f"event: token\ndata: {json.dumps({'delta': token}, ensure_ascii=False)}\n\n"

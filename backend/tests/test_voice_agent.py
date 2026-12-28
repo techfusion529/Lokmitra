@@ -102,3 +102,32 @@ def test_voice_routes_require_auth():
     assert client.post("/api/v1/voice/prism", json={"utterance": "hi"}).status_code == 401
     assert client.post("/api/v1/voice/turn", json={"utterance": "hi"}).status_code == 401
     assert client.post("/api/v1/voice/tts", json={"text": "hi"}).status_code == 401
+
+
+def test_a2ui_surface_builds_kpis_table_image_and_live_links():
+    from app.integrations.sarvam.prism import PrismDecisionResult
+    from app.services.a2ui_service import build_a2ui_surface
+    from app.services.scheme_catalog import list_scheme_definitions
+
+    schemes = list_scheme_definitions()
+    pm_kisan = next(s for s in schemes if s.scheme_id == "pm-kisan")
+    surface = build_a2ui_surface(
+        surface_id="s1",
+        relevant_schemes=schemes,
+        matched_scheme=pm_kisan,
+        user_doc_status_by_type={"aadhaar": ("verified", "digilocker")},
+        eligibility_outcome="insufficient_evidence",
+        state_name="Puducherry",
+        prism=PrismDecisionResult(intent="check_eligibility", confidence=0.84),
+        mode="chat",
+    )
+    assert surface["version"] == "a2ui/1.0"
+    assert surface["agent_name"] == "Saarthi"
+    types = [c["type"] for c in surface["components"]]
+    assert "image" in types
+    assert "kpi_row" in types
+    assert "table" in types
+    assert "links" in types
+    assert "suggestions" in types
+    links_block = next(c for c in surface["components"] if c["type"] == "links")
+    assert any("pmkisan.gov.in" in item["url"] for item in links_block["items"])

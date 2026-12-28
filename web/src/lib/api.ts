@@ -127,6 +127,43 @@ export interface PrismDecision {
   input_tokens: number
 }
 
+export type A2UIComponent =
+  | {
+      type: 'image'
+      title: string
+      subtitle: string
+      badge: string
+      image_key: string
+      summary: string
+      scheme_id?: string
+    }
+  | {
+      type: 'kpi_row'
+      items: Array<{ label: string; value: string; tone: 'primary' | 'verified' | 'saffron' | 'danger' | 'neutral' }>
+    }
+  | {
+      type: 'table'
+      title: string
+      columns: string[]
+      rows: string[][]
+    }
+  | {
+      type: 'links'
+      title: string
+      items: Array<{ label: string; url: string; meta: string }>
+    }
+  | {
+      type: 'suggestions'
+      items: string[]
+    }
+
+export interface A2UISurface {
+  version: string
+  surface_id: string
+  agent_name: string
+  components: A2UIComponent[]
+}
+
 export interface VoiceTurnResponse {
   reply_text: string
   language_code: string
@@ -136,6 +173,7 @@ export interface VoiceTurnResponse {
   matched_scheme_name?: string | null
   eligibility_hint?: string | null
   prism?: PrismDecision | null
+  a2ui?: A2UISurface | null
   audio_base64?: string | null
   audio_mime_type?: string | null
   tts_model?: string | null
@@ -251,6 +289,7 @@ export const api = {
   sendVoiceTurn: (payload: {
     utterance: string
     language_code: string
+    interaction_mode?: 'chat' | 'call'
     history: Array<{ role: 'user' | 'assistant'; content: string }>
     context: { first_name?: string; state?: string; district?: string; age_band?: string }
     include_tts_audio?: boolean
@@ -259,6 +298,12 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+    }),
+  synthesizeTts: (text: string, languageCode: string) =>
+    apiFetch<{ audio_base64: string; mime_type: string; model: string; speaker: string }>('/api/v1/voice/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, language_code: languageCode }),
     }),
 }
 

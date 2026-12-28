@@ -427,6 +427,7 @@ class SarvamService:
         grounded_schemes: list[dict[str, Any]],
         eligibility_snapshot: Optional[dict[str, Any]] = None,
         prism_intent: Optional[str] = None,
+        interaction_mode: str = "chat",
     ) -> ChatTurnResult:
         t0 = time.perf_counter()
         try:
@@ -438,6 +439,7 @@ class SarvamService:
                 grounded_schemes=grounded_schemes,
                 eligibility_snapshot=eligibility_snapshot,
                 prism_intent=prism_intent,
+                interaction_mode=interaction_mode,
             )
             self._record_usage(res.provider, res.model, language_code, "success", t0)
             return res

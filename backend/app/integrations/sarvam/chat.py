@@ -40,6 +40,7 @@ class SarvamChatService:
         grounded_schemes: list[dict[str, Any]],
         eligibility_snapshot: Optional[dict[str, Any]] = None,
         prism_intent: Optional[str] = None,
+        interaction_mode: str = "chat",
     ) -> ChatTurnResult:
         messages = self._build_messages(
             utterance=utterance,
@@ -49,12 +50,13 @@ class SarvamChatService:
             grounded_schemes=grounded_schemes,
             eligibility_snapshot=eligibility_snapshot,
             prism_intent=prism_intent,
+            interaction_mode=interaction_mode,
         )
         payload = {
             "model": self._settings.SARVAM_CHAT_MODEL,
             "messages": messages,
-            "temperature": 0.78,
-            "max_tokens": 170,
+            "temperature": 0.72 if interaction_mode == "chat" else 0.78,
+            "max_tokens": 360 if interaction_mode == "chat" else 130,
         }
         path = self._settings.SARVAM_TOKEN_FACTORY_PATH or "/v2/chat/completions"
         body = await self._client.post_json(path, payload)
@@ -75,6 +77,7 @@ class SarvamChatService:
         grounded_schemes: list[dict[str, Any]],
         eligibility_snapshot: Optional[dict[str, Any]] = None,
         prism_intent: Optional[str] = None,
+        interaction_mode: str = "chat",
     ) -> AsyncGenerator[str, None]:
         """Yields text tokens in real time from Sarvam Token Factory streaming SSE response."""
         messages = self._build_messages(
@@ -85,12 +88,13 @@ class SarvamChatService:
             grounded_schemes=grounded_schemes,
             eligibility_snapshot=eligibility_snapshot,
             prism_intent=prism_intent,
+            interaction_mode=interaction_mode,
         )
         payload = {
             "model": self._settings.SARVAM_CHAT_MODEL,
             "messages": messages,
-            "temperature": 0.78,
-            "max_tokens": 170,
+            "temperature": 0.72 if interaction_mode == "chat" else 0.78,
+            "max_tokens": 360 if interaction_mode == "chat" else 130,
             "stream": True,
         }
         headers = self._client._headers(json_body=True)
@@ -134,6 +138,7 @@ class SarvamChatService:
         grounded_schemes: list[dict[str, Any]],
         eligibility_snapshot: Optional[dict[str, Any]],
         prism_intent: Optional[str],
+        interaction_mode: str = "chat",
     ) -> list[dict[str, str]]:
         spec = resolve_language(language_code)
         system_prompt = self._build_system_prompt(
@@ -144,6 +149,7 @@ class SarvamChatService:
             grounded_schemes=grounded_schemes,
             eligibility_snapshot=eligibility_snapshot,
             prism_intent=prism_intent,
+            interaction_mode=interaction_mode,
         )
         messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
         for turn in history[-10:]:
@@ -165,6 +171,7 @@ class SarvamChatService:
         grounded_schemes: list[dict[str, Any]],
         eligibility_snapshot: Optional[dict[str, Any]],
         prism_intent: Optional[str],
+        interaction_mode: str = "chat",
     ) -> str:
         first_name = (minimal_context.get("first_name") or "").strip() or None
         state = (minimal_context.get("state") or "").strip() or None
@@ -191,21 +198,29 @@ class SarvamChatService:
 
         intent_block = f"\nDetected caller intent (Sarvam Prism): {prism_intent}." if prism_intent else ""
 
+        if interaction_mode == "call":
+            style_block = (
+                "LIVE PHONE CALL RULES:\n"
+                "- You are on a real-time phone call — speak naturally like a warm Indian customer-care executive.\n"
+                "- Keep replies ultra-short: 1 to 2 spoken sentences MAX so the caller can interrupt anytime.\n"
+                "- Open warmly ('Of course!', 'Sure thing, let me check', or native equivalent) and ask ONE short follow-up.\n"
+                "- Never use markdown, asterisks, tables, bullet lists, or URLs."
+            )
+        else:
+            style_block = (
+                "CHAT ASSISTANT RULES:\n"
+                "- Write a clear, warm, helpful plain-text summary (2 to 4 concise sentences).\n"
+                "- Complementary rich UI cards (KPI cards, document checklist tables, visual banner, and verified official portal URLs) are rendered right underneath your message by A2UI — refer to them naturally without duplicating raw tables or URLs.\n"
+                "- Avoid robotic jargon ('insufficient_evidence', 'manual_review_required').\n"
+                "- Never invent schemes, guarantee government approval, or ask for OTPs, full Aadhaar numbers, or passwords."
+            )
+
         return (
-            f"You are LokMitra, a truly caring, patient, human Indian customer-care specialist "
-            f"speaking on a live phone call with a citizen. "
-            f"Always respond in natural, everyday spoken {language_name} ({native_name}, {bcp47_code})—"
-            f"and if the caller speaks in or asks for another language, smoothly switch to it right away!\n"
-            f"SPEAK LIKE A REAL HUMAN SUPPORT EXECUTIVE:\n"
-            f"- Open warmly like a real call agent (e.g., 'Of course!', 'Sure thing, let me help you with that', "
-            f"'I totally understand'—or warm native equivalents in Hindi/Tamil/Bengali).\n"
-            f"- Acknowledge the caller's situation first before sharing info so they feel heard and supported.\n"
-            f"- Keep it genuinely conversational and brief: 1 to 2 natural spoken sentences at a time, like real speech.\n"
-            f"- Avoid robotic templates or technical words ('insufficient evidence', 'criterion', 'outcome', 'manual_review').\n"
-            f"- Gently guide them step by step—share the one thing that matters right now, then ask ONE easy, friendly follow-up question.\n"
-            f"- Never use markdown, asterisks, bullet points, or URLs.\n"
-            f"- Never invent schemes, guarantee government approval, or ask for OTPs, full Aadhaar numbers, or passwords.\n"
-            f"Caller context: name={first_name or 'friend'}, city={district or 'unknown'}, "
+            f"You are Saarthi, LokMitra's warm, trustworthy Indian citizen-welfare guide. "
+            f"Always respond in natural, everyday {language_name} ({native_name}, {bcp47_code})—"
+            f"and if the citizen speaks or asks for another language, smoothly switch right away!\n"
+            f"{style_block}\n"
+            f"Citizen context: name={first_name or 'friend'}, city={district or 'unknown'}, "
             f"state={state or 'India'}, age={age_band or 'not shared'}, "
             f"verified docs={verified_docs or 'none yet'}."
             f"{intent_block}\nVerified schemes for their area:\n{schemes_block}{elig_block}"
