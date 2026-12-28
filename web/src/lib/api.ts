@@ -118,6 +118,34 @@ export interface CitizenProfile {
   employment_status?: string | null
 }
 
+export interface PrismDecision {
+  intent: string
+  confidence: number
+  probabilities: Record<string, number>
+  urgency_score: number
+  model: string
+  input_tokens: number
+}
+
+export interface VoiceTurnResponse {
+  reply_text: string
+  language_code: string
+  provider: string
+  model: string
+  matched_scheme_id?: string | null
+  matched_scheme_name?: string | null
+  eligibility_hint?: string | null
+  prism?: PrismDecision | null
+  audio_base64?: string | null
+  audio_mime_type?: string | null
+  tts_model?: string | null
+  tts_speaker?: string | null
+}
+
+export async function getApiBaseAndHeaders(): Promise<{ base: string; headers: Record<string, string> }> {
+  return { base: API_BASE, headers: await getAuthHeaders() }
+}
+
 export const api = {
   getSchemes: (state: string, district: string, language: string) =>
     apiFetch<SchemeSummary[]>(
@@ -210,6 +238,28 @@ export const api = {
         body: JSON.stringify({ code }),
       },
     ),
+  transcribeVoice: (blob: Blob, filename = 'speech.webm', languageCode = 'auto') => {
+    const fd = new FormData()
+    fd.append('file', blob, filename)
+    if (languageCode && languageCode !== 'auto') fd.append('language_code', languageCode)
+    fd.append('mode', 'transcribe')
+    return apiFetch<{ transcript: string; language_code: string; model: string }>('/api/v1/voice/stt', {
+      method: 'POST',
+      body: fd,
+    })
+  },
+  sendVoiceTurn: (payload: {
+    utterance: string
+    language_code: string
+    history: Array<{ role: 'user' | 'assistant'; content: string }>
+    context: { first_name?: string; state?: string; district?: string; age_band?: string }
+    include_tts_audio?: boolean
+  }) =>
+    apiFetch<VoiceTurnResponse>('/api/v1/voice/turn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 }
 
 export function maskId(val: string, keepLast = 4, groupAadhaar = false): string {

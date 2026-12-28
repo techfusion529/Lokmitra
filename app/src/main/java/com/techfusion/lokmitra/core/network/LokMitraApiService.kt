@@ -17,6 +17,9 @@ import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentChecklistResponseDt
 import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentReadinessResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeSummaryDto
 import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceSttResponseDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceTurnRequestDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceTurnResponseDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.MultipartBody
@@ -159,4 +162,15 @@ interface LokMitraApiService {
         @Path("scheme_id") schemeId: String,
         @Query("language") language: String = "en"
     ): HybridEligibilityReportDto
+
+    @Multipart
+    @POST("api/v1/voice/stt")
+    suspend fun transcribeVoiceAudio(
+        @Part file: MultipartBody.Part,
+        @Part("language_code") languageCode: RequestBody? = null,
+        @Part("mode") mode: RequestBody? = null
+    ): VoiceSttResponseDto
+
+    @POST("api/v1/voice/turn")
+    suspend fun sendVoiceTurn(@Body request: VoiceTurnRequestDto): VoiceTurnResponseDto
 }

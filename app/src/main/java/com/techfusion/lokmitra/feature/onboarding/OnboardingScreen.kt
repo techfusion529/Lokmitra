@@ -48,6 +48,7 @@ import com.techfusion.lokmitra.core.auth.GoogleSignInHelper
 import com.techfusion.lokmitra.core.common.AppLanguage
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
 import com.techfusion.lokmitra.core.design.components.BadgeTone
+import com.techfusion.lokmitra.core.design.components.LanguageSelectorPill
 import com.techfusion.lokmitra.core.design.components.LokMitraBannerLogoImage
 import com.techfusion.lokmitra.core.design.components.LokMitraCard
 import com.techfusion.lokmitra.core.design.components.StateDistrictDropdownPair
@@ -95,26 +96,20 @@ fun OnboardingRoute(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // 1. Language Selection
+            // 1. Language Selection (all 23 Indic languages powered by Sarvam AI)
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Preferred Language", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(AppLanguage.ENGLISH, AppLanguage.HINDI).forEach { lang ->
-                        val selected = uiState.selectedLanguage == lang
-                        OutlinedButton(
-                            onClick = { viewModel.selectLanguage(lang) },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(lang.nativeName)
-                        }
-                    }
-                }
+                Text("Preferred Language (23 Indic Languages)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.profile_language_sarvam_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(10.dp))
+                LanguageSelectorPill(
+                    selectedLanguage = uiState.selectedLanguage,
+                    onLanguageSelected = viewModel::selectLanguage
+                )
             }
 
             // 2. Google Sign-In

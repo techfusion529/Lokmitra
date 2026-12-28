@@ -1,0 +1,362 @@
+"""Authenticated FastAPI routes for LokMitra's Sarvam AI Voice Agent stack:
+- Saaras STT (`saaras:v4`) with auto language detection
+- Sarvam Prism Decisions API (`sarvam-prism`, `/v2/systemone`) for intent routing & urgency
+- Token Factory (`sarvam-105b-conversations`, `/v2/chat/completions`) with real-time SSE streaming
+- Bulbul TTS (`bulbul:v3`) for warm, natural spoken Indic replies
+
+SARVAM_API_KEY stays strictly server-side.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings, get_settings
+from app.core.database import get_db
+from app.core.security import enforce_rate_limit, get_current_user_id
+from app.integrations.sarvam.exceptions import SarvamError
+from app.repositories.hybrid_document_repository import UserDocumentRepository
+from app.services.eligibility_service import DeterministicEligibilityService
+from app.services.sarvam_service import SarvamService
+from app.services.scheme_catalog import list_scheme_definitions
+
+router = APIRouter(prefix="/api/v1/voice", tags=["Sarvam Voice Agent"])
+
+_MAX_AUDIO_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+class VoiceHistoryTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str
+
+
+class MinimalVoiceContextDto(BaseModel):
+    first_name: Optional[str] = None
+    state: Optional[str] = None
+    district: Optional[str] = None
+    age_band: Optional[str] = None
+    verified_document_types: list[str] = Field(default_factory=list)
+
+
+class VoiceTurnRequest(BaseModel):
+    utterance: str = Field(min_length=1, max_length=2000)
+    language_code: str = "en-IN"
+    scheme_id: Optional[str] = None
+    include_tts_audio: bool = True
+    tts_speaker: Optional[str] = None
+    history: list[VoiceHistoryTurn] = Field(default_factory=list)
+    context: MinimalVoiceContextDto = Field(default_factory=MinimalVoiceContextDto)
+
+
+class VoiceTurnResponse(BaseModel):
+    reply_text: str
+    language_code: str
+    provider: str
+    model: str
+    matched_scheme_id: Optional[str] = None
+    matched_scheme_name: Optional[str] = None
+    eligibility_hint: Optional[str] = None
+    prism: Optional[dict[str, Any]] = None
+    audio_base64: Optional[str] = None
+    audio_mime_type: Optional[str] = None
+    tts_provider: Optional[str] = None
+    tts_model: Optional[str] = None
+    tts_speaker: Optional[str] = None
+
+
+class TtsRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2400)
+    language_code: str = "en-IN"
+    speaker: Optional[str] = None
+    pace: float = 1.0
+
+
+class TtsResponse(BaseModel):
+    audio_base64: str
+    mime_type: str
+    language_code: str
+    speaker: str
+    model: str
+    provider: str
+
+
+class PrismClassifyRequest(BaseModel):
+    utterance: str = Field(min_length=1, max_length=2000)
+
+
+def get_sarvam_service(
+    settings: Settings = Depends(get_settings),
+    db: Session = Depends(get_db),
+) -> SarvamService:
+    return SarvamService(settings=settings, db=db)
+
+
+def _resolve_grounding(
+    db: Session,
+    user_id: str,
+    payload: VoiceTurnRequest,
+) -> tuple[list[dict[str, Any]], Any, Optional[dict[str, Any]], Optional[str]]:
+    target_state = (payload.context.state or "").strip().lower()
+    all_schemes = list_scheme_definitions()
+    relevant = [
+        s
+        for s in all_schemes
+        if s.jurisdiction == "CENTRAL"
+        or (target_state and (s.state_name or "").strip().lower() == target_state)
+        or not target_state
+    ]
+    grounded_dicts = [
+        {
+            "scheme_id": s.scheme_id,
+            "name": s.name,
+            "jurisdiction": s.jurisdiction,
+            "benefit_summary": s.benefit_summary,
+            "required_documents": s.required_documents,
+        }
+        for s in relevant
+    ]
+    q = payload.utterance.lower()
+    q_norm = q.replace("-", " ")
+    matched = next(
+        (
+            s
+            for s in relevant
+            if (payload.scheme_id and s.scheme_id == payload.scheme_id)
+            or s.name.lower() in q
+            or s.scheme_id.lower() in q
+            or s.scheme_id.replace("-", " ").lower() in q_norm
+        ),
+        None,
+    )
+    eligibility_snapshot: Optional[dict[str, Any]] = None
+    eligibility_hint: Optional[str] = None
+    if matched is not None:
+        docs = UserDocumentRepository(db).list_for_user(user_id, scheme_id=matched.scheme_id)
+        report = DeterministicEligibilityService().evaluate(matched.scheme_id, docs)
+        eligibility_snapshot = {
+            "scheme_id": report.scheme_id,
+            "scheme_name": report.scheme_name,
+            "outcome": report.outcome,
+        }
+        eligibility_hint = report.outcome.replace("_", " ").title()
+    return grounded_dicts, matched, eligibility_snapshot, eligibility_hint
+
+
+@router.post("/stt", dependencies=[Depends(enforce_rate_limit)])
+async def voice_stt(
+    file: UploadFile = File(...),
+    language_code: Optional[str] = Form(default=None),
+    mode: str = Form(default="transcribe"),
+    _user_id: str = Depends(get_current_user_id),
+    service: SarvamService = Depends(get_sarvam_service),
+) -> dict[str, Any]:
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Audio file is empty.")
+    if len(audio_bytes) > _MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=400, detail="Audio file exceeds 10 MB limit.")
+    try:
+        res = await service.transcribe(
+            audio_bytes=audio_bytes,
+            filename=file.filename or "audio.wav",
+            content_type=file.content_type or "audio/wav",
+            language_code=language_code,
+            mode=mode,
+        )
+        return {
+            "transcript": res.transcript,
+            "language_code": res.language_code,
+            "model": res.model,
+            "provider": res.provider,
+        }
+    except SarvamError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.post("/tts", response_model=TtsResponse, dependencies=[Depends(enforce_rate_limit)])
+async def voice_tts(
+    payload: TtsRequest,
+    _user_id: str = Depends(get_current_user_id),
+    service: SarvamService = Depends(get_sarvam_service),
+) -> TtsResponse:
+    try:
+        res = await service.synthesize(
+            text=payload.text,
+            language_code=payload.language_code,
+            speaker=payload.speaker,
+            pace=payload.pace,
+        )
+        return TtsResponse(
+            audio_base64=res.audio_base64,
+            mime_type=res.mime_type,
+            language_code=res.language_code,
+            speaker=res.speaker,
+            model=res.model,
+            provider=res.provider,
+        )
+    except SarvamError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.post("/prism", dependencies=[Depends(enforce_rate_limit)])
+async def voice_prism_classify(
+    payload: PrismClassifyRequest,
+    _user_id: str = Depends(get_current_user_id),
+    service: SarvamService = Depends(get_sarvam_service),
+) -> dict[str, Any]:
+    """Direct Sarvam Prism (`sarvam-prism`) System-1 decision check for caller intent & urgency."""
+    res = await service.classify_intent(payload.utterance)
+    if res is None:
+        raise HTTPException(status_code=503, detail="Sarvam Prism is not configured.")
+    return res.to_dict()
+
+
+@router.post("/turn", response_model=VoiceTurnResponse, dependencies=[Depends(enforce_rate_limit)])
+async def voice_turn(
+    payload: VoiceTurnRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+    service: SarvamService = Depends(get_sarvam_service),
+) -> VoiceTurnResponse:
+    grounded_dicts, matched, eligibility_snapshot, eligibility_hint = _resolve_grounding(db, user_id, payload)
+    prism_res = await service.classify_intent(payload.utterance)
+
+    try:
+        chat_res = await service.generate_chat_reply(
+            utterance=payload.utterance,
+            language_code=payload.language_code,
+            history=[t.model_dump() for t in payload.history],
+            minimal_context=payload.context.model_dump(),
+            grounded_schemes=grounded_dicts,
+            eligibility_snapshot=eligibility_snapshot,
+            prism_intent=prism_res.intent if prism_res else None,
+        )
+    except SarvamError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    audio_b64: Optional[str] = None
+    audio_mime: Optional[str] = None
+    tts_provider: Optional[str] = None
+    tts_model: Optional[str] = None
+    tts_speaker: Optional[str] = None
+
+    if payload.include_tts_audio and chat_res.reply_text:
+        try:
+            tts_res = await service.synthesize(
+                text=chat_res.reply_text,
+                language_code=payload.language_code,
+                speaker=payload.tts_speaker,
+            )
+            audio_b64 = tts_res.audio_base64 or None
+            audio_mime = tts_res.mime_type if audio_b64 else None
+            tts_provider = tts_res.provider if audio_b64 else None
+            tts_model = tts_res.model if audio_b64 else None
+            tts_speaker = tts_res.speaker if audio_b64 else None
+        except SarvamError:
+            audio_b64 = None
+
+    return VoiceTurnResponse(
+        reply_text=chat_res.reply_text,
+        language_code=payload.language_code,
+        provider=chat_res.provider,
+        model=chat_res.model,
+        matched_scheme_id=matched.scheme_id if matched else None,
+        matched_scheme_name=matched.name if matched else None,
+        eligibility_hint=eligibility_hint,
+        prism=prism_res.to_dict() if prism_res else None,
+        audio_base64=audio_b64,
+        audio_mime_type=audio_mime,
+        tts_provider=tts_provider,
+        tts_model=tts_model,
+        tts_speaker=tts_speaker,
+    )
+
+
+@router.post("/turn/stream", dependencies=[Depends(enforce_rate_limit)])
+async def voice_turn_stream(
+    payload: VoiceTurnRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    service: SarvamService = Depends(get_sarvam_service),
+) -> StreamingResponse:
+    """SSE stream: Sarvam Prism decision -> meta -> Token Factory tokens -> Bulbul audio -> done."""
+    grounded_dicts, matched, eligibility_snapshot, eligibility_hint = _resolve_grounding(db, user_id, payload)
+
+    async def event_gen():
+        prism_res = await service.classify_intent(payload.utterance)
+        if prism_res is not None:
+            yield f"event: prism\ndata: {json.dumps(prism_res.to_dict(), ensure_ascii=False)}\n\n"
+
+        meta = {
+            "model": settings.SARVAM_CHAT_MODEL,
+            "stt_model": settings.SARVAM_STT_MODEL,
+            "tts_model": settings.SARVAM_TTS_MODEL,
+            "tts_speaker": payload.tts_speaker or settings.SARVAM_TTS_SPEAKER,
+            "prism_model": settings.SARVAM_PRISM_MODEL,
+            "provider": "sarvam_token_factory",
+            "matched_scheme_id": matched.scheme_id if matched else None,
+            "matched_scheme_name": matched.name if matched else None,
+            "eligibility_hint": eligibility_hint,
+        }
+        yield f"event: meta\ndata: {json.dumps(meta, ensure_ascii=False)}\n\n"
+
+        full_parts: list[str] = []
+        try:
+            async for token in service.chat.stream_reply(
+                utterance=payload.utterance,
+                language_code=payload.language_code,
+                history=[t.model_dump() for t in payload.history],
+                minimal_context=payload.context.model_dump(),
+                grounded_schemes=grounded_dicts,
+                eligibility_snapshot=eligibility_snapshot,
+                prism_intent=prism_res.intent if prism_res else None,
+            ):
+                full_parts.append(token)
+                yield f"event: token\ndata: {json.dumps({'delta': token}, ensure_ascii=False)}\n\n"
+        except SarvamError as exc:
+            yield f"event: error\ndata: {json.dumps({'message': exc.message}, ensure_ascii=False)}\n\n"
+            return
+
+        full_text = "".join(full_parts).strip()
+        if payload.include_tts_audio and full_text:
+            try:
+                tts_res = await service.synthesize(
+                    text=full_text,
+                    language_code=payload.language_code,
+                    speaker=payload.tts_speaker,
+                )
+                if tts_res.audio_base64:
+                    yield (
+                        "event: audio\ndata: "
+                        + json.dumps(
+                            {
+                                "audio_base64": tts_res.audio_base64,
+                                "mime_type": tts_res.mime_type,
+                                "tts_model": tts_res.model,
+                                "tts_speaker": tts_res.speaker,
+                            },
+                            ensure_ascii=False,
+                        )
+                        + "\n\n"
+                    )
+            except SarvamError:
+                pass
+
+        yield f"event: done\ndata: {json.dumps({'reply_text': full_text, 'model': settings.SARVAM_CHAT_MODEL}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

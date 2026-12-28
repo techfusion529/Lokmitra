@@ -15,6 +15,7 @@ import {
   Hourglass,
   Lock,
   LogOut,
+  Mic,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -46,6 +47,7 @@ import {
 } from './components/UiPrimitives'
 import { DocCard } from './components/DocCard'
 import { VaultAuthGate } from './components/VaultAuthGate'
+import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay'
 
 type Tab = 'home' | 'discover' | 'docs' | 'apps' | 'profile'
 type ThemePreference = 'system' | 'light' | 'dark'
@@ -170,6 +172,7 @@ export default function App() {
   const [consentGiven, setConsentGiven] = useState(false)
   const [vaultUnlocked, setVaultUnlocked] = useState(false)
   const [vaultExpiresAt, setVaultExpiresAt] = useState<number | null>(null)
+  const [showVoice, setShowVoice] = useState(false)
   const [docs, setDocs] = useState<UserDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(false)
   const [uploadDocType, setUploadDocType] = useState<string>('income_certificate')
@@ -753,6 +756,43 @@ export default function App() {
                     </div>
                   </div>
                 </header>
+
+                {/* Talk to LokMitra Voice Hero Card (matches Android HomeScreen) */}
+                <div
+                  onClick={() => setShowVoice(true)}
+                  className="lm-card lm-card-interactive flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white shadow-md"
+                      style={{
+                        background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 55%, #FB923C 100%)',
+                      }}
+                    >
+                      <Mic className="h-6 w-6" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[16px] font-bold">Talk to LokMitra</div>
+                      <p className="truncate text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                        Ask about schemes, check eligibility, or get step-by-step voice help.
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-medium" style={{ color: 'var(--lm-primary)' }}>
+                        saaras:v4 · sarvam-prism · 105B · bulbul:v3
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setShowVoice(true)
+                    }}
+                    className="lm-btn-primary shrink-0"
+                  >
+                    <Mic className="h-4 w-4" />
+                    <span>Start Voice Assistant</span>
+                  </button>
+                </div>
 
                 <section className="space-y-2.5 pt-1">
                   <div className="flex items-center justify-between">
@@ -1828,6 +1868,18 @@ export default function App() {
             </div>
           </div>
         </ModalSheet>
+      )}
+      {showVoice && (
+        <VoiceAssistantOverlay
+          langCode={langCode}
+          onLanguageChange={setLangCode}
+          firstName={displayName.split(' ')[0]}
+          stateName={selectedState}
+          districtName={selectedDistrict}
+          ageBand={profile?.age ? `${profile.age} yrs` : undefined}
+          onClose={() => setShowVoice(false)}
+          t={t}
+        />
       )}
     </div>
   )

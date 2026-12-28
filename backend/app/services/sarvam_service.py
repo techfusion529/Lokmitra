@@ -12,10 +12,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.integrations.sarvam.chat import ChatTurnResult, SarvamChatService
 from app.integrations.sarvam.client import SarvamClient
 from app.integrations.sarvam.exceptions import SarvamError
 from app.integrations.sarvam.languages import detect_indic_script_bcp47, resolve_language
+from app.integrations.sarvam.prism import PrismDecisionResult, SarvamPrismService
+from app.integrations.sarvam.stt import SarvamSttService, SttResult
 from app.integrations.sarvam.translate import SarvamTranslateService, TranslationResult
+from app.integrations.sarvam.tts import SarvamTtsService, TtsResult
 from app.models.sarvam_cache import (
     SarvamUsageLog,
     SchemeTranslationCache,
@@ -37,6 +41,10 @@ class SarvamService:
         self._db = db
         self._client = client or SarvamClient(settings)
         self.translator = SarvamTranslateService(settings, self._client)
+        self.stt = SarvamSttService(settings, self._client)
+        self.tts = SarvamTtsService(settings, self._client)
+        self.chat = SarvamChatService(settings, self._client)
+        self.prism = SarvamPrismService(settings, self._client)
 
     @property
     def is_configured(self) -> bool:
@@ -354,6 +362,89 @@ class SarvamService:
             self._record_usage("mayura_transliterate", self._settings.SARVAM_TRANSLATE_MODEL, spec.bcp47_code, "error", t0)
             return cleaned
 
+    async def transcribe(
+        self,
+        audio_bytes: bytes,
+        filename: str = "audio.wav",
+        content_type: str = "audio/wav",
+        language_code: Optional[str] = None,
+        mode: str = "transcribe",
+    ) -> SttResult:
+        t0 = time.perf_counter()
+        try:
+            res = await self.stt.transcribe(
+                audio_bytes=audio_bytes,
+                filename=filename,
+                content_type=content_type,
+                language_code=language_code,
+                mode=mode,
+            )
+            self._record_usage(res.provider, res.model, res.language_code, "success", t0)
+            return res
+        except SarvamError:
+            self._record_usage("sarvam_saaras", self._settings.SARVAM_STT_MODEL, language_code or "auto", "error", t0)
+            raise
+
+    async def synthesize(
+        self,
+        text: str,
+        language_code: str = "en-IN",
+        speaker: Optional[str] = None,
+        pace: float = 1.0,
+    ) -> TtsResult:
+        t0 = time.perf_counter()
+        try:
+            res = await self.tts.synthesize(
+                text=text,
+                language_code=language_code,
+                speaker=speaker,
+                pace=pace,
+            )
+            self._record_usage(res.provider, res.model, res.language_code, "success", t0)
+            return res
+        except SarvamError:
+            self._record_usage("sarvam_bulbul", self._settings.SARVAM_TTS_MODEL, language_code, "error", t0)
+            raise
+
+    async def classify_intent(self, utterance: str) -> Optional[PrismDecisionResult]:
+        if not self._settings.SARVAM_PRISM_ENABLED or not self.is_configured:
+            return None
+        t0 = time.perf_counter()
+        try:
+            res = await self.prism.classify_utterance(utterance)
+            self._record_usage(res.provider, res.model, "en-IN", "success", t0)
+            return res
+        except SarvamError:
+            self._record_usage("sarvam_prism", self._settings.SARVAM_PRISM_MODEL, "en-IN", "error", t0)
+            return None
+
+    async def generate_chat_reply(
+        self,
+        utterance: str,
+        language_code: str,
+        history: list[dict[str, str]],
+        minimal_context: dict[str, Any],
+        grounded_schemes: list[dict[str, Any]],
+        eligibility_snapshot: Optional[dict[str, Any]] = None,
+        prism_intent: Optional[str] = None,
+    ) -> ChatTurnResult:
+        t0 = time.perf_counter()
+        try:
+            res = await self.chat.generate_reply(
+                utterance=utterance,
+                language_code=language_code,
+                history=history,
+                minimal_context=minimal_context,
+                grounded_schemes=grounded_schemes,
+                eligibility_snapshot=eligibility_snapshot,
+                prism_intent=prism_intent,
+            )
+            self._record_usage(res.provider, res.model, language_code, "success", t0)
+            return res
+        except SarvamError:
+            self._record_usage("sarvam_token_factory", self._settings.SARVAM_CHAT_MODEL, language_code, "error", t0)
+            raise
+
     def usage_summary(self) -> dict[str, Any]:
         rows = self._db.execute(
             select(
@@ -372,8 +463,14 @@ class SarvamService:
             "configured": self.is_configured,
             "active_products": self._settings.active_sarvam_products,
             "models": {
+                "stt": self._settings.SARVAM_STT_MODEL,
+                "tts": self._settings.SARVAM_TTS_MODEL,
+                "tts_speaker": self._settings.SARVAM_TTS_SPEAKER,
+                "chat_token_factory": self._settings.SARVAM_CHAT_MODEL,
+                "decisions_prism": self._settings.SARVAM_PRISM_MODEL,
                 "translate_conversational": self._settings.SARVAM_TRANSLATE_MODEL,
                 "translate_official": self._settings.SARVAM_FORMAL_TRANSLATE_MODEL,
+                "document_ai": "sarvam-vision",
             },
             "cached_scheme_translations": int(cached_translations or 0),
             "usage_counts": counts,

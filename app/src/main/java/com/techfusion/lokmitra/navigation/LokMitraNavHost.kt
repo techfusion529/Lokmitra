@@ -35,6 +35,7 @@ import com.techfusion.lokmitra.feature.home.HomeRoute
 import com.techfusion.lokmitra.feature.onboarding.OnboardingRoute
 import com.techfusion.lokmitra.feature.profile.ProfileRoute
 import com.techfusion.lokmitra.feature.splash.SplashRoute
+import com.techfusion.lokmitra.feature.voice.VoiceAssistantRoute
 
 private data class BottomNavTab(
     val route: LokMitraRoute,
@@ -130,6 +131,9 @@ fun LokMitraNavHost() {
                                 launchSingleTop = true
                                 restoreState = true
                             }
+                        },
+                        onOpenVoice = {
+                            navController.navigate(LokMitraRoute.Voice)
                         }
                     )
                 }
@@ -182,6 +186,11 @@ fun LokMitraNavHost() {
                     DigiLockerRoute(
                         schemeId = args.schemeId,
                         schemeName = args.schemeName,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable<LokMitraRoute.Voice> {
+                    VoiceAssistantRoute(
                         onBack = { navController.popBackStack() }
                     )
                 }

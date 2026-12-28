@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     SARVAM_TTS_MODEL: str = "bulbul:v3"
     SARVAM_TTS_SPEAKER: str = "shubh"
     SARVAM_CHAT_MODEL: str = "sarvam-105b-conversations"
+    SARVAM_TOKEN_FACTORY_PATH: str = "/v2/chat/completions"
+    SARVAM_PRISM_ENABLED: bool = True
+    SARVAM_PRISM_MODEL: str = "sarvam-prism"
     SARVAM_TRANSLATE_MODEL: str = "mayura:v1"
     SARVAM_FORMAL_TRANSLATE_MODEL: str = "sarvam-translate:v1"
     SARVAM_VISION_ENABLED: bool = True
@@ -105,9 +108,12 @@ class Settings(BaseSettings):
             "saaras_stt",
             "bulbul_tts",
             "sarvam_105b_chat",
+            "token_factory",
             "mayura_translate",
             "sarvam_translate",
         ]
+        if self.SARVAM_PRISM_ENABLED:
+            products.append("sarvam_prism")
         if self.SARVAM_VISION_ENABLED:
             products.append("sarvam_vision")
         return products
