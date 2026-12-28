@@ -45,10 +45,10 @@ interface QueuedChunk {
 }
 
 const STARTER_PROMPTS = [
-  'Check my PM-KISAN eligibility',
-  'Compare schemes available for me',
-  'Ayushman Bharat (PM-JAY) details',
-  'What documents should I upload?',
+  'Help me find schemes that fit my needs',
+  "I'm a student — what support can I get?",
+  'Health insurance for my family',
+  'What documents should I upload first?',
 ]
 
 function toBcp47(langCode: string): string {

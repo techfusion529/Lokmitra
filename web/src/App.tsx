@@ -752,7 +752,7 @@ export default function App() {
       </aside>
 
       {/* Main Content Area — centered Android flow expanded naturally to laptop */}
-      <main className="relative z-10 min-w-0 flex-1 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-10">
+      <main className="relative z-10 min-w-0 flex-1 pb-[calc(108px+env(safe-area-inset-bottom))] md:pb-10">
         <BlurLoadingBox loading={isTranslating} label={t('translating')}>
           <div className="mx-auto w-full min-w-0 max-w-[1120px] px-4 py-3.5 md:px-8 md:py-6 space-y-4">
             {/* ==================== HOME ==================== */}
@@ -760,7 +760,7 @@ export default function App() {
               <>
                 <header className="space-y-2.5">
                   <div className="flex min-w-0 items-center justify-between gap-2">
-                    <LokMitraBannerLogo isDark={isDark} height={36} />
+                    <LokMitraBannerLogo isDark={isDark} height={46} />
                     <div className="shrink-0">
                       <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
                     </div>
@@ -778,19 +778,21 @@ export default function App() {
                   </div>
                 </header>
 
-                {/* Elevated Gemini-inspired Saarthi Hero Card */}
+                {/* Modern Glassmorphic Saarthi Hero Card */}
                 <div
-                  className="relative overflow-hidden rounded-[24px] p-5"
+                  className="relative overflow-hidden rounded-[28px] p-5 shadow-xl"
                   style={{
                     background:
-                      'radial-gradient(circle at 12% 10%, rgba(59,130,246,0.18), transparent 52%), radial-gradient(circle at 90% 80%, rgba(251,146,60,0.12), transparent 48%), var(--lm-surface-high)',
-                    border: '1px solid rgba(96,165,250,0.38)',
+                      'linear-gradient(135deg, rgba(59,130,246,0.16) 0%, rgba(139,92,246,0.10) 52%, rgba(251,146,60,0.09) 100%), var(--lm-card-bg)',
+                    border: '1px solid rgba(96,165,250,0.42)',
+                    backdropFilter: 'blur(22px)',
+                    WebkitBackdropFilter: 'blur(22px)',
                   }}
                 >
                   <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-3.5">
                       <div
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-md"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white shadow-lg"
                         style={{
                           background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 55%, #FB923C 100%)',
                         }}
@@ -799,13 +801,13 @@ export default function App() {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-[19px] font-bold tracking-tight">Saarthi</span>
-                          <span className="rounded-full bg-sky-400/15 px-2.5 py-0.5 text-[10px] font-semibold text-sky-300">
-                            AI Guide
+                          <span className="text-[20px] font-bold tracking-tight">Saarthi</span>
+                          <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-400">
+                            LIVE · 23 LANGS
                           </span>
                         </div>
                         <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                          Ask schemes in 23 languages or talk hands-free
+                          Tell me what you need — I’ll match schemes for you.
                         </p>
                       </div>
                     </div>
@@ -814,7 +816,10 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => openSaarthi('chat', null)}
-                        className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[14px] bg-[#60A5FA] px-4 text-sm font-semibold text-[#060C1A] transition hover:opacity-92 cursor-pointer"
+                        className="inline-flex h-11.5 flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-[#060C1A] transition hover:opacity-92 cursor-pointer"
+                        style={{
+                          background: 'linear-gradient(90deg, #60A5FA 0%, #818CF8 100%)',
+                        }}
                       >
                         <Sparkles className="h-4 w-4" />
                         <span>Ask Saarthi</span>
@@ -822,7 +827,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => openSaarthi('call', null)}
-                        className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[14px] border border-[#FB923C]/65 bg-[#FB923C]/8 px-4 text-sm font-semibold text-[#FB923C] transition hover:bg-[#FB923C]/16 cursor-pointer"
+                        className="inline-flex h-11.5 flex-1 items-center justify-center gap-2 rounded-full border border-[#FB923C]/65 bg-[#FB923C]/12 px-5 text-sm font-bold text-[#FB923C] transition hover:bg-[#FB923C]/20 cursor-pointer"
                       >
                         <AudioLines className="h-4 w-4" />
                         <span>Live Call</span>
@@ -831,15 +836,15 @@ export default function App() {
 
                     <div className="lm-no-scrollbar flex gap-2 overflow-x-auto">
                       {[
-                        ['PM-KISAN status', 'Check my PM-KISAN eligibility'],
-                        ['Health cover ₹5L', 'Ayushman Bharat (PM-JAY) details'],
-                        ['Student grants', 'Show education scholarships for me'],
+                        ['Find my schemes', 'Help me discover government schemes based on my profile and needs'],
+                        ['Student grants', 'I am a student looking for education scholarships or support'],
+                        ['Health cover', 'Tell me about health insurance schemes for my family'],
                       ].map(([label, prompt]) => (
                         <button
                           key={label}
                           type="button"
                           onClick={() => openSaarthi('chat', prompt)}
-                          className="shrink-0 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium transition hover:bg-white/[0.1] cursor-pointer"
+                          className="shrink-0 rounded-full border border-white/12 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium transition hover:bg-white/[0.12] cursor-pointer"
                           style={{ color: 'var(--lm-on-surface)' }}
                         >
                           {label}
@@ -1748,8 +1753,11 @@ export default function App() {
         </BlurLoadingBox>
       </main>
 
-      {/* Mobile Bottom 5-Tab NavigationBar — exact Android Material 3 match */}
-      <nav className="lm-nav-surface lm-bottom-nav fixed inset-x-0 bottom-0 z-30 flex w-full max-w-full items-center justify-around border-t px-1 md:hidden">
+      {/* Floating Glassmorphic Mobile Bottom Navigation Capsule */}
+      <nav
+        className="lm-bottom-nav-floating fixed inset-x-3.5 z-30 flex items-center justify-around rounded-[30px] px-2 py-2 md:hidden"
+        style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
+      >
         {navItems.map((item) => {
           const Icon = item.icon
           const active = tab === item.id
@@ -1767,7 +1775,7 @@ export default function App() {
                 <Icon className="h-[20px] w-[20px]" />
               </span>
               <span
-                className={`max-w-[68px] truncate text-[11px] ${active ? 'font-semibold' : 'font-medium'}`}
+                className={`max-w-[68px] truncate text-[10.5px] ${active ? 'font-semibold' : 'font-medium'}`}
                 style={{ color: active ? 'var(--lm-secondary)' : 'var(--lm-on-surface-variant)' }}
               >
                 {item.label}

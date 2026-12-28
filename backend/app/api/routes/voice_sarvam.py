@@ -117,16 +117,6 @@ def _resolve_grounding(
         or (target_state and (s.state_name or "").strip().lower() == target_state)
         or not target_state
     ]
-    grounded_dicts = [
-        {
-            "scheme_id": s.scheme_id,
-            "name": s.name,
-            "jurisdiction": s.jurisdiction,
-            "benefit_summary": s.benefit_summary,
-            "required_documents": s.required_documents,
-        }
-        for s in relevant
-    ]
     q = payload.utterance.lower()
     q_norm = q.replace("-", " ")
     matched = next(
@@ -140,6 +130,43 @@ def _resolve_grounding(
         ),
         None,
     )
+
+    # Smart topic-based grounding so the LLM does NOT randomly talk about PM-KISAN / PM-JAY
+    # when the citizen is greeting, asking about education, housing, jobs, etc.
+    overview_tokens = ("all schemes", "list schemes", "available schemes", "compare schemes", "show schemes", "what schemes", "which schemes", "schemes for me")
+    category_keywords = {
+        "AGRICULTURE": ("farm", "farmer", "kisan", "crop", "land", "agricultur", "tractor", "seed", "irrigation"),
+        "HEALTHCARE": ("health", "hospital", "medical", "doctor", "insurance", "ayushman", "pmjay", "pm-jay", "treatment", "medicine"),
+        "EDUCATION": ("student", "scholarship", "college", "school", "study", "education", "laptop", "tuition", "degree"),
+        "HOUSING": ("house", "home", "housing", "awas", "rent", "flat", "construction"),
+        "SOCIAL_SECURITY": ("pension", "widow", "senior", "elderly", "retired", "woman", "women", "disability", "monthly"),
+    }
+
+    if matched is not None:
+        llm_schemes = [matched]
+    elif any(tok in q for tok in overview_tokens):
+        llm_schemes = relevant
+    else:
+        matched_cats = {
+            cat for cat, kws in category_keywords.items() if any(kw in q for kw in kws)
+        }
+        if matched_cats:
+            llm_schemes = [s for s in relevant if (s.category or "").upper() in matched_cats]
+        else:
+            # Open-ended greeting or unrelated need: pass empty list so LLM interacts naturally first!
+            llm_schemes = []
+
+    grounded_dicts = [
+        {
+            "scheme_id": s.scheme_id,
+            "name": s.name,
+            "jurisdiction": s.jurisdiction,
+            "category": s.category,
+            "benefit_summary": s.benefit_summary,
+            "required_documents": s.required_documents,
+        }
+        for s in llm_schemes
+    ]
     user_docs = UserDocumentRepository(db).list_for_user(user_id)
     doc_status_by_type: dict[str, tuple[str, str]] = {}
     for d in user_docs:
@@ -393,6 +420,7 @@ async def voice_turn(
         state_name=payload.context.state,
         prism=prism_res,
         mode=payload.interaction_mode,
+        utterance=payload.utterance,
     )
 
     try:
@@ -477,6 +505,7 @@ async def voice_turn_stream(
             state_name=payload.context.state,
             prism=prism_res,
             mode=payload.interaction_mode,
+            utterance=payload.utterance,
         )
         yield f"event: a2ui\ndata: {json.dumps(a2ui_payload, ensure_ascii=False)}\n\n"
 

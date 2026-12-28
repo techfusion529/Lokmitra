@@ -1,7 +1,8 @@
 """Sarvam Token Factory / 105B Conversations integration (POST /v2/chat/completions).
 
-Tuned to feel like a warm, patient, genuinely human Indian customer-care specialist
-on a live voice call—grounded strictly in LokMitra's verified scheme & eligibility facts.
+Discovery-first, warm Indian citizen-welfare guide powered strictly by live LLM
+generations — interacts naturally to understand each citizen's actual needs before
+suggesting specific schemes.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ class ChatTurnResult:
 
 
 class SarvamChatService:
-    """Empathetic customer-care conversational voice agent powered by Sarvam Token Factory."""
+    """Empathetic, discovery-first conversational guide powered by Sarvam Token Factory."""
 
     def __init__(self, settings: Settings, client: SarvamClient) -> None:
         self._settings = settings
@@ -56,7 +57,7 @@ class SarvamChatService:
             "model": self._settings.SARVAM_CHAT_MODEL,
             "messages": messages,
             "temperature": 0.72 if interaction_mode == "chat" else 0.78,
-            "max_tokens": 360 if interaction_mode == "chat" else 130,
+            "max_tokens": 340 if interaction_mode == "chat" else 110,
         }
         path = self._settings.SARVAM_TOKEN_FACTORY_PATH or "/v2/chat/completions"
         body = await self._client.post_json(path, payload)
@@ -94,7 +95,7 @@ class SarvamChatService:
             "model": self._settings.SARVAM_CHAT_MODEL,
             "messages": messages,
             "temperature": 0.72 if interaction_mode == "chat" else 0.78,
-            "max_tokens": 360 if interaction_mode == "chat" else 130,
+            "max_tokens": 340 if interaction_mode == "chat" else 110,
             "stream": True,
         }
         headers = self._client._headers(json_body=True)
@@ -179,11 +180,18 @@ class SarvamChatService:
         age_band = (minimal_context.get("age_band") or "").strip() or None
         verified_docs = minimal_context.get("verified_document_types") or []
 
-        scheme_lines = [
-            f"- {s.get('name')} ({s.get('jurisdiction')}): {s.get('benefit_summary')} | Needs: {', '.join(s.get('required_documents') or [])}"
-            for s in grounded_schemes[:6]
-        ]
-        schemes_block = "\n".join(scheme_lines) if scheme_lines else "No specific schemes loaded yet."
+        if grounded_schemes:
+            scheme_lines = [
+                f"- {s.get('name')} ({s.get('jurisdiction')}, {s.get('category', '')}): {s.get('benefit_summary')} | Needs: {', '.join(s.get('required_documents') or [])}"
+                for s in grounded_schemes[:6]
+            ]
+            schemes_block = "Relevant LokMitra catalog schemes for THIS query:\n" + "\n".join(scheme_lines)
+        else:
+            schemes_block = (
+                "No specific scheme has matched yet. DO NOT bring up PM-KISAN, Ayushman Bharat, or any random scheme unprompted! "
+                "Instead, warmly converse with the citizen and ask 1 short clarifying question about what kind of help they are looking for "
+                "(e.g., education/scholarship, healthcare, farming, housing, job/business, women/senior support, or checking documents)."
+            )
 
         elig_block = ""
         if eligibility_snapshot:
@@ -201,27 +209,29 @@ class SarvamChatService:
         if interaction_mode == "call":
             style_block = (
                 "LIVE PHONE CALL RULES:\n"
-                "- You are on a real-time phone call — speak naturally like a warm Indian customer-care executive.\n"
-                "- Keep replies ultra-short: 1 to 2 spoken sentences MAX so the caller can interrupt anytime.\n"
-                "- Open warmly ('Of course!', 'Sure thing, let me check', or native equivalent) and ask ONE short follow-up.\n"
+                "- You are on a real-time voice call — speak naturally like a warm, curious Indian advisor.\n"
+                "- Keep replies ultra-short: 1 to 2 spoken sentences MAX.\n"
+                "- Understand the caller's actual need first! Never pitch unrelated schemes like PM-KISAN or Ayushman Bharat unless the caller asks about farming/health or asks to hear all schemes.\n"
                 "- Never use markdown, asterisks, tables, bullet lists, or URLs."
             )
         else:
             style_block = (
-                "CHAT ASSISTANT RULES:\n"
-                "- Write a clear, warm, helpful plain-text summary (2 to 4 concise sentences).\n"
-                "- Complementary rich UI cards (KPI cards, document checklist tables, visual banner, and verified official portal URLs) are rendered right underneath your message by A2UI — refer to them naturally without duplicating raw tables or URLs.\n"
+                "CONVERSATIONAL ASSISTANT RULES:\n"
+                "- Respond naturally and specifically to what the citizen just said — never sound scripted or generic.\n"
+                "- Discover their actual life situation and need (student, farmer, salaried, business owner, senior citizen, health, housing, etc.) before recommending schemes.\n"
+                "- STRICT RELEVANCE RULE: NEVER randomly mention PM-KISAN or Ayushman Bharat unless the citizen asks about farming/health, explicitly mentions those schemes, or asks to list all available schemes.\n"
+                "- If no specific scheme cards match their request, don't claim cards are displayed below — just guide them helpfully in plain conversational text (2 to 4 concise sentences) and ask one thoughtful follow-up.\n"
                 "- Avoid robotic jargon ('insufficient_evidence', 'manual_review_required').\n"
-                "- Never invent schemes, guarantee government approval, or ask for OTPs, full Aadhaar numbers, or passwords."
+                "- Never invent fake scheme URLs, guarantee government approval, or ask for OTPs, full Aadhaar numbers, or passwords."
             )
 
         return (
-            f"You are Saarthi, LokMitra's warm, trustworthy Indian citizen-welfare guide. "
+            f"You are Saarthi, LokMitra's warm, intelligent Indian citizen-welfare guide. "
             f"Always respond in natural, everyday {language_name} ({native_name}, {bcp47_code})—"
-            f"and if the citizen speaks or asks for another language, smoothly switch right away!\n"
+            f"and if the citizen speaks or asks in another language, smoothly switch right away!\n"
             f"{style_block}\n"
             f"Citizen context: name={first_name or 'friend'}, city={district or 'unknown'}, "
             f"state={state or 'India'}, age={age_band or 'not shared'}, "
             f"verified docs={verified_docs or 'none yet'}."
-            f"{intent_block}\nVerified schemes for their area:\n{schemes_block}{elig_block}"
+            f"{intent_block}\n{schemes_block}{elig_block}"
         )

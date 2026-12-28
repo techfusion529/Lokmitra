@@ -28,13 +28,10 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,8 +40,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,9 +69,9 @@ import com.techfusion.lokmitra.domain.model.SchemeDataSource
 import com.techfusion.lokmitra.domain.model.SchemeSummary
 
 private val SAARTHI_QUICK_PROMPTS = listOf(
-    "PM-KISAN status" to "Check my PM-KISAN eligibility",
-    "Health cover ₹5L" to "Ayushman Bharat (PM-JAY) details",
-    "Student grants" to "Show education scholarships for me"
+    "Find my schemes" to "Help me discover government schemes based on my profile and needs",
+    "Student grants" to "I am a student looking for education scholarships or support",
+    "Health cover" to "Tell me about health insurance schemes for my family"
 )
 
 private fun formatCitizenGreetingName(raw: String): String {
@@ -99,6 +98,7 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     AmbientGlassCanvas(modifier = Modifier.fillMaxSize()) {
         when (val dash = uiState.dashboardState) {
@@ -127,16 +127,20 @@ fun HomeRoute(
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
+                    // Prominent LokMitra Brand Header
                     item(key = "header") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            LokMitraBannerLogoImage(modifier = Modifier.height(34.dp))
+                            LokMitraBannerLogoImage(
+                                bannerHeight = 46.dp,
+                                contentAlignment = Alignment.CenterStart
+                            )
                             LanguageSelectorPill(
                                 selectedLanguage = uiState.selectedLanguage,
                                 onLanguageSelected = viewModel::selectLanguage
@@ -147,15 +151,15 @@ fun HomeRoute(
                             in 12..16 -> stringResource(R.string.home_greeting_afternoon)
                             else -> stringResource(R.string.home_greeting_evening)
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(16.dp))
                         Text(
                             text = stringResource(R.string.home_greeting_named, greetingPrefix, localizedName),
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = (-0.3).sp),
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(5.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -175,19 +179,27 @@ fun HomeRoute(
                         }
                     }
 
-                    // Elevated Gemini-inspired Saarthi Hero Card
+                    // Modern Glassmorphic Saarthi Hero Card
                     item(key = "saarthi_hero") {
+                        val heroShape = RoundedCornerShape(28.dp)
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(24.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(
+                                    elevation = if (isDark) 16.dp else 8.dp,
+                                    shape = heroShape,
+                                    ambientColor = Color(0xFF3B82F6).copy(alpha = 0.25f),
+                                    spotColor = Color(0xFF8B5CF6).copy(alpha = 0.28f)
+                                ),
+                            shape = heroShape,
+                            color = if (isDark) Color(0xFF0E1B36).copy(alpha = 0.80f) else Color.White.copy(alpha = 0.92f),
                             border = BorderStroke(
-                                1.dp,
+                                1.2.dp,
                                 Brush.linearGradient(
                                     listOf(
-                                        Color(0xFF60A5FA).copy(alpha = 0.55f),
-                                        Color(0xFF8B5CF6).copy(alpha = 0.45f),
-                                        Color(0xFFFB923C).copy(alpha = 0.45f)
+                                        Color(0xFF60A5FA).copy(alpha = 0.65f),
+                                        Color(0xFFA78BFA).copy(alpha = 0.50f),
+                                        Color(0xFFFB923C).copy(alpha = 0.55f)
                                     )
                                 )
                             )
@@ -196,127 +208,154 @@ fun HomeRoute(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(
-                                        Brush.radialGradient(
+                                        Brush.linearGradient(
                                             colors = listOf(
-                                                Color(0xFF3B82F6).copy(alpha = 0.16f),
-                                                Color(0xFF8B5CF6).copy(alpha = 0.08f),
-                                                Color.Transparent
-                                            ),
-                                            radius = 650f
+                                                Color(0xFF3B82F6).copy(alpha = if (isDark) 0.18f else 0.08f),
+                                                Color(0xFF8B5CF6).copy(alpha = if (isDark) 0.10f else 0.04f),
+                                                Color(0xFFFB923C).copy(alpha = if (isDark) 0.10f else 0.05f)
+                                            )
                                         )
                                     )
-                                    .padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
+                                            .size(50.dp)
                                             .background(
-                                                Brush.linearGradient(
-                                                    listOf(Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFFFB923C))
-                                                )
+                                                Brush.radialGradient(
+                                                    listOf(Color(0xFF8B5CF6).copy(alpha = 0.35f), Color.Transparent)
+                                                ),
+                                                CircleShape
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(22.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFFFB923C))
+                                                    )
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
                                                 text = "Saarthi",
-                                                style = MaterialTheme.typography.titleLarge,
+                                                style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Surface(
                                                 shape = CircleShape,
-                                                color = Color(0xFF60A5FA).copy(alpha = 0.16f)
+                                                color = Color(0xFF34D399).copy(alpha = 0.16f)
                                             ) {
                                                 Text(
-                                                    text = "AI Guide",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = Color(0xFF93C5FD),
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                    text = "LIVE · 23 LANGS",
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = 0.4.sp,
+                                                    color = Color(0xFF34D399),
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                                                 )
                                             }
                                         }
                                         Text(
-                                            text = "Ask schemes in 23 languages or talk hands-free",
+                                            text = "Tell me what you need — I’ll match schemes for you.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
 
-                                // Dual CTA Row: Ask Saarthi (Chat) | Live Call
+                                // Sleek Pill Dual CTAs
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Button(
-                                        onClick = { onOpenVoice("chat", null) },
+                                    Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(44.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFF60A5FA),
-                                            contentColor = Color(0xFF060C1A)
-                                        )
+                                            .height(46.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(Color(0xFF60A5FA), Color(0xFF818CF8))
+                                                )
+                                            )
+                                            .clickable { onOpenVoice("chat", null) },
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            Icons.Outlined.AutoAwesome,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            "Ask Saarthi",
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = Color(0xFF060C1A),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                "Ask Saarthi",
+                                                color = Color(0xFF060C1A),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
-                                    OutlinedButton(
-                                        onClick = { onOpenVoice("call", null) },
+
+                                    Surface(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(44.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(1.dp, Color(0xFFFB923C).copy(alpha = 0.65f)),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            contentColor = Color(0xFFFB923C)
-                                        )
+                                            .height(46.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onOpenVoice("call", null) },
+                                        shape = CircleShape,
+                                        color = Color(0xFFFB923C).copy(alpha = if (isDark) 0.14f else 0.12f),
+                                        border = BorderStroke(1.dp, Color(0xFFFB923C).copy(alpha = 0.65f))
                                     ) {
-                                        Icon(
-                                            Icons.Outlined.GraphicEq,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            "Live Call",
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.GraphicEq,
+                                                contentDescription = null,
+                                                tint = Color(0xFFFB923C),
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                "Live Call",
+                                                color = Color(0xFFFB923C),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
 
-                                // Interactive Quick Prompt Chips
+                                // Soft-tinted starter pills
                                 LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     contentPadding = PaddingValues(end = 2.dp)
@@ -324,11 +363,8 @@ fun HomeRoute(
                                     items(SAARTHI_QUICK_PROMPTS) { (label, prompt) ->
                                         Surface(
                                             shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
-                                            border = BorderStroke(
-                                                1.dp,
-                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                                            ),
+                                            color = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF1F5F9),
+                                            border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0)),
                                             modifier = Modifier
                                                 .clip(CircleShape)
                                                 .clickable { onOpenVoice("chat", prompt) }
@@ -336,8 +372,8 @@ fun HomeRoute(
                                             Text(
                                                 text = label,
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                                                 maxLines = 1
                                             )
                                         }
@@ -347,7 +383,7 @@ fun HomeRoute(
                         }
                     }
 
-                    // 3 Interactive Quick-Shortcut Tiles
+                    // 3 Modern Interactive Quick-Shortcut Tiles
                     item(key = "quick_actions") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -395,8 +431,6 @@ fun HomeRoute(
                                 Text("${stringResource(R.string.home_see_all)} →")
                             }
                         }
-                        Spacer(Modifier.height(2.dp))
-                        // Single-row horizontally scrollable category chips (never wraps Housing awkwardly)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item(key = "all") {
                                 FilterChip(
@@ -450,22 +484,26 @@ private fun HomeShortcutTile(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        shape = RoundedCornerShape(20.dp),
+        color = if (isDark) Color(0xFF0E1A33).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.88f),
+        border = BorderStroke(
+            1.dp,
+            Brush.linearGradient(listOf(accent.copy(alpha = 0.35f), Color.White.copy(alpha = if (isDark) 0.08f else 0.4f)))
+        )
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
                     .background(accent.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -473,7 +511,7 @@ private fun HomeShortcutTile(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Column {
