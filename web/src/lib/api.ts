@@ -116,6 +116,94 @@ export interface CitizenProfile {
   domicile_state?: string | null
   district?: string | null
   employment_status?: string | null
+  photo_data_url?: string | null
+  onboarding_completed?: boolean
+}
+
+export interface ChatSessionSummary {
+  id: string
+  title: string
+  mode: string
+  language_code: string
+  message_count: number
+  updated_at: string
+}
+
+export interface PersistedChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+  language_code: string
+  model_tag?: string | null
+  a2ui?: A2UISurface | null
+  prism?: PrismDecision | null
+  created_at: string
+}
+
+export interface PrismDecision {
+  intent: string
+  confidence: number
+  probabilities: Record<string, number>
+  urgency_score: number
+  model: string
+  input_tokens: number
+}
+
+export type A2UIComponent =
+  | {
+      type: 'image'
+      title: string
+      subtitle: string
+      badge: string
+      image_key: string
+      summary: string
+      scheme_id?: string
+    }
+  | {
+      type: 'kpi_row'
+      items: Array<{ label: string; value: string; tone: 'primary' | 'verified' | 'saffron' | 'danger' | 'neutral' }>
+    }
+  | {
+      type: 'table'
+      title: string
+      columns: string[]
+      rows: string[][]
+    }
+  | {
+      type: 'links'
+      title: string
+      items: Array<{ label: string; url: string; meta: string }>
+    }
+  | {
+      type: 'suggestions'
+      items: string[]
+    }
+
+export interface A2UISurface {
+  version: string
+  surface_id: string
+  agent_name: string
+  components: A2UIComponent[]
+}
+
+export interface VoiceTurnResponse {
+  reply_text: string
+  language_code: string
+  provider: string
+  model: string
+  matched_scheme_id?: string | null
+  matched_scheme_name?: string | null
+  eligibility_hint?: string | null
+  prism?: PrismDecision | null
+  a2ui?: A2UISurface | null
+  audio_base64?: string | null
+  audio_mime_type?: string | null
+  tts_model?: string | null
+  tts_speaker?: string | null
+}
+
+export async function getApiBaseAndHeaders(): Promise<{ base: string; headers: Record<string, string> }> {
+  return { base: API_BASE, headers: await getAuthHeaders() }
 }
 
 export const api = {
@@ -210,6 +298,47 @@ export const api = {
         body: JSON.stringify({ code }),
       },
     ),
+  transcribeVoice: (blob: Blob, filename = 'speech.webm', languageCode = 'auto') => {
+    const fd = new FormData()
+    fd.append('file', blob, filename)
+    if (languageCode && languageCode !== 'auto') fd.append('language_code', languageCode)
+    fd.append('mode', 'transcribe')
+    return apiFetch<{ transcript: string; language_code: string; model: string }>('/api/v1/voice/stt', {
+      method: 'POST',
+      body: fd,
+    })
+  },
+  sendVoiceTurn: (payload: {
+    utterance: string
+    language_code: string
+    session_id?: string | null
+    interaction_mode?: 'chat' | 'call'
+    history: Array<{ role: 'user' | 'assistant'; content: string }>
+    context: { first_name?: string; state?: string; district?: string; age_band?: string }
+    include_tts_audio?: boolean
+  }) =>
+    apiFetch<VoiceTurnResponse & { session_id?: string | null }>('/api/v1/voice/turn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  listChatSessions: () =>
+    apiFetch<{ sessions: ChatSessionSummary[] }>('/api/v1/voice/sessions'),
+  getChatSession: (sessionId: string) =>
+    apiFetch<{ id: string; title: string; mode: string; language_code: string; messages: PersistedChatMessage[] }>(
+      `/api/v1/voice/sessions/${encodeURIComponent(sessionId)}`,
+    ),
+  deleteChatSession: (sessionId: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(
+      `/api/v1/voice/sessions/${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' },
+    ),
+  synthesizeTts: (text: string, languageCode: string) =>
+    apiFetch<{ audio_base64: string; mime_type: string; model: string; speaker: string }>('/api/v1/voice/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, language_code: languageCode }),
+    }),
 }
 
 export function maskId(val: string, keepLast = 4, groupAadhaar = false): string {

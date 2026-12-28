@@ -1,6 +1,23 @@
 package com.techfusion.lokmitra.feature.profile
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.techfusion.lokmitra.core.design.components.LanguagePickerBottomSheet
 import androidx.compose.foundation.BorderStroke
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +27,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
@@ -37,10 +56,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.Image
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -81,8 +100,10 @@ fun ProfileRoute(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -101,16 +122,42 @@ fun ProfileRoute(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(54.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
+                        val avatarBitmap = remember(profile.photoDataUrl) {
+                            val raw = profile.photoDataUrl?.trim().orEmpty()
+                            if (raw.contains("base64,")) {
+                                runCatching {
+                                    val b64 = raw.substringAfter("base64,")
+                                    val bytes = Base64.decode(b64, Base64.DEFAULT)
+                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                }.getOrNull()
+                            } else null
+                        }
+                        if (avatarBitmap != null) {
+                            Image(
+                                bitmap = avatarBitmap,
+                                contentDescription = profile.displayName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .clip(CircleShape)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFFFF9933), Color(0xFF1D4ED8), Color(0xFF138808))
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Text(
                                     text = profile.displayName.take(2).uppercase(),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
                                 )
                             }
                         }
@@ -227,44 +274,147 @@ fun ProfileRoute(
                 }
             }
 
+            val isDarkProfile = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val tricolorBrush = Brush.linearGradient(
+                listOf(Color(0xFFFF9933), Color(0xFF3B82F6), Color(0xFF22C55E))
+            )
+            var showLangPicker by rememberSaveable { mutableStateOf(false) }
+
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.profile_section_appearance), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(tricolorBrush),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.BrightnessAuto,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.profile_section_appearance),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemePreference.entries.forEach { theme ->
                         val selected = uiState.preferences.themePreference == theme
-                        val themeLabelRes = when (theme) {
-                            ThemePreference.SYSTEM -> R.string.profile_theme_system
-                            ThemePreference.LIGHT -> R.string.profile_theme_light
-                            ThemePreference.DARK -> R.string.profile_theme_dark
+                        val (themeLabelRes, themeIcon) = when (theme) {
+                            ThemePreference.SYSTEM -> R.string.profile_theme_system to Icons.Outlined.BrightnessAuto
+                            ThemePreference.LIGHT -> R.string.profile_theme_light to Icons.Outlined.LightMode
+                            ThemePreference.DARK -> R.string.profile_theme_dark to Icons.Outlined.DarkMode
                         }
-                        OutlinedButton(
+                        Surface(
                             onClick = { viewModel.selectTheme(theme) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) {
+                                Color(0xFFFF9933).copy(alpha = if (isDarkProfile) 0.16f else 0.12f)
+                            } else {
+                                if (isDarkProfile) Color.White.copy(alpha = 0.05f) else Color(0xFFF1F5F9)
+                            },
                             border = BorderStroke(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                width = if (selected) 1.6.dp else 1.dp,
+                                brush = if (selected) tricolorBrush else Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.outlineVariant,
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                )
                             ),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(stringResource(themeLabelRes), maxLines = 1)
+                            Column(
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = themeIcon,
+                                    contentDescription = stringResource(themeLabelRes),
+                                    tint = if (selected) Color(0xFFFF9933) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = stringResource(themeLabelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            LokMitraCard(modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.profile_section_language_count), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.profile_language_sarvam_note),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(10.dp))
-                LanguageSelectorPill(
+            LokMitraCard(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { showLangPicker = true }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tricolorBrush),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Language,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.profile_section_language_count),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "${uiState.preferences.preferredLanguage.nativeName} · ${uiState.preferences.preferredLanguage.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFFF9933),
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            stringResource(R.string.profile_language_sarvam_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = "Choose language",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (showLangPicker) {
+                LanguagePickerBottomSheet(
                     selectedLanguage = uiState.preferences.preferredLanguage,
-                    onLanguageSelected = viewModel::selectLanguage
+                    onLanguageSelected = { lang ->
+                        showLangPicker = false
+                        viewModel.selectLanguage(lang)
+                    },
+                    onDismiss = { showLangPicker = false }
                 )
             }
 

@@ -33,6 +33,10 @@ class FakeUserPreferencesRepository(
         state.update { it.copy(digiLockerOnboardingCompleted = completed) }
     }
 
+    override suspend fun setAppTourCompleted(completed: Boolean) {
+        state.update { it.copy(hasCompletedAppTour = completed) }
+    }
+
     override suspend fun completeOnboarding(
         language: AppLanguage,
         voiceConsentAccepted: Boolean,

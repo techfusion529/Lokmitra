@@ -29,4 +29,10 @@ sealed interface LokMitraRoute {
         val schemeId: String? = null,
         val schemeName: String? = null
     ) : LokMitraRoute
+
+    @Serializable
+    data class Voice(
+        val initialMode: String = "chat",
+        val initialPrompt: String? = null
+    ) : LokMitraRoute
 }

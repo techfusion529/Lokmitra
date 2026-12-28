@@ -17,6 +17,11 @@ import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentChecklistResponseDt
 import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentReadinessResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeSummaryDto
 import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceSttResponseDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceTtsRequestDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceTtsResponseDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceTurnRequestDto
+import com.techfusion.lokmitra.data.remote.dto.VoiceTurnResponseDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.MultipartBody
@@ -49,6 +54,8 @@ data class CitizenProfileDto(
     @SerialName("domicile_state") val domicileState: String? = null,
     val district: String? = null,
     @SerialName("employment_status") val employmentStatus: String? = null,
+    @SerialName("photo_data_url") val photoDataUrl: String? = null,
+    @SerialName("onboarding_completed") val onboardingCompleted: Boolean = false,
     @SerialName("aadhaar_synced_at") val aadhaarSyncedAt: String? = null
 )
 
@@ -60,7 +67,8 @@ data class CitizenProfileUpdateDto(
     @SerialName("father_name") val fatherName: String? = null,
     @SerialName("domicile_state") val domicileState: String? = null,
     val district: String? = null,
-    @SerialName("employment_status") val employmentStatus: String? = null
+    @SerialName("employment_status") val employmentStatus: String? = null,
+    @SerialName("onboarding_completed") val onboardingCompleted: Boolean? = null
 )
 
 interface LokMitraApiService {
@@ -159,4 +167,34 @@ interface LokMitraApiService {
         @Path("scheme_id") schemeId: String,
         @Query("language") language: String = "en"
     ): HybridEligibilityReportDto
+
+    @Multipart
+    @POST("api/v1/voice/stt")
+    suspend fun transcribeVoiceAudio(
+        @Part file: MultipartBody.Part,
+        @Part("language_code") languageCode: RequestBody? = null,
+        @Part("mode") mode: RequestBody? = null
+    ): VoiceSttResponseDto
+
+    @POST("api/v1/voice/turn")
+    suspend fun sendVoiceTurn(@Body request: VoiceTurnRequestDto): VoiceTurnResponseDto
+
+    @POST("api/v1/voice/tts")
+    suspend fun synthesizeVoiceTts(@Body request: VoiceTtsRequestDto): VoiceTtsResponseDto
+
+    @GET("api/v1/voice/sessions")
+    suspend fun listChatSessions(): com.techfusion.lokmitra.data.remote.dto.ChatSessionsListResponseDto
+
+    @POST("api/v1/voice/sessions")
+    suspend fun createChatSession(
+        @Body request: com.techfusion.lokmitra.data.remote.dto.CreateChatSessionRequestDto
+    ): com.techfusion.lokmitra.data.remote.dto.ChatSessionSummaryDto
+
+    @GET("api/v1/voice/sessions/{session_id}")
+    suspend fun getChatSession(
+        @Path("session_id") sessionId: String
+    ): com.techfusion.lokmitra.data.remote.dto.ChatSessionDetailDto
+
+    @DELETE("api/v1/voice/sessions/{session_id}")
+    suspend fun deleteChatSession(@Path("session_id") sessionId: String)
 }

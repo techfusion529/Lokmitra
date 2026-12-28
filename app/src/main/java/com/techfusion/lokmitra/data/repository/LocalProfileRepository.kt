@@ -55,7 +55,8 @@ class LocalProfileRepository @Inject constructor(
                 dateOfBirth = stored.dateOfBirth,
                 gender = stored.gender,
                 fatherName = stored.fatherName,
-                employmentStatus = stored.employmentStatus
+                employmentStatus = stored.employmentStatus,
+                photoDataUrl = stored.photoDataUrl
             )
         }
 
@@ -118,6 +119,7 @@ class LocalProfileRepository @Inject constructor(
             val mergedGender = remote.gender?.takeIf { it.isNotBlank() } ?: stored.gender
             val mergedFather = remote.fatherName?.takeIf { it.isNotBlank() } ?: stored.fatherName
             val mergedEmployment = remote.employmentStatus?.takeIf { it.isNotBlank() } ?: stored.employmentStatus
+            val mergedPhoto = remote.photoDataUrl?.takeIf { it.isNotBlank() } ?: stored.photoDataUrl
 
             dataStore.saveProfile(
                 displayName = mergedName,
@@ -127,7 +129,8 @@ class LocalProfileRepository @Inject constructor(
                 dateOfBirth = mergedDob,
                 gender = mergedGender,
                 fatherName = mergedFather,
-                employmentStatus = mergedEmployment
+                employmentStatus = mergedEmployment,
+                photoDataUrl = mergedPhoto
             )
             observeProfile(prefs.preferredLanguage).first().copy(age = remote.age)
         }

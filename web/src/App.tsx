@@ -4,10 +4,15 @@ import {
   AlertCircle,
   Bookmark,
   CheckCircle2,
+  ChevronRight,
   Circle,
   Cloud,
   Compass,
   Edit3,
+  Globe,
+  Monitor,
+  Moon,
+  Sun,
   ExternalLink,
   FileText,
   FolderOpen,
@@ -15,9 +20,12 @@ import {
   Hourglass,
   Lock,
   LogOut,
+  Mic,
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
+  AudioLines,
   Upload,
   User as UserIcon,
 } from 'lucide-react'
@@ -32,12 +40,13 @@ import {
   type SchemeSummary,
   type UserDocument,
 } from './lib/api'
-import { BASE_UI_STRINGS } from './lib/languages'
+import { BASE_UI_STRINGS, INDIC_LANGUAGES } from './lib/languages'
 import { useSarvamScriptText } from './lib/useSarvamScriptText'
 import { BlurLoadingBox, ShimmerScreenSkeleton } from './components/BlurLoader'
 import { DigiLockerLogo, GoogleLogo, LokMitraBannerLogo } from './components/BrandIcons'
 import {
   FilterChip,
+  LanguagePickerModal,
   LanguageSelectorPill,
   ModalSheet,
   StateDistrictDropdownPair,
@@ -46,6 +55,7 @@ import {
 } from './components/UiPrimitives'
 import { DocCard } from './components/DocCard'
 import { VaultAuthGate } from './components/VaultAuthGate'
+import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay'
 
 type Tab = 'home' | 'discover' | 'docs' | 'apps' | 'profile'
 type ThemePreference = 'system' | 'light' | 'dark'
@@ -116,6 +126,19 @@ function useResolvedTheme(pref: ThemePreference): boolean {
   return isDark
 }
 
+function formatCitizenGreetingName(raw: string): string {
+  const clean = (raw || '').trim()
+  if (!clean) return 'Citizen'
+  const beforeAt = clean.split('@')[0]
+  if (clean.includes(' ') && beforeAt === clean) return clean
+  const stripped = beforeAt.replace(/[._-]+/g, ' ').replace(/\d+$/g, '').trim()
+  if (!stripped) return beforeAt
+  return stripped
+    .split(/\s+/)
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
+    .join(' ')
+}
+
 function greetingKey(): string {
   const h = new Date().getHours()
   if (h >= 4 && h <= 11) return 'greeting_morning'
@@ -142,6 +165,7 @@ export default function App() {
 
   const [selectedState, setSelectedState] = useState<string>(() => localStorage.getItem('lm_state') || 'Puducherry')
   const [selectedDistrict, setSelectedDistrict] = useState<string>(() => localStorage.getItem('lm_district') || 'Puducherry')
+  const [showLangSheet, setShowLangSheet] = useState(false)
   const [showLocationSheet, setShowLocationSheet] = useState(false)
   const [locDraftState, setLocDraftState] = useState(selectedState)
   const [locDraftDistrict, setLocDraftDistrict] = useState(selectedDistrict)
@@ -170,6 +194,13 @@ export default function App() {
   const [consentGiven, setConsentGiven] = useState(false)
   const [vaultUnlocked, setVaultUnlocked] = useState(false)
   const [vaultExpiresAt, setVaultExpiresAt] = useState<number | null>(null)
+  const [voiceLaunch, setVoiceLaunch] = useState<{
+    open: boolean
+    mode: 'chat' | 'call'
+    prompt: string | null
+  }>({ open: false, mode: 'chat', prompt: null })
+  const openSaarthi = (mode: 'chat' | 'call' = 'chat', prompt: string | null = null) =>
+    setVoiceLaunch({ open: true, mode, prompt })
   const [docs, setDocs] = useState<UserDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(false)
   const [uploadDocType, setUploadDocType] = useState<string>('income_certificate')
@@ -234,27 +265,58 @@ export default function App() {
       setIsTranslating(false)
       return
     }
-    const cacheKey = `lm_ui_v4_${langCode}`
-    const cached = localStorage.getItem(cacheKey)
-    if (cached) {
-      try {
-        setUiStrings({ ...BASE_UI_STRINGS, ...JSON.parse(cached) })
-        return
-      } catch {
-        /* ignore */
+    const permKey = `lm_ui_perm_${langCode}`
+    const srcKey = `lm_ui_src_${langCode}`
+    let cachedMap: Record<string, string> = {}
+    let cachedSrc: Record<string, string> = {}
+    try {
+      cachedMap = JSON.parse(localStorage.getItem(permKey) || '{}')
+      cachedSrc = JSON.parse(localStorage.getItem(srcKey) || '{}')
+    } catch {
+      cachedMap = {}
+      cachedSrc = {}
+    }
+
+    // Seed immediately from cache (0ms flicker-free load)
+    if (Object.keys(cachedMap).length > 0) {
+      setUiStrings({ ...BASE_UI_STRINGS, ...cachedMap })
+    }
+
+    // Delta-only caching: send ONLY missing or changed English strings to minimize Sarvam API cost!
+    const deltaStrings: Record<string, string> = {}
+    const saarthiPinKey = `lm_saarthi_pin_v1_${langCode}`
+    const needSaarthiPin = !localStorage.getItem(saarthiPinKey)
+    for (const [k, v] of Object.entries(BASE_UI_STRINGS)) {
+      const forceSaarthi = needSaarthiPin && k.startsWith('saarthi_')
+      if (forceSaarthi || !cachedMap[k] || cachedSrc[k] !== v) {
+        deltaStrings[k] = v
       }
     }
-    setIsTranslating(true)
+    if (Object.keys(deltaStrings).length === 0) {
+      setIsTranslating(false)
+      return
+    }
+
+    setIsTranslating(Object.keys(cachedMap).length === 0)
     const bcp47Map: Record<string, string> = { or: 'od-IN' }
     const targetBcp47 = bcp47Map[langCode] || `${langCode}-IN`
     api
-      .translateUiStrings(targetBcp47, BASE_UI_STRINGS)
+      .translateUiStrings(targetBcp47, deltaStrings)
       .then((res) => {
-        const merged = { ...BASE_UI_STRINGS, ...(res.strings || {}) }
-        setUiStrings(merged)
-        localStorage.setItem(cacheKey, JSON.stringify(res.strings || {}))
+        const mergedMap = { ...cachedMap, ...(res.strings || {}) }
+        const mergedSrc = { ...cachedSrc, ...deltaStrings }
+        setUiStrings({ ...BASE_UI_STRINGS, ...mergedMap })
+        try {
+          localStorage.setItem(permKey, JSON.stringify(mergedMap))
+          localStorage.setItem(srcKey, JSON.stringify(mergedSrc))
+          localStorage.setItem(saarthiPinKey, '1')
+        } catch {
+          /* ignore */
+        }
       })
-      .catch(() => setUiStrings(BASE_UI_STRINGS))
+      .catch(() => {
+        if (Object.keys(cachedMap).length === 0) setUiStrings(BASE_UI_STRINGS)
+      })
       .finally(() => setIsTranslating(false))
   }, [langCode])
 
@@ -506,7 +568,7 @@ export default function App() {
   const dlDocs = docs.filter((d) => d.source === 'digilocker')
   const manualDocs = docs.filter((d) => d.source !== 'digilocker')
   const isDlConnected = dlSession?.status === 'succeeded'
-  const displayName = profile?.full_name || user?.displayName || 'Citizen'
+  const displayName = formatCitizenGreetingName(profile?.full_name || user?.displayName || 'Citizen')
 
   // Mirror Android's rememberSarvamScriptText for dynamic proper nouns (name, location, father's name)
   const localizedName = useSarvamScriptText(displayName, langCode)
@@ -527,89 +589,71 @@ export default function App() {
 
   if (!user) {
     return (
-      <div className="lm-ambient-canvas flex items-center justify-center px-4 py-10">
+      <div className="lm-ambient-canvas flex flex-col justify-between px-5 py-8 md:items-center md:justify-center">
         <div className="lm-ambient-orbs" />
-        <div className="relative z-10 w-full min-w-0 max-w-md space-y-4">
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <LokMitraBannerLogo isDark={isDark} height={40} />
-            <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
-          </div>
-
-          <div className="space-y-1 pt-2">
-            <h1 className="text-2xl font-bold tracking-tight">{t('welcome_title')}</h1>
-            <p className="text-sm" style={{ color: 'var(--lm-on-surface-variant)' }}>
-              {t('tagline')}
+        <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 md:flex-none">
+          <div className="space-y-4 pt-6">
+            <LokMitraBannerLogo isDark={isDark} height={52} />
+            <h1
+              className="text-3xl font-extrabold leading-tight tracking-tight"
+              style={{
+                background: isDark
+                  ? 'linear-gradient(90deg, #FF9933, #FFFFFF, #22C55E)'
+                  : 'linear-gradient(90deg, #EA580C, #0F172A, #138808)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+              }}
+            >
+              Every Government Scheme, Simplified.
+            </h1>
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--lm-on-surface-variant)' }}>
+              Speak naturally in 23 Indian languages, verify documents securely with DigiLocker, and discover benefits built for you.
             </p>
           </div>
 
-          <BlurLoadingBox loading={isTranslating} label={t('translating')}>
-            <div className="space-y-3.5">
-              {/* Citizen Account Card (matches Android OnboardingScreen) */}
-              <div className="lm-card space-y-3 p-4">
-                <h2 className="text-[15px] font-semibold">Citizen Account</h2>
-                {authError && (
-                  <div
-                    className="rounded-[12px] px-3 py-2 text-xs"
-                    style={{ background: 'var(--lm-danger-bg)', color: 'var(--lm-danger-fg)' }}
-                  >
-                    {authError}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={isSigningIn}
-                  className="lm-btn-outlined w-full !h-[50px] !rounded-[14px]"
-                  style={{ color: 'var(--lm-on-surface)' }}
-                >
-                  <GoogleLogo size={20} />
-                  <span>{isSigningIn ? 'Signing in…' : t('sign_in_google')}</span>
-                </button>
-              </div>
-
-              {/* Location Preview Card (matches Android OnboardingScreen) */}
-              <div className="lm-card space-y-3 p-4">
-                <h2 className="text-[15px] font-semibold">{t('select_state_district')}</h2>
-                <StateDistrictDropdownPair
-                  selectedState={selectedState}
-                  selectedDistrict={selectedDistrict}
-                  onStateChange={setSelectedState}
-                  onDistrictChange={setSelectedDistrict}
-                  t={t}
+          <div className="lm-card space-y-4 rounded-[30px] p-6">
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/assets/saarthi_avatar.png"
+                  alt="Saarthi"
+                  className="h-11 w-11 shrink-0 rounded-full object-cover"
                 />
-              </div>
-
-              {/* Theme Toggle Quick Card */}
-              <div className="lm-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">{t('profile_appearance')}</span>
-                  <div className="flex gap-1.5">
-                    {(['system', 'light', 'dark'] as ThemePreference[]).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => setThemePref(mode)}
-                        className="rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
-                        style={{
-                          border:
-                            themePref === mode
-                              ? '2px solid var(--lm-primary)'
-                              : '1px solid var(--lm-outline-variant)',
-                          color: themePref === mode ? 'var(--lm-primary)' : 'var(--lm-on-surface-variant)',
-                        }}
-                      >
-                        {t(`profile_theme_${mode}`)}
-                      </button>
-                    ))}
-                  </div>
+                <div>
+                  <h2 className="text-lg font-bold">Log In / Sign Up</h2>
+                  <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                    Continue securely with your Google account
+                  </p>
                 </div>
               </div>
-
-              <p className="pt-1 text-center text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                {t('profile_sarvam_note')} · sarvam-vision
+              {authError && (
+                <div
+                  className="rounded-[12px] px-3 py-2 text-xs"
+                  style={{ background: 'var(--lm-danger-bg)', color: 'var(--lm-danger-fg)' }}
+                >
+                  {authError}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isSigningIn}
+                className="flex h-[54px] w-full items-center justify-center gap-3 rounded-full text-sm font-bold text-white shadow-lg transition hover:opacity-95 cursor-pointer"
+                style={{
+                  background: 'linear-gradient(90deg, #EA580C 0%, #1D4ED8 50%, #138808 100%)',
+                  boxShadow: '0 10px 26px rgba(255,153,51,0.28), 0 4px 18px rgba(19,136,8,0.28)',
+                }}
+              >
+                <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-white">
+                  <GoogleLogo size={18} />
+                </span>
+                <span>{isSigningIn ? 'Signing you in…' : t('sign_in_google')}</span>
+              </button>
+              <p className="text-center text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                By continuing, you agree to LokMitra’s Terms &amp; Privacy Policy.
               </p>
             </div>
-          </BlurLoadingBox>
+          </div>
         </div>
       </div>
     )
@@ -728,7 +772,7 @@ export default function App() {
       </aside>
 
       {/* Main Content Area — centered Android flow expanded naturally to laptop */}
-      <main className="relative z-10 min-w-0 flex-1 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-10">
+      <main className="relative z-10 min-w-0 flex-1 pb-[calc(108px+env(safe-area-inset-bottom))] md:pb-10">
         <BlurLoadingBox loading={isTranslating} label={t('translating')}>
           <div className="mx-auto w-full min-w-0 max-w-[1120px] px-4 py-3.5 md:px-8 md:py-6 space-y-4">
             {/* ==================== HOME ==================== */}
@@ -736,7 +780,7 @@ export default function App() {
               <>
                 <header className="space-y-2.5">
                   <div className="flex min-w-0 items-center justify-between gap-2">
-                    <LokMitraBannerLogo isDark={isDark} height={36} />
+                    <LokMitraBannerLogo isDark={isDark} height={46} />
                     <div className="shrink-0">
                       <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
                     </div>
@@ -753,6 +797,128 @@ export default function App() {
                     </div>
                   </div>
                 </header>
+
+                {/* Modern Liquid Glassdrop Saarthi Hero Card (Indian Tricolor) */}
+                <div className="lm-card rounded-[28px] p-5">
+                  <div className="relative z-10 flex flex-col gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <img
+                        src="/assets/saarthi_avatar.png"
+                        alt="Saarthi"
+                        className="h-14 w-14 shrink-0 rounded-full object-cover shadow-md"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[20px] font-bold tracking-tight">{t('saarthi_name')}</span>
+                          <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-400">
+                            {t('saarthi_live_langs_badge')}
+                          </span>
+                        </div>
+                        <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                          {t('saarthi_hero_subtitle')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-row gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => openSaarthi('chat', null)}
+                        className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-bold text-white shadow-lg transition hover:opacity-95 cursor-pointer"
+                        style={{
+                          background: 'linear-gradient(90deg, #EA580C 0%, #FF9933 100%)',
+                          boxShadow: '0 8px 24px rgba(255,153,51,0.34)',
+                        }}
+                      >
+                        <Sparkles className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{t('saarthi_ask_cta')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openSaarthi('call', null)}
+                        className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-bold text-white shadow-lg transition hover:opacity-95 cursor-pointer"
+                        style={{
+                          background: 'linear-gradient(90deg, #138808 0%, #22C55E 100%)',
+                          boxShadow: '0 8px 24px rgba(19,136,8,0.34)',
+                        }}
+                      >
+                        <AudioLines className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{t('saarthi_live_call_cta')}</span>
+                      </button>
+                    </div>
+
+                    <div className="lm-no-scrollbar flex gap-2 overflow-x-auto">
+                      {[
+                        [t('saarthi_chip_find_schemes'), 'Help me discover government schemes based on my profile and needs'],
+                        [t('saarthi_chip_student_grants'), 'I am a student looking for education scholarships or support'],
+                        [t('saarthi_chip_health_cover'), 'Tell me about health insurance schemes for my family'],
+                      ].map(([label, prompt]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => openSaarthi('chat', prompt)}
+                          className="shrink-0 rounded-full border border-white/12 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium transition hover:bg-white/[0.12] cursor-pointer"
+                          style={{ color: 'var(--lm-on-surface)' }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3 Interactive Quick-Shortcut Tiles */}
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                  {[
+                    {
+                      tab: 'discover' as Tab,
+                      icon: Compass,
+                      accent: '#60A5FA',
+                      bg: 'rgba(96,165,250,0.16)',
+                      title: t('nav_discover'),
+                      subtitle: `${schemes.length} ${t('home_shortcut_schemes')}`,
+                    },
+                    {
+                      tab: 'docs' as Tab,
+                      icon: FileText,
+                      accent: '#34D399',
+                      bg: 'rgba(52,211,153,0.16)',
+                      title: t('home_shortcut_docs_vault'),
+                      subtitle: t('home_shortcut_protected'),
+                    },
+                    {
+                      tab: 'apps' as Tab,
+                      icon: FolderOpen,
+                      accent: '#FB923C',
+                      bg: 'rgba(251,146,60,0.16)',
+                      title: t('nav_apps'),
+                      subtitle: t('home_shortcut_eligibility'),
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <button
+                        key={item.tab}
+                        type="button"
+                        onClick={() => setTab(item.tab)}
+                        className="lm-card lm-card-interactive flex flex-col items-start gap-2 p-3.5 text-left cursor-pointer"
+                      >
+                        <span
+                          className="flex h-8.5 w-8.5 items-center justify-center rounded-[10px]"
+                          style={{ background: item.bg, color: item.accent }}
+                        >
+                          <Icon className="h-[18px] w-[18px]" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-semibold">{item.title}</div>
+                          <div className="truncate text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                            {item.subtitle}
+                          </div>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
 
                 <section className="space-y-2.5 pt-1">
                   <div className="flex items-center justify-between">
@@ -791,8 +957,45 @@ export default function App() {
 
                 {schemesLoading ? (
                   <ShimmerScreenSkeleton cardCount={4} />
+                ) : homeSchemes.length === 0 ? (
+                  <div className="lm-card flex flex-col items-center gap-3 px-5 py-7 text-center">
+                    <span
+                      className="flex h-12 w-12 items-center justify-center rounded-full"
+                      style={{ background: 'rgba(255,153,51,0.16)', color: '#FF9933' }}
+                    >
+                      <Compass className="h-6 w-6" />
+                    </span>
+                    <div className="space-y-1">
+                      <h3 className="text-[15px] font-bold">{t('home_empty_category_title')}</h3>
+                      <p className="mx-auto max-w-sm text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                        {t('home_empty_category_desc')}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setHomeCategory(null)}
+                        className="rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer transition hover:opacity-95"
+                        style={{ background: '#FF9933' }}
+                      >
+                        {t('home_empty_show_all')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openSaarthi('chat', null)}
+                        className="rounded-full px-4 py-2 text-xs font-bold cursor-pointer transition hover:opacity-95"
+                        style={{
+                          background: 'rgba(19,136,8,0.22)',
+                          border: '1px solid rgba(34,197,94,0.55)',
+                          color: '#34D399',
+                        }}
+                      >
+                        {t('saarthi_ask_cta')}
+                      </button>
+                    </div>
+                  </div>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="lm-no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-3">
                     {homeSchemes.map((s) => {
                       const isState = (s.jurisdiction || '').toUpperCase() === 'STATE'
                       const saved = bookmarkedIds.includes(s.scheme_id)
@@ -803,7 +1006,7 @@ export default function App() {
                             setActiveSchemeDetail(s)
                             setTab('discover')
                           }}
-                          className="lm-card lm-card-interactive flex flex-col p-4"
+                          className="lm-card lm-card-interactive flex w-[268px] shrink-0 snap-start flex-col p-4 sm:w-auto"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <StatusBadge
@@ -1456,15 +1659,22 @@ export default function App() {
                   {/* Profile & Eligibility Details Card */}
                   <div className="lm-card space-y-3 p-4">
                     <div className="flex items-center gap-3">
-                      <div
-                        className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full text-base font-bold"
-                        style={{
-                          background: 'var(--lm-primary-container)',
-                          color: 'var(--lm-on-primary-container)',
-                        }}
-                      >
-                        {displayName.slice(0, 2).toUpperCase()}
-                      </div>
+                      {profile?.photo_data_url ? (
+                        <img
+                          src={profile.photo_data_url}
+                          alt={displayName}
+                          className="h-[58px] w-[58px] shrink-0 rounded-full object-cover shadow-md"
+                        />
+                      ) : (
+                        <div
+                          className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full text-base font-bold text-white shadow-md"
+                          style={{
+                            background: 'linear-gradient(135deg, #FF9933 0%, #1D4ED8 52%, #138808 100%)',
+                          }}
+                        >
+                          {displayName.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[16px] font-bold">{localizedName}</div>
                         <div className="truncate text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
@@ -1545,42 +1755,90 @@ export default function App() {
                       </button>
                     </div>
 
-                    {/* Appearance & Theme */}
-                    <div className="lm-card space-y-2.5 p-4">
-                      <h2 className="text-[15px] font-semibold">{t('profile_appearance')}</h2>
+                    {/* Appearance & Theme — Modern Icon Cards with Tricolor Accent */}
+                    <div className="lm-card space-y-3 p-4">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] text-white"
+                          style={{
+                            background: 'linear-gradient(135deg, #FF9933 0%, #3B82F6 50%, #22C55E 100%)',
+                          }}
+                        >
+                          <Monitor className="h-[18px] w-[18px]" />
+                        </span>
+                        <h2 className="text-[15px] font-semibold">{t('profile_appearance')}</h2>
+                      </div>
                       <div className="grid grid-cols-3 gap-2">
-                        {(['system', 'light', 'dark'] as ThemePreference[]).map((mode) => {
+                        {(
+                          [
+                            ['system', Monitor],
+                            ['light', Sun],
+                            ['dark', Moon],
+                          ] as Array<[ThemePreference, typeof Monitor]>
+                        ).map(([mode, ModeIcon]) => {
                           const selected = themePref === mode
                           return (
                             <button
                               key={mode}
                               type="button"
                               onClick={() => setThemePref(mode)}
-                              className="rounded-[12px] px-3 py-2.5 text-sm font-medium transition cursor-pointer"
+                              className="flex flex-col items-center gap-1.5 rounded-[14px] px-2 py-3 text-xs font-medium transition cursor-pointer"
                               style={{
+                                background: selected ? 'rgba(255,153,51,0.14)' : 'rgba(255,255,255,0.05)',
                                 border: selected
-                                  ? '2px solid var(--lm-primary)'
+                                  ? '1.6px solid #FF9933'
                                   : '1px solid var(--lm-outline-variant)',
-                                color: selected ? 'var(--lm-primary)' : 'var(--lm-on-surface)',
+                                color: selected ? 'var(--lm-on-surface)' : 'var(--lm-on-surface-muted)',
                               }}
                             >
-                              {t(`profile_theme_${mode}`)}
+                              <ModeIcon
+                                className="h-5 w-5"
+                                style={{ color: selected ? '#FF9933' : 'var(--lm-on-surface-muted)' }}
+                              />
+                              <span>{t(`profile_theme_${mode}`)}</span>
                             </button>
                           )
                         })}
                       </div>
                     </div>
 
-                    {/* Preferred Language (23 Indic Languages) */}
-                    <div className="lm-card space-y-2 p-4">
-                      <h2 className="text-[15px] font-semibold">{t('profile_language')}</h2>
-                      <p className="text-[11px]" style={{ color: 'var(--lm-primary)' }}>
-                        {t('profile_sarvam_note')}
-                      </p>
-                      <div className="pt-1">
-                        <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
+                    {/* Preferred Language (23 Indic Languages) — Modern Interactive Row */}
+                    <button
+                      type="button"
+                      onClick={() => setShowLangSheet(true)}
+                      className="lm-card lm-card-interactive flex w-full items-center gap-3 p-4 text-left cursor-pointer"
+                    >
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-white"
+                        style={{
+                          background: 'linear-gradient(135deg, #FF9933 0%, #3B82F6 50%, #22C55E 100%)',
+                        }}
+                      >
+                        <Globe className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px] font-semibold">{t('profile_language')}</div>
+                        <div className="text-xs font-medium" style={{ color: '#FF9933' }}>
+                          {INDIC_LANGUAGES.find((l) => l.code === langCode)?.nativeName || 'English'} ·{' '}
+                          {INDIC_LANGUAGES.find((l) => l.code === langCode)?.englishName || 'English'}
+                        </div>
+                        <div className="truncate text-[10.5px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                          {t('profile_sarvam_note')}
+                        </div>
                       </div>
-                    </div>
+                      <ChevronRight className="h-5 w-5 shrink-0 opacity-60" />
+                    </button>
+                    {showLangSheet && (
+                      <LanguagePickerModal
+                        selectedCode={langCode}
+                        onSelect={(code) => {
+                          setLangCode(code)
+                          setShowLangSheet(false)
+                        }}
+                        onClose={() => setShowLangSheet(false)}
+                        t={t}
+                      />
+                    )}
 
                     {/* Log Out */}
                     <button
@@ -1600,8 +1858,11 @@ export default function App() {
         </BlurLoadingBox>
       </main>
 
-      {/* Mobile Bottom 5-Tab NavigationBar — exact Android Material 3 match */}
-      <nav className="lm-nav-surface lm-bottom-nav fixed inset-x-0 bottom-0 z-30 flex w-full max-w-full items-center justify-around border-t px-1 md:hidden">
+      {/* Floating Glassmorphic Mobile Bottom Navigation Capsule */}
+      <nav
+        className="lm-bottom-nav-floating fixed inset-x-3.5 z-30 flex items-center justify-around rounded-[30px] px-2 py-2 md:hidden"
+        style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
+      >
         {navItems.map((item) => {
           const Icon = item.icon
           const active = tab === item.id
@@ -1619,7 +1880,7 @@ export default function App() {
                 <Icon className="h-[20px] w-[20px]" />
               </span>
               <span
-                className={`max-w-[68px] truncate text-[11px] ${active ? 'font-semibold' : 'font-medium'}`}
+                className={`max-w-[68px] truncate text-[10.5px] ${active ? 'font-semibold' : 'font-medium'}`}
                 style={{ color: active ? 'var(--lm-secondary)' : 'var(--lm-on-surface-variant)' }}
               >
                 {item.label}
@@ -1828,6 +2089,20 @@ export default function App() {
             </div>
           </div>
         </ModalSheet>
+      )}
+      {voiceLaunch.open && (
+        <VoiceAssistantOverlay
+          langCode={langCode}
+          onLanguageChange={setLangCode}
+          firstName={displayName.split(' ')[0]}
+          stateName={selectedState}
+          districtName={selectedDistrict}
+          ageBand={profile?.age ? `${profile.age} yrs` : undefined}
+          initialMode={voiceLaunch.mode}
+          initialPrompt={voiceLaunch.prompt}
+          onClose={() => setVoiceLaunch({ open: false, mode: 'chat', prompt: null })}
+          t={t}
+        />
       )}
     </div>
   )

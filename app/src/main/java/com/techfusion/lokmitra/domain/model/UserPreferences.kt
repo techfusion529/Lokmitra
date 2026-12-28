@@ -11,6 +11,7 @@ enum class ThemePreference {
 data class UserPreferences(
     val onboardingCompleted: Boolean = false,
     val digiLockerOnboardingCompleted: Boolean = false,
+    val hasCompletedAppTour: Boolean = false,
     val preferredLanguage: AppLanguage = AppLanguage.ENGLISH,
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
     val voiceConsentAccepted: Boolean = false,

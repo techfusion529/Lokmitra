@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D3B2A"/>
+      <stop offset="55%" stop-color="#14532D"/>
+      <stop offset="100%" stop-color="#1E3A5F"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.82" cy="0.32" r="0.36">
+      <stop offset="0%" stop-color="#FB923C" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#FB923C" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="200" fill="url(#bg)"/>
+  <rect width="640" height="200" fill="url(#sun)"/>
+  <circle cx="525" cy="64" r="32" fill="#FDE68A" fill-opacity="0.85"/>
+  <path d="M0 158 Q160 118 320 148 T640 132 L640 200 L0 200 Z" fill="#166534" fill-opacity="0.85"/>
+  <path d="M0 172 Q180 142 360 166 T640 156 L640 200 L0 200 Z" fill="#052E16" fill-opacity="0.8"/>
+  <g stroke="#86EFAC" stroke-width="3" stroke-linecap="round" opacity="0.85">
+    <path d="M100 170 Q102 125 118 98"/>
+    <path d="M108 134 Q90 124 88 112"/>
+    <path d="M112 122 Q130 114 134 102"/>
+    <path d="M150 172 Q152 132 164 108"/>
+    <path d="M156 140 Q140 132 138 122"/>
+    <path d="M158 130 Q174 122 178 110"/>
+  </g>
+</svg>

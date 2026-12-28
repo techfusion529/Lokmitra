@@ -3,11 +3,11 @@ package com.techfusion.lokmitra.feature.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.techfusion.lokmitra.core.common.AppLanguage
-import com.techfusion.lokmitra.core.common.IndiaLocations
-import com.techfusion.lokmitra.core.permissions.MicrophonePermissionStatus
-import com.techfusion.lokmitra.core.permissions.PermissionChecker
+import com.techfusion.lokmitra.core.network.CitizenProfileUpdateDto
+import com.techfusion.lokmitra.core.network.LokMitraApiService
 import com.techfusion.lokmitra.domain.model.CitizenProfile
 import com.techfusion.lokmitra.domain.repository.AuthRepository
+import com.techfusion.lokmitra.domain.repository.HybridDocumentsRepository
 import com.techfusion.lokmitra.domain.repository.ProfileRepository
 import com.techfusion.lokmitra.domain.repository.UserPreferencesRepository
 import com.techfusion.lokmitra.domain.usecase.CompleteOnboardingUseCase
@@ -20,17 +20,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class OnboardingStep {
+    LOGIN,
+    LANGUAGE,
+    DIGILOCKER
+}
+
 data class OnboardingUiState(
+    val step: OnboardingStep = OnboardingStep.LOGIN,
     val selectedLanguage: AppLanguage = AppLanguage.ENGLISH,
     val signedInProfile: CitizenProfile? = null,
     val isSigningIn: Boolean = false,
-    val state: String = IndiaLocations.states.first(),
-    val district: String = IndiaLocations.districtsFor(IndiaLocations.states.first()).first(),
-    val micPermissionStatus: MicrophonePermissionStatus = MicrophonePermissionStatus.NOT_REQUESTED,
-    val voiceConsentAccepted: Boolean = false,
-    val documentConsentAccepted: Boolean = false,
+    val isCheckingAccount: Boolean = false,
     val isSaving: Boolean = false,
     val isCompleted: Boolean = false,
+    val openDigiLockerAfterComplete: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -40,7 +44,8 @@ class OnboardingViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val preferencesRepository: UserPreferencesRepository,
     private val completeOnboardingUseCase: CompleteOnboardingUseCase,
-    private val permissionChecker: PermissionChecker
+    private val hybridDocumentsRepository: HybridDocumentsRepository,
+    private val apiService: LokMitraApiService
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState())
@@ -50,22 +55,17 @@ class OnboardingViewModel @Inject constructor(
         viewModelScope.launch {
             val prefs = preferencesRepository.preferences.first()
             val hasSession = authRepository.hasActiveSession()
-            val existingProfile = if (hasSession) {
-                profileRepository.observeProfile(prefs.preferredLanguage).first()
-            } else null
-
-            _uiState.update {
-                it.copy(
-                    selectedLanguage = prefs.preferredLanguage,
-                    signedInProfile = existingProfile,
-                    state = existingProfile?.state?.takeIf { s -> s.isNotBlank() } ?: it.state,
-                    district = existingProfile?.district?.takeIf { d -> d.isNotBlank() } ?: it.district,
-                    micPermissionStatus = if (permissionChecker.isMicrophoneGranted()) {
-                        MicrophonePermissionStatus.GRANTED
-                    } else {
-                        MicrophonePermissionStatus.NOT_REQUESTED
-                    }
-                )
+            if (hasSession) {
+                val profile = profileRepository.observeProfile(prefs.preferredLanguage).first()
+                _uiState.update {
+                    it.copy(
+                        selectedLanguage = prefs.preferredLanguage,
+                        signedInProfile = profile,
+                        step = OnboardingStep.LANGUAGE
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(selectedLanguage = prefs.preferredLanguage, step = OnboardingStep.LOGIN) }
             }
         }
     }
@@ -73,35 +73,6 @@ class OnboardingViewModel @Inject constructor(
     fun selectLanguage(language: AppLanguage) {
         _uiState.update { it.copy(selectedLanguage = language) }
         viewModelScope.launch { preferencesRepository.setPreferredLanguage(language) }
-    }
-
-    fun selectState(state: String) {
-        val defaultDistrict = IndiaLocations.districtsFor(state).firstOrNull().orEmpty()
-        _uiState.update { it.copy(state = state, district = defaultDistrict) }
-    }
-
-    fun selectDistrict(district: String) {
-        _uiState.update { it.copy(district = district) }
-    }
-
-    fun setVoiceConsent(accepted: Boolean) {
-        _uiState.update { it.copy(voiceConsentAccepted = accepted, errorMessage = null) }
-    }
-
-    fun setDocumentConsent(accepted: Boolean) {
-        _uiState.update { it.copy(documentConsentAccepted = accepted, errorMessage = null) }
-    }
-
-    fun onMicrophonePermissionResult(granted: Boolean) {
-        _uiState.update {
-            it.copy(
-                micPermissionStatus = if (granted) {
-                    MicrophonePermissionStatus.GRANTED
-                } else {
-                    MicrophonePermissionStatus.DENIED
-                }
-            )
-        }
     }
 
     fun signInWithGoogleIdToken(idToken: String) {
@@ -113,11 +84,11 @@ class OnboardingViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isSigningIn = false,
-                            signedInProfile = profile,
-                            state = profile.state.ifBlank { it.state },
-                            district = profile.district.ifBlank { it.district }
+                            isCheckingAccount = true,
+                            signedInProfile = profile
                         )
                     }
+                    checkReturningUserAndRoute(profile, lang)
                 },
                 onFailure = { err ->
                     _uiState.update {
@@ -128,45 +99,78 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
-    fun reportError(message: String) {
-        _uiState.update { it.copy(isSigningIn = false, errorMessage = message) }
+    private suspend fun checkReturningUserAndRoute(profile: CitizenProfile, lang: AppLanguage) {
+        val remoteProfile = runCatching { apiService.getCitizenProfile() }.getOrNull()
+        val latestDl = hybridDocumentsRepository.getLatestDigiLockerSession().getOrNull()
+        val dlConnected = latestDl?.status == "succeeded"
+        val isReturning = (remoteProfile?.onboardingCompleted == true) || dlConnected
+
+        // Hydrate backend profile (including Aadhaar photo!) into local DataStore immediately
+        runCatching { profileRepository.syncProfileFromBackend() }
+
+        if (isReturning) {
+            completeOnboardingUseCase(
+                language = lang,
+                voiceConsentAccepted = true,
+                documentConsentAccepted = true
+            )
+            preferencesRepository.setDigiLockerOnboardingCompleted(true)
+            preferencesRepository.setAppTourCompleted(true)
+            _uiState.update {
+                it.copy(
+                    isCheckingAccount = false,
+                    isCompleted = true,
+                    openDigiLockerAfterComplete = false
+                )
+            }
+        } else {
+            // New user -> Step 1: Saarthi-guided Language Picker
+            _uiState.update {
+                it.copy(
+                    isCheckingAccount = false,
+                    step = OnboardingStep.LANGUAGE
+                )
+            }
+        }
     }
 
-    fun finishOnboarding() {
-        val snapshot = _uiState.value
-        if (snapshot.signedInProfile == null) {
-            _uiState.update { it.copy(errorMessage = "Please sign in with Google to continue.") }
-            return
-        }
-        if (!snapshot.voiceConsentAccepted || !snapshot.documentConsentAccepted) {
-            _uiState.update { it.copy(errorMessage = "Please accept both privacy consents to continue.") }
-            return
-        }
+    fun advanceFromLanguage() {
+        _uiState.update { it.copy(step = OnboardingStep.DIGILOCKER, errorMessage = null) }
+    }
 
+    fun backToLanguage() {
+        _uiState.update { it.copy(step = OnboardingStep.LANGUAGE, errorMessage = null) }
+    }
+
+    fun finishOnboarding(launchDigiLocker: Boolean) {
+        val snapshot = _uiState.value
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
-            val profile = snapshot.signedInProfile
-            profileRepository.updateProfile(
-                displayName = profile.displayName,
-                state = snapshot.state,
-                district = snapshot.district,
-                email = profile.email
-            )
+            runCatching {
+                apiService.updateCitizenProfile(
+                    CitizenProfileUpdateDto(
+                        fullName = snapshot.signedInProfile?.displayName?.takeIf { it.isNotBlank() },
+                        onboardingCompleted = true
+                    )
+                )
+            }
             completeOnboardingUseCase(
                 language = snapshot.selectedLanguage,
-                voiceConsentAccepted = snapshot.voiceConsentAccepted,
-                documentConsentAccepted = snapshot.documentConsentAccepted
-            ).fold(
-                onSuccess = {
-                    preferencesRepository.setDigiLockerOnboardingCompleted(true)
-                    _uiState.update { it.copy(isSaving = false, isCompleted = true) }
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(isSaving = false, errorMessage = err.message ?: "Unable to finish onboarding.")
-                    }
-                }
+                voiceConsentAccepted = true,
+                documentConsentAccepted = true
             )
+            preferencesRepository.setDigiLockerOnboardingCompleted(true)
+            _uiState.update {
+                it.copy(
+                    isSaving = false,
+                    isCompleted = true,
+                    openDigiLockerAfterComplete = launchDigiLocker
+                )
+            }
         }
+    }
+
+    fun reportError(message: String) {
+        _uiState.update { it.copy(isSigningIn = false, isCheckingAccount = false, errorMessage = message) }
     }
 }

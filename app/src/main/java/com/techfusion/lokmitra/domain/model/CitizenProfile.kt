@@ -23,7 +23,8 @@ data class CitizenProfile(
     val age: Int? = null,
     val gender: String? = null,
     val fatherName: String? = null,
-    val employmentStatus: String? = null
+    val employmentStatus: String? = null,
+    val photoDataUrl: String? = null
 ) {
     val computedAge: Int?
         get() = age ?: computeAgeFromDob(dateOfBirth)

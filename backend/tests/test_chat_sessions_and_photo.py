@@ -1,0 +1,61 @@
+"""Tests for persisted per-user chat sessions and Aadhaar <Pht> portrait extraction."""
+
+from __future__ import annotations
+
+import base64
+
+from fastapi.testclient import TestClient
+
+from app.core.config import get_settings
+from app.main import create_app
+from app.services.document_extraction import DocumentExtractionService
+
+
+def _app_client():
+    import os
+    os.environ["APP_ENV"] = "test"
+    os.environ["AUTH_MODE"] = "dev_header"
+    get_settings.cache_clear()
+    app = create_app()
+    return TestClient(app)
+
+
+def test_chat_session_crud_and_user_isolation():
+    from app.core.database import init_db
+    init_db()
+    with _app_client() as client:
+        h1 = {"X-User-Id": "alice-sess"}
+        h2 = {"X-User-Id": "bob-sess"}
+
+        created = client.post("/api/v1/voice/sessions", json={"title": "Scholarship chat", "mode": "chat"}, headers=h1)
+        assert created.status_code == 200
+        sid = created.json()["id"]
+
+        listed = client.get("/api/v1/voice/sessions", headers=h1).json()["sessions"]
+        assert any(s["id"] == sid for s in listed)
+
+        # Bob cannot see or delete Alice's session
+        assert client.get(f"/api/v1/voice/sessions/{sid}", headers=h2).status_code == 404
+        assert client.delete(f"/api/v1/voice/sessions/{sid}", headers=h2).status_code == 404
+
+        deleted = client.delete(f"/api/v1/voice/sessions/{sid}", headers=h1)
+        assert deleted.status_code == 200
+        assert client.get(f"/api/v1/voice/sessions/{sid}", headers=h1).status_code == 404
+
+
+def test_aadhaar_xml_extracts_embedded_photo_data_url():
+    fake_jpg = base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 300).decode("ascii")
+    xml_bytes = f"""<?xml version="1.0" encoding="UTF-8"?>
+    <OfflinePaperlessKyc>
+      <UidData>
+        <Poi name="Sai Sudhane" dob="29-01-2004" gender="M" />
+        <Poa co="S/O Govindaraj" state="Puducherry" dist="Puducherry" />
+        <Pht>{fake_jpg}</Pht>
+      </UidData>
+    </OfflinePaperlessKyc>""".encode("utf-8")
+
+    svc = DocumentExtractionService()
+    res = svc._extract_from_xml(xml_bytes, "application/xml", "aadhaar", "digilocker")
+    assert res.extracted_fields["holder_name"] == "Sai Sudhane"
+    assert res.extracted_fields["father_name"] == "Govindaraj"
+    assert res.extracted_fields["photo_data_url"].startswith("data:image/jpeg;base64,")
