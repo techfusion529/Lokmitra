@@ -4,7 +4,9 @@ import {
   AudioLines,
   Check,
   Copy,
+  History,
   MessageSquare,
+  MessageSquarePlus,
   Mic,
   MicOff,
   Phone,
@@ -12,10 +14,11 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  Trash2,
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { api, getApiBaseAndHeaders, type A2UISurface, type PrismDecision } from '../lib/api'
+import { api, getApiBaseAndHeaders, type A2UISurface, type ChatSessionSummary, type PrismDecision } from '../lib/api'
 import { A2UIRenderer } from './A2UIRenderer'
 import { LanguageSelectorPill, StatusBadge } from './UiPrimitives'
 
@@ -174,6 +177,61 @@ export function VoiceAssistantOverlay({
   const [statusHint, setStatusHint] = useState('Speak naturally in any Indian language')
   const [liveEnergy, setLiveEnergy] = useState(0)
   const [lastPrism, setLastPrism] = useState<PrismDecision | null>(null)
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  const [sessions, setSessions] = useState<ChatSessionSummary[]>([])
+  const [showHistory, setShowHistory] = useState(false)
+
+  const loadSessions = () => {
+    api.listChatSessions().then((r) => setSessions(r.sessions || [])).catch(() => {})
+  }
+
+  useEffect(() => {
+    loadSessions()
+  }, [])
+
+  const openSession = async (sid: string) => {
+    try {
+      const detail = await api.getChatSession(sid)
+      setActiveSessionId(detail.id)
+      setMessages(
+        detail.messages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          text: m.text,
+          languageCode: m.language_code,
+          modelTag: m.model_tag || undefined,
+          a2ui: m.a2ui,
+          prism: m.prism,
+        })),
+      )
+      setStreaming('')
+      setStreamingA2ui(null)
+      setShowHistory(false)
+      setActiveMode('chat')
+    } catch {
+      setError('Could not load conversation.')
+    }
+  }
+
+  const startNewSession = () => {
+    stopPlayback()
+    setActiveSessionId(null)
+    setMessages([])
+    setStreaming('')
+    setStreamingA2ui(null)
+    setLastPrism(null)
+    setShowHistory(false)
+  }
+
+  const deleteSession = async (sid: string) => {
+    try {
+      await api.deleteChatSession(sid)
+      setSessions((prev) => prev.filter((s) => s.id !== sid))
+      if (activeSessionId === sid) startNewSession()
+    } catch {
+      /* ignore */
+    }
+  }
 
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -416,6 +474,7 @@ export function VoiceAssistantOverlay({
     const payload = {
       utterance: clean,
       language_code: targetLang,
+      session_id: activeSessionId,
       interaction_mode: mode,
       include_tts_audio: mode === 'call',
       history: hist,
@@ -484,6 +543,9 @@ export function VoiceAssistantOverlay({
                   streamedChunkCount++
                   enqueueAudioChunk(audioB64, fullText)
                 }
+              } else if (currentEvent === 'done' && data.session_id) {
+                setActiveSessionId(String(data.session_id))
+                loadSessions()
               }
             } catch {
               /* ignore partial */
@@ -820,6 +882,29 @@ export function VoiceAssistantOverlay({
           </div>
 
           <div className="flex items-center gap-2">
+            {activeMode === 'chat' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    loadSessions()
+                    setShowHistory((v) => !v)
+                  }}
+                  title="Chat history"
+                  className="rounded-full p-2 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  <History className="h-4.5 w-4.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={startNewSession}
+                  title="New chat"
+                  className="rounded-full p-2 text-[#22C55E] hover:bg-white/10 cursor-pointer"
+                >
+                  <MessageSquarePlus className="h-4.5 w-4.5" />
+                </button>
+              </>
+            )}
             <div className="flex rounded-full bg-white/[0.06] p-0.5 text-xs font-medium">
               <button
                 type="button"
@@ -845,6 +930,56 @@ export function VoiceAssistantOverlay({
             <LanguageSelectorPill langCode={langCode} onSelect={onLanguageChange} t={t} />
           </div>
         </header>
+
+        {showHistory && activeMode === 'chat' && (
+          <div className="mb-3 max-h-60 overflow-y-auto rounded-2xl border border-white/15 bg-[#0C162B]/95 p-3 shadow-2xl">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-bold text-white">Saved Conversations</span>
+              <button
+                type="button"
+                onClick={() => setShowHistory(false)}
+                className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            {sessions.length === 0 ? (
+              <p className="py-3 text-center text-xs text-slate-400">No saved conversations yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {sessions.map((s) => (
+                  <div
+                    key={s.id}
+                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
+                      s.id === activeSessionId
+                        ? 'border border-[#FF9933]/50 bg-[#FF9933]/15'
+                        : 'bg-white/[0.04] hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => openSession(s.id)}
+                      className="min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <div className="truncate font-semibold text-white">{s.title}</div>
+                      <div className="text-[10px] text-slate-400">
+                        {s.message_count} messages · {s.language_code}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteSession(s.id)}
+                      className="rounded-full p-1 text-red-400 hover:bg-white/10 cursor-pointer"
+                      aria-label="Delete conversation"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {lastPrism && activeMode === 'chat' && (
           <div className="mb-1 flex flex-wrap gap-2">

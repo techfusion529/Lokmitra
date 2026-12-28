@@ -11,6 +11,7 @@ interface UserPreferencesRepository {
     suspend fun setPreferredLanguage(language: AppLanguage)
     suspend fun setThemePreference(theme: ThemePreference)
     suspend fun setDigiLockerOnboardingCompleted(completed: Boolean)
+    suspend fun setAppTourCompleted(completed: Boolean)
     suspend fun completeOnboarding(
         language: AppLanguage,
         voiceConsentAccepted: Boolean,

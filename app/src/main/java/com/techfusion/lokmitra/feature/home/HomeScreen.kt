@@ -421,28 +421,47 @@ fun HomeRoute(
                                 Text("${stringResource(R.string.home_see_all)} →")
                             }
                         }
+                        Spacer(Modifier.height(6.dp))
+                        // Modern tricolor pill category selector
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item(key = "all") {
-                                FilterChip(
-                                    selected = uiState.selectedCategory == null,
-                                    onClick = { viewModel.selectCategory(null) },
-                                    label = { Text(stringResource(R.string.home_filter_all), maxLines = 1) }
-                                )
-                            }
-                            items(
-                                listOf(
-                                    SchemeCategory.AGRICULTURE to R.string.home_filter_agriculture,
-                                    SchemeCategory.HEALTHCARE to R.string.home_filter_health,
-                                    SchemeCategory.EDUCATION to R.string.home_filter_education,
-                                    SchemeCategory.HOUSING to R.string.discover_filter_housing
-                                ),
-                                key = { it.first.name }
-                            ) { (cat, labelRes) ->
-                                FilterChip(
-                                    selected = uiState.selectedCategory == cat,
-                                    onClick = { viewModel.selectCategory(cat) },
-                                    label = { Text(stringResource(labelRes), maxLines = 1) }
-                                )
+                            val categories = listOf(
+                                null to R.string.home_filter_all,
+                                SchemeCategory.AGRICULTURE to R.string.home_filter_agriculture,
+                                SchemeCategory.HEALTHCARE to R.string.home_filter_health,
+                                SchemeCategory.EDUCATION to R.string.home_filter_education,
+                                SchemeCategory.HOUSING to R.string.discover_filter_housing
+                            )
+                            items(categories, key = { it.first?.name ?: "ALL" }) { (cat, labelRes) ->
+                                val selected = uiState.selectedCategory == cat
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (selected) {
+                                                Modifier.background(
+                                                    Brush.horizontalGradient(
+                                                        listOf(Color(0xFFEA580C), Color(0xFFFF9933))
+                                                    )
+                                                )
+                                            } else {
+                                                Modifier.glassdropSurface(
+                                                    shape = CircleShape,
+                                                    isDark = isDark,
+                                                    cornerRadiusDp = 999.dp
+                                                )
+                                            }
+                                        )
+                                        .clickable { viewModel.selectCategory(cat) }
+                                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }

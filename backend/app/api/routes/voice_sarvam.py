@@ -24,6 +24,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.security import enforce_rate_limit, get_current_user_id
 from app.integrations.sarvam.exceptions import SarvamError
+from app.models.chat_session import ChatMessage, ChatSession
 from app.repositories.hybrid_document_repository import UserDocumentRepository
 from app.services.a2ui_service import build_a2ui_surface
 from app.services.eligibility_service import DeterministicEligibilityService
@@ -52,6 +53,7 @@ class VoiceTurnRequest(BaseModel):
     utterance: str = Field(min_length=1, max_length=2000)
     language_code: str = "en-IN"
     scheme_id: Optional[str] = None
+    session_id: Optional[str] = None
     include_tts_audio: bool = True
     tts_speaker: Optional[str] = None
     interaction_mode: str = Field(default="chat", pattern="^(chat|call)$")
@@ -64,6 +66,7 @@ class VoiceTurnResponse(BaseModel):
     language_code: str
     provider: str
     model: str
+    session_id: Optional[str] = None
     matched_scheme_id: Optional[str] = None
     matched_scheme_name: Optional[str] = None
     eligibility_hint: Optional[str] = None
@@ -94,6 +97,173 @@ class TtsResponse(BaseModel):
 
 class PrismClassifyRequest(BaseModel):
     utterance: str = Field(min_length=1, max_length=2000)
+
+
+class CreateSessionRequest(BaseModel):
+    title: Optional[str] = None
+    mode: str = Field(default="chat", pattern="^(chat|call)$")
+    language_code: str = "en-IN"
+
+
+def _persist_turn_messages(
+    db: Session,
+    user_id: str,
+    session_id: Optional[str],
+    utterance: str,
+    reply_text: str,
+    language_code: str,
+    mode: str,
+    model_tag: Optional[str],
+    a2ui_payload: Optional[dict[str, Any]],
+    prism_payload: Optional[dict[str, Any]],
+) -> str:
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc)
+    sess: Optional[ChatSession] = None
+    if session_id:
+        candidate = db.get(ChatSession, session_id)
+        if candidate is not None and candidate.user_id == user_id:
+            sess = candidate
+    if sess is None:
+        title = (utterance.strip()[:58] + "…") if len(utterance.strip()) > 58 else (utterance.strip() or "New conversation")
+        sess = ChatSession(
+            user_id=user_id,
+            title=title,
+            mode=mode,
+            language_code=language_code,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(sess)
+        db.flush()
+    else:
+        if sess.title == "New conversation" and utterance.strip():
+            sess.title = (utterance.strip()[:58] + "…") if len(utterance.strip()) > 58 else utterance.strip()
+        sess.updated_at = now
+        sess.language_code = language_code
+
+    db.add(
+        ChatMessage(
+            session_id=sess.id,
+            role="user",
+            content=utterance.strip(),
+            language_code=language_code,
+            created_at=now,
+        )
+    )
+    if reply_text.strip():
+        db.add(
+            ChatMessage(
+                session_id=sess.id,
+                role="assistant",
+                content=reply_text.strip(),
+                language_code=language_code,
+                model_tag=model_tag,
+                a2ui_json=json.dumps(a2ui_payload, ensure_ascii=False) if a2ui_payload else None,
+                prism_json=json.dumps(prism_payload, ensure_ascii=False) if prism_payload else None,
+                created_at=now,
+            )
+        )
+    db.commit()
+    return sess.id
+
+
+@router.get("/sessions", dependencies=[Depends(enforce_rate_limit)])
+def list_chat_sessions(
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    rows = (
+        db.query(ChatSession)
+        .filter(ChatSession.user_id == user_id)
+        .order_by(ChatSession.updated_at.desc())
+        .limit(50)
+        .all()
+    )
+    items = [
+        {
+            "id": s.id,
+            "title": s.title,
+            "mode": s.mode,
+            "language_code": s.language_code,
+            "message_count": len(s.messages),
+            "updated_at": s.updated_at.isoformat(),
+        }
+        for s in rows
+    ]
+    return {"sessions": items}
+
+
+@router.post("/sessions", dependencies=[Depends(enforce_rate_limit)])
+def create_chat_session(
+    payload: CreateSessionRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sess = ChatSession(
+        user_id=user_id,
+        title=(payload.title or "").strip()[:140] or "New conversation",
+        mode=payload.mode,
+        language_code=payload.language_code,
+    )
+    db.add(sess)
+    db.commit()
+    db.refresh(sess)
+    return {
+        "id": sess.id,
+        "title": sess.title,
+        "mode": sess.mode,
+        "language_code": sess.language_code,
+        "message_count": 0,
+        "updated_at": sess.updated_at.isoformat(),
+    }
+
+
+@router.get("/sessions/{session_id}", dependencies=[Depends(enforce_rate_limit)])
+def get_chat_session(
+    session_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sess = db.get(ChatSession, session_id)
+    if sess is None or sess.user_id != user_id:
+        raise HTTPException(status_code=404, detail="Chat session not found.")
+    msgs = []
+    for m in sess.messages:
+        msgs.append(
+            {
+                "id": m.id,
+                "role": m.role,
+                "text": m.content,
+                "language_code": m.language_code,
+                "model_tag": m.model_tag,
+                "a2ui": json.loads(m.a2ui_json) if m.a2ui_json else None,
+                "prism": json.loads(m.prism_json) if m.prism_json else None,
+                "created_at": m.created_at.isoformat(),
+            }
+        )
+    return {
+        "id": sess.id,
+        "title": sess.title,
+        "mode": sess.mode,
+        "language_code": sess.language_code,
+        "messages": msgs,
+    }
+
+
+@router.delete("/sessions/{session_id}", dependencies=[Depends(enforce_rate_limit)])
+def delete_chat_session(
+    session_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    sess = db.get(ChatSession, session_id)
+    if sess is None or sess.user_id != user_id:
+        raise HTTPException(status_code=404, detail="Chat session not found.")
+    db.delete(sess)
+    db.commit()
+    return {"deleted": True, "id": session_id}
 
 
 def get_sarvam_service(
@@ -458,11 +628,25 @@ async def voice_turn(
         except SarvamError:
             audio_b64 = None
 
+    saved_session_id = _persist_turn_messages(
+        db=db,
+        user_id=user_id,
+        session_id=payload.session_id,
+        utterance=payload.utterance,
+        reply_text=chat_res.reply_text,
+        language_code=payload.language_code,
+        mode=payload.interaction_mode,
+        model_tag=chat_res.model,
+        a2ui_payload=a2ui_payload,
+        prism_payload=prism_res.to_dict() if prism_res else None,
+    )
+
     return VoiceTurnResponse(
         reply_text=chat_res.reply_text,
         language_code=payload.language_code,
         provider=chat_res.provider,
         model=chat_res.model,
+        session_id=saved_session_id,
         matched_scheme_id=matched.scheme_id if matched else None,
         matched_scheme_name=matched.name if matched else None,
         eligibility_hint=eligibility_hint,
@@ -607,7 +791,25 @@ async def voice_turn_stream(
             if ev:
                 yield ev
 
-        yield f"event: done\ndata: {json.dumps({'reply_text': full_text, 'model': settings.SARVAM_CHAT_MODEL, 'audio_chunks': chunk_index}, ensure_ascii=False)}\n\n"
+        saved_session_id: Optional[str] = None
+        if full_text:
+            try:
+                saved_session_id = _persist_turn_messages(
+                    db=db,
+                    user_id=user_id,
+                    session_id=payload.session_id,
+                    utterance=payload.utterance,
+                    reply_text=full_text,
+                    language_code=payload.language_code,
+                    mode=payload.interaction_mode,
+                    model_tag=settings.SARVAM_CHAT_MODEL,
+                    a2ui_payload=a2ui_payload,
+                    prism_payload=prism_res.to_dict() if prism_res else None,
+                )
+            except Exception:
+                saved_session_id = payload.session_id
+
+        yield f"event: done\ndata: {json.dumps({'reply_text': full_text, 'model': settings.SARVAM_CHAT_MODEL, 'audio_chunks': chunk_index, 'session_id': saved_session_id}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         event_gen(),

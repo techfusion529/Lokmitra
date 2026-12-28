@@ -7,6 +7,7 @@ import com.techfusion.lokmitra.core.common.AppLanguage
 import com.techfusion.lokmitra.core.network.ApiConfig
 import com.techfusion.lokmitra.core.network.LokMitraApiService
 import com.techfusion.lokmitra.data.remote.dto.A2UISurfaceDto
+import com.techfusion.lokmitra.data.remote.dto.ChatSessionSummaryDto
 import com.techfusion.lokmitra.data.remote.dto.MinimalVoiceContextDto
 import com.techfusion.lokmitra.data.remote.dto.PrismDecisionDto
 import com.techfusion.lokmitra.data.remote.dto.VoiceHistoryTurnDto
@@ -80,6 +81,9 @@ data class VoiceUiState(
     val callEndedSummary: CallEndedSummary? = null,
     val liveUserCaption: String = "",
     val liveAssistantCaption: String = "",
+    val activeSessionId: String? = null,
+    val sessions: List<ChatSessionSummaryDto> = emptyList(),
+    val isLoadingSessions: Boolean = false,
     val errorMessage: String? = null,
     val statusHint: String = "Speak naturally in any Indian language"
 )
@@ -117,6 +121,77 @@ class VoiceAssistantViewModel @Inject constructor(
             }
         }
         player.setAudioOutputRoute(AudioOutputRoute.SPEAKER, isCallMode = false)
+        loadSessions()
+    }
+
+    fun loadSessions() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingSessions = true) }
+            runCatching { apiService.listChatSessions().sessions }
+                .onSuccess { list -> _uiState.update { it.copy(sessions = list, isLoadingSessions = false) } }
+                .onFailure { _uiState.update { it.copy(isLoadingSessions = false) } }
+        }
+    }
+
+    fun openSession(sessionId: String) {
+        viewModelScope.launch {
+            runCatching { apiService.getChatSession(sessionId) }
+                .onSuccess { detail ->
+                    val msgs = detail.messages.map { m ->
+                        VoiceMessage(
+                            id = m.id,
+                            role = m.role,
+                            text = m.text,
+                            languageCode = m.languageCode,
+                            modelTag = m.modelTag,
+                            a2ui = m.a2ui
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(
+                            activeSessionId = detail.id,
+                            messages = msgs,
+                            streamingReply = "",
+                            streamingA2ui = null,
+                            saarthiMode = SaarthiMode.CHAT,
+                            errorMessage = null
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "Could not load conversation.") }
+                }
+        }
+    }
+
+    fun startNewSession() {
+        player.stop()
+        turnJob?.cancel()
+        _uiState.update {
+            it.copy(
+                activeSessionId = null,
+                messages = emptyList(),
+                streamingReply = "",
+                streamingA2ui = null,
+                lastPrism = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun deleteSession(sessionId: String) {
+        viewModelScope.launch {
+            runCatching { apiService.deleteChatSession(sessionId) }
+                .onSuccess {
+                    _uiState.update { st ->
+                        st.copy(
+                            sessions = st.sessions.filterNot { it.id == sessionId },
+                            activeSessionId = if (st.activeSessionId == sessionId) null else st.activeSessionId,
+                            messages = if (st.activeSessionId == sessionId) emptyList() else st.messages
+                        )
+                    }
+                }
+        }
     }
 
     fun selectLanguage(language: AppLanguage) {
@@ -522,6 +597,7 @@ class VoiceAssistantViewModel @Inject constructor(
         val reqDto = VoiceTurnRequestDto(
             utterance = utterance,
             languageCode = languageCode,
+            sessionId = _uiState.value.activeSessionId,
             includeTtsAudio = interactionMode == "call",
             interactionMode = interactionMode,
             history = history,
@@ -626,6 +702,15 @@ class VoiceAssistantViewModel @Inject constructor(
                                         }
                                     }
                                 }
+                                "done" -> {
+                                    val sid = runCatching {
+                                        json.parseToJsonElement(data).jsonObject["session_id"]?.jsonPrimitive?.content
+                                    }.getOrNull()
+                                    if (!sid.isNullOrBlank()) {
+                                        _uiState.update { it.copy(activeSessionId = sid) }
+                                        loadSessions()
+                                    }
+                                }
                                 "error" -> return@withContext false
                             }
                         }
@@ -653,6 +738,10 @@ class VoiceAssistantViewModel @Inject constructor(
     ) {
         runCatching {
             val res = apiService.sendVoiceTurn(reqDto)
+            if (!res.sessionId.isNullOrBlank()) {
+                _uiState.update { it.copy(activeSessionId = res.sessionId) }
+                loadSessions()
+            }
             if (res.prism != null) _uiState.update { it.copy(lastPrism = res.prism) }
             finishReply(res.replyText, utterance, languageCode, interactionMode, res.a2ui, res.audioBase64)
         }.onFailure { e ->

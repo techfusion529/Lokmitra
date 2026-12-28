@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,20 +51,27 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Hearing
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,6 +106,7 @@ private val GEMINI_STARTERS = listOf(
     "What documents should I upload first?"
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceAssistantRoute(
     onBack: () -> Unit,
@@ -109,6 +118,7 @@ fun VoiceAssistantRoute(
     val context = LocalContext.current
     var textInput by rememberSaveable { mutableStateOf("") }
     var copiedId by remember { mutableStateOf<String?>(null) }
+    var showHistorySheet by remember { mutableStateOf(false) }
     var didApplyInit by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -161,6 +171,7 @@ fun VoiceAssistantRoute(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
+                    .imePadding()
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 // Minimal Top Bar with Speaker / Earpiece Route Toggle
@@ -186,15 +197,34 @@ fun VoiceAssistantRoute(
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        if (uiState.saarthiMode == SaarthiMode.CHAT) {
+                            IconButton(onClick = {
+                                viewModel.loadSessions()
+                                showHistorySheet = true
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.History,
+                                    contentDescription = "Chat history",
+                                    tint = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                            IconButton(onClick = viewModel::startNewSession) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AddComment,
+                                    contentDescription = "New chat",
+                                    tint = Color(0xFF22C55E)
+                                )
+                            }
+                        }
                         // Global Speaker / Earpiece toggle (available in BOTH Chat & Live Call)
                         IconButton(onClick = viewModel::toggleAudioOutputRoute) {
                             val isSpeaker = uiState.audioOutputRoute == AudioOutputRoute.SPEAKER
                             Icon(
                                 imageVector = if (isSpeaker) Icons.AutoMirrored.Outlined.VolumeUp else Icons.Outlined.Hearing,
                                 contentDescription = if (isSpeaker) "Speaker on" else "Earpiece on",
-                                tint = if (isSpeaker) ElectricBlue400 else UmangSaffron400
+                                tint = if (isSpeaker) Color(0xFFFF9933) else Color(0xFF22C55E)
                             )
                         }
                         LanguageSelectorPill(
@@ -736,6 +766,95 @@ fun VoiceAssistantRoute(
                                         text = if (uiState.audioOutputRoute == AudioOutputRoute.SPEAKER) "Speaker" else "Earpiece",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White.copy(alpha = 0.7f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Persisted Per-User Chat History Sessions Sheet
+    if (showHistorySheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showHistorySheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color(0xFF0E172B)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Chat History",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    TextButton(onClick = {
+                        viewModel.startNewSession()
+                        showHistorySheet = false
+                    }) {
+                        Icon(Icons.Outlined.AddComment, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF22C55E))
+                        Spacer(Modifier.width(6.dp))
+                        Text("New chat", color = Color(0xFF22C55E), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                if (uiState.sessions.isEmpty()) {
+                    Text(
+                        "Your past Saarthi conversations will appear here.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(vertical = 20.dp)
+                    )
+                } else {
+                    uiState.sessions.forEach { sess ->
+                        val active = sess.id == uiState.activeSessionId
+                        Surface(
+                            onClick = {
+                                viewModel.openSession(sess.id)
+                                showHistorySheet = false
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (active) Color(0xFFFF9933).copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f),
+                            border = if (active) BorderStroke(1.dp, Color(0xFFFF9933).copy(alpha = 0.6f)) else null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        sess.title,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        "${sess.messageCount} messages · ${sess.languageCode}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.6f)
+                                    )
+                                }
+                                IconButton(onClick = { viewModel.deleteSession(sess.id) }) {
+                                    Icon(
+                                        Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Delete",
+                                        tint = Color(0xFFF87171),
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }

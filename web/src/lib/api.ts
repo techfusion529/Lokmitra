@@ -116,6 +116,28 @@ export interface CitizenProfile {
   domicile_state?: string | null
   district?: string | null
   employment_status?: string | null
+  photo_data_url?: string | null
+  onboarding_completed?: boolean
+}
+
+export interface ChatSessionSummary {
+  id: string
+  title: string
+  mode: string
+  language_code: string
+  message_count: number
+  updated_at: string
+}
+
+export interface PersistedChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+  language_code: string
+  model_tag?: string | null
+  a2ui?: A2UISurface | null
+  prism?: PrismDecision | null
+  created_at: string
 }
 
 export interface PrismDecision {
@@ -289,16 +311,28 @@ export const api = {
   sendVoiceTurn: (payload: {
     utterance: string
     language_code: string
+    session_id?: string | null
     interaction_mode?: 'chat' | 'call'
     history: Array<{ role: 'user' | 'assistant'; content: string }>
     context: { first_name?: string; state?: string; district?: string; age_band?: string }
     include_tts_audio?: boolean
   }) =>
-    apiFetch<VoiceTurnResponse>('/api/v1/voice/turn', {
+    apiFetch<VoiceTurnResponse & { session_id?: string | null }>('/api/v1/voice/turn', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  listChatSessions: () =>
+    apiFetch<{ sessions: ChatSessionSummary[] }>('/api/v1/voice/sessions'),
+  getChatSession: (sessionId: string) =>
+    apiFetch<{ id: string; title: string; mode: string; language_code: string; messages: PersistedChatMessage[] }>(
+      `/api/v1/voice/sessions/${encodeURIComponent(sessionId)}`,
+    ),
+  deleteChatSession: (sessionId: string) =>
+    apiFetch<{ deleted: boolean; id: string }>(
+      `/api/v1/voice/sessions/${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' },
+    ),
   synthesizeTts: (text: string, languageCode: string) =>
     apiFetch<{ audio_base64: string; mime_type: string; model: string; speaker: string }>('/api/v1/voice/tts', {
       method: 'POST',

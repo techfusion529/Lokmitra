@@ -28,93 +28,101 @@ data class LokMitraExtendedColors(
     val ambientGlowPurple: Color
 )
 
+private val TricolorSaffron = Color(0xFFFF9933)
+private val TricolorSaffronDeep = Color(0xFFEA580C)
+private val TricolorGreen = Color(0xFF138808)
+private val TricolorGreenBright = Color(0xFF22C55E)
+private val TricolorChakraBlue = Color(0xFF1D4ED8)
+
 private val DarkExtendedColors = LokMitraExtendedColors(
-    cardBorder = NavyBorderDark,
+    cardBorder = Color(0x55FF9933),
     verifiedContainer = Color(0xFF0D3B2A),
-    verifiedContent = IndiaGreen400,
+    verifiedContent = TricolorGreenBright,
     pendingContainer = Color(0xFF3E2D0F),
     pendingContent = PendingAmber400,
     saffronContainer = Color(0xFF43230C),
-    saffronContent = UmangSaffron400,
+    saffronContent = TricolorSaffron,
     dangerContainer = Color(0xFF42181E),
     dangerContent = AlertCoral400,
     heroStart = Color(0xFF091636),
     heroMid = Color(0xFF102A63),
-    heroEnd = Color(0xFF281C5A),
-    ambientGlowBlue = Color(0x4D3B82F6),
-    ambientGlowPurple = Color(0x478B5CF6)
+    heroEnd = Color(0xFF0B2E22),
+    ambientGlowBlue = Color(0x441D4ED8),
+    ambientGlowPurple = Color(0x3D22C55E)
 )
 
 private val LightExtendedColors = LokMitraExtendedColors(
-    cardBorder = LightBorder,
+    cardBorder = Color(0x55FF9933),
     verifiedContainer = IndiaGreen100,
-    verifiedContent = IndiaGreen700,
+    verifiedContent = TricolorGreen,
     pendingContainer = Color(0xFFFEF3C7),
     pendingContent = PendingAmber700,
     saffronContainer = UmangSaffron100,
-    saffronContent = UmangSaffron600,
+    saffronContent = TricolorSaffronDeep,
     dangerContainer = Color(0xFFFEE2E2),
     dangerContent = AlertCoral600,
     heroStart = Color(0xFF082252),
     heroMid = Color(0xFF0E3B84),
-    heroEnd = Color(0xFF292166),
-    ambientGlowBlue = Color(0x443B82F6),
-    ambientGlowPurple = Color(0x3B7C3AED)
+    heroEnd = Color(0xFF0E4A2C),
+    ambientGlowBlue = Color(0x331D4ED8),
+    ambientGlowPurple = Color(0x33138808)
 )
 
 val LocalLokMitraColors = staticCompositionLocalOf { LightExtendedColors }
 
+/** Global Indian Tricolor Material 3 Dark Scheme (Saffron primary · India Green secondary · Ashoka Blue tertiary). */
 private val LokMitraDarkColorScheme = darkColorScheme(
-    primary = ElectricBlue400,
-    onPrimary = Navy950,
-    primaryContainer = Navy700,
-    onPrimaryContainer = UmangBlue100,
-    secondary = UmangSaffron400,
-    onSecondary = Navy950,
-    secondaryContainer = Color(0xFF43230C),
-    onSecondaryContainer = UmangSaffron100,
-    tertiary = IndiaGreen400,
-    onTertiary = Navy950,
+    primary = TricolorSaffron,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF43230C),
+    onPrimaryContainer = Color(0xFFFFEDD5),
+    secondary = TricolorGreenBright,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFF0D3B2A),
+    onSecondaryContainer = Color(0xFFDCFCE7),
+    tertiary = Color(0xFF60A5FA),
+    onTertiary = Color.White,
     background = Navy950,
     onBackground = Color(0xFFF1F5F9),
     surface = Navy900,
     onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Navy850,
+    surfaceVariant = Color(0xFF101D38),
     onSurfaceVariant = Slate300,
     surfaceContainerLowest = Navy950,
     surfaceContainerLow = Navy900,
     surfaceContainer = Navy850,
     surfaceContainerHigh = Navy800,
     surfaceContainerHighest = Navy700,
-    outline = NavyBorderDark,
-    outlineVariant = Color(0xFF1D2C50),
+    outline = Color(0xFF334155),
+    outlineVariant = Color(0xFF1E293B),
     error = AlertCoral400,
-    onError = Navy950
+    onError = Color.White
 )
 
+/** Global Indian Tricolor Material 3 Light Scheme (Saffron primary · India Green secondary · Ashoka Blue tertiary). */
 private val LokMitraLightColorScheme = lightColorScheme(
-    primary = UmangBlue700,
+    primary = TricolorSaffronDeep,
     onPrimary = Color.White,
-    primaryContainer = UmangBlue100,
-    onPrimaryContainer = Color(0xFF072F6B),
-    secondary = UmangSaffron600,
+    primaryContainer = Color(0xFFFFEDD5),
+    onPrimaryContainer = Color(0xFF7C2D12),
+    secondary = TricolorGreen,
     onSecondary = Color.White,
-    secondaryContainer = UmangSaffron100,
-    onSecondaryContainer = Color(0xFF7C2D12),
-    tertiary = IndiaGreen700,
+    secondaryContainer = Color(0xFFDCFCE7),
+    onSecondaryContainer = Color(0xFF14532D),
+    tertiary = TricolorChakraBlue,
     onTertiary = Color.White,
-    background = LightBackground,
+    background = Color(0xFFF8FAFC),
     onBackground = Slate900,
-    surface = LightSurface,
+    surface = Color.White,
     onSurface = Slate900,
-    surfaceVariant = LightSurfaceVariant,
+    surfaceVariant = Color(0xFFF1F5F9),
     onSurfaceVariant = Slate700,
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFF8FAFE),
-    surfaceContainer = LightSurface,
-    surfaceContainerHigh = LightSurfaceVariant,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color(0xFFF1F5F9),
     surfaceContainerHighest = Slate200,
-    outline = LightBorder,
+    outline = Color(0xFFCBD5E1),
     outlineVariant = Slate200,
     error = AlertCoral600,
     onError = Color.White

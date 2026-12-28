@@ -34,7 +34,8 @@ data class StoredCitizenProfileData(
     val dateOfBirth: String? = null,
     val gender: String? = null,
     val fatherName: String? = null,
-    val employmentStatus: String? = null
+    val employmentStatus: String? = null,
+    val photoDataUrl: String? = null
 )
 
 @Singleton
@@ -53,6 +54,7 @@ class UserPreferencesDataStore @Inject constructor(
             UserPreferences(
                 onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
                 digiLockerOnboardingCompleted = prefs[KEY_DIGILOCKER_ONBOARDING_COMPLETED] ?: false,
+                hasCompletedAppTour = prefs[KEY_APP_TOUR_COMPLETED] ?: false,
                 preferredLanguage = AppLanguage.fromCode(prefs[KEY_PREFERRED_LANGUAGE]),
                 themePreference = ThemePreference.entries.firstOrNull {
                     it.name == prefs[KEY_THEME_PREFERENCE]
@@ -87,7 +89,8 @@ class UserPreferencesDataStore @Inject constructor(
                 dateOfBirth = prefs[KEY_PROFILE_DOB],
                 gender = prefs[KEY_PROFILE_GENDER],
                 fatherName = prefs[KEY_PROFILE_FATHER_NAME],
-                employmentStatus = prefs[KEY_PROFILE_EMPLOYMENT_STATUS]
+                employmentStatus = prefs[KEY_PROFILE_EMPLOYMENT_STATUS],
+                photoDataUrl = prefs[KEY_PROFILE_PHOTO]
             )
         }
 
@@ -106,6 +109,12 @@ class UserPreferencesDataStore @Inject constructor(
     suspend fun setDigiLockerOnboardingCompleted(completed: Boolean) {
         context.lokMitraDataStore.edit { prefs ->
             prefs[KEY_DIGILOCKER_ONBOARDING_COMPLETED] = completed
+        }
+    }
+
+    suspend fun setAppTourCompleted(completed: Boolean) {
+        context.lokMitraDataStore.edit { prefs ->
+            prefs[KEY_APP_TOUR_COMPLETED] = completed
         }
     }
 
@@ -162,6 +171,7 @@ class UserPreferencesDataStore @Inject constructor(
         gender: String? = null,
         fatherName: String? = null,
         employmentStatus: String? = null,
+        photoDataUrl: String? = null,
         updateExtendedFields: Boolean = false
     ) {
         context.lokMitraDataStore.edit { prefs ->
@@ -187,6 +197,9 @@ class UserPreferencesDataStore @Inject constructor(
                 if (!fatherName.isNullOrBlank()) prefs[KEY_PROFILE_FATHER_NAME] = fatherName.trim()
                 if (!employmentStatus.isNullOrBlank()) prefs[KEY_PROFILE_EMPLOYMENT_STATUS] = employmentStatus.trim()
             }
+            if (!photoDataUrl.isNullOrBlank()) {
+                prefs[KEY_PROFILE_PHOTO] = photoDataUrl
+            }
         }
     }
 
@@ -201,6 +214,7 @@ class UserPreferencesDataStore @Inject constructor(
             prefs.remove(KEY_PROFILE_GENDER)
             prefs.remove(KEY_PROFILE_FATHER_NAME)
             prefs.remove(KEY_PROFILE_EMPLOYMENT_STATUS)
+            prefs.remove(KEY_PROFILE_PHOTO)
         }
     }
 
@@ -217,6 +231,7 @@ class UserPreferencesDataStore @Inject constructor(
     private companion object {
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val KEY_DIGILOCKER_ONBOARDING_COMPLETED = booleanPreferencesKey("digilocker_onboarding_completed")
+        val KEY_APP_TOUR_COMPLETED = booleanPreferencesKey("app_tour_completed")
         val KEY_PREFERRED_LANGUAGE = stringPreferencesKey("preferred_language")
         val KEY_THEME_PREFERENCE = stringPreferencesKey("theme_preference")
         val KEY_VOICE_CONSENT = booleanPreferencesKey("voice_consent_accepted")
@@ -234,6 +249,7 @@ class UserPreferencesDataStore @Inject constructor(
         val KEY_PROFILE_GENDER = stringPreferencesKey("citizen_profile_gender")
         val KEY_PROFILE_FATHER_NAME = stringPreferencesKey("citizen_profile_father_name")
         val KEY_PROFILE_EMPLOYMENT_STATUS = stringPreferencesKey("citizen_profile_employment_status")
+        val KEY_PROFILE_PHOTO = stringPreferencesKey("citizen_profile_photo")
         val KEY_AUTH_MODE = stringPreferencesKey("citizen_auth_mode")
     }
 }

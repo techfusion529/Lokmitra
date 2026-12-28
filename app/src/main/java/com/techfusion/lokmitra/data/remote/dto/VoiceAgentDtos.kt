@@ -31,6 +31,7 @@ data class VoiceTurnRequestDto(
     val utterance: String,
     @SerialName("language_code") val languageCode: String = "en-IN",
     @SerialName("scheme_id") val schemeId: String? = null,
+    @SerialName("session_id") val sessionId: String? = null,
     @SerialName("include_tts_audio") val includeTtsAudio: Boolean = true,
     @SerialName("tts_speaker") val ttsSpeaker: String? = null,
     @SerialName("interaction_mode") val interactionMode: String = "chat",
@@ -89,6 +90,7 @@ data class VoiceTurnResponseDto(
     @SerialName("language_code") val languageCode: String = "en-IN",
     val provider: String = "sarvam_token_factory",
     val model: String = "sarvam-105b-conversations",
+    @SerialName("session_id") val sessionId: String? = null,
     @SerialName("matched_scheme_id") val matchedSchemeId: String? = null,
     @SerialName("matched_scheme_name") val matchedSchemeName: String? = null,
     @SerialName("eligibility_hint") val eligibilityHint: String? = null,
@@ -114,4 +116,47 @@ data class VoiceTtsResponseDto(
     @SerialName("mime_type") val mimeType: String = "audio/wav",
     val model: String = "bulbul:v3",
     val speaker: String = "shubh"
+)
+
+@Serializable
+data class ChatSessionSummaryDto(
+    val id: String = "",
+    val title: String = "New conversation",
+    val mode: String = "chat",
+    @SerialName("language_code") val languageCode: String = "en-IN",
+    @SerialName("message_count") val messageCount: Int = 0,
+    @SerialName("updated_at") val updatedAt: String = ""
+)
+
+@Serializable
+data class ChatSessionsListResponseDto(
+    val sessions: List<ChatSessionSummaryDto> = emptyList()
+)
+
+@Serializable
+data class CreateChatSessionRequestDto(
+    val title: String? = null,
+    val mode: String = "chat",
+    @SerialName("language_code") val languageCode: String = "en-IN"
+)
+
+@Serializable
+data class PersistedChatMessageDto(
+    val id: String = "",
+    val role: String = "user",
+    val text: String = "",
+    @SerialName("language_code") val languageCode: String = "en-IN",
+    @SerialName("model_tag") val modelTag: String? = null,
+    val a2ui: A2UISurfaceDto? = null,
+    val prism: PrismDecisionDto? = null,
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class ChatSessionDetailDto(
+    val id: String = "",
+    val title: String = "New conversation",
+    val mode: String = "chat",
+    @SerialName("language_code") val languageCode: String = "en-IN",
+    val messages: List<PersistedChatMessageDto> = emptyList()
 )

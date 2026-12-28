@@ -28,9 +28,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +71,32 @@ import com.techfusion.lokmitra.feature.onboarding.OnboardingRoute
 import com.techfusion.lokmitra.feature.profile.ProfileRoute
 import com.techfusion.lokmitra.feature.splash.SplashRoute
 import com.techfusion.lokmitra.feature.voice.VoiceAssistantRoute
+import com.techfusion.lokmitra.domain.repository.UserPreferencesRepository
+import androidx.compose.ui.platform.LocalContext
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface NavPrefsEntryPoint {
+    fun preferencesRepository(): UserPreferencesRepository
+}
+
+private data class SaarthiTourStep(
+    val title: String,
+    val message: String,
+    val tabIndex: Int
+)
+
+private val SAARTHI_TOUR_STEPS = listOf(
+    SaarthiTourStep("Home & Saarthi AI", "Start here anytime — ask me by text or hop on a real-time voice call in 23 Indian languages.", 0),
+    SaarthiTourStep("Discover Schemes", "Browse Central and State schemes filtered automatically for your location and needs.", 1),
+    SaarthiTourStep("Protected Docs Vault", "Store DigiLocker-verified Aadhaar, PAN, and uploads safely behind your device lock.", 2),
+    SaarthiTourStep("Applications & Eligibility", "Check document checklists and instant eligibility readiness before applying on official portals.", 3),
+    SaarthiTourStep("Your Profile", "Your Aadhaar photo, personal details, theme, and language stay synced across phone and web.", 4)
+)
 
 private data class BottomNavTab(
     val route: LokMitraRoute,
@@ -81,8 +117,18 @@ fun LokMitraNavHost() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDest = backStackEntry?.destination
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefsRepo = remember {
+        EntryPointAccessors.fromApplication(context.applicationContext, NavPrefsEntryPoint::class.java)
+            .preferencesRepository()
+    }
+    val prefs by prefsRepo.preferences.collectAsState(initial = null)
+    var tourStepIdx by remember { mutableIntStateOf(0) }
+    var dismissTourSession by remember { mutableStateOf(false) }
 
     val showBottomBar = bottomTabs.any { tab -> currentDest?.hasRoute(tab.route::class) == true }
+    val showTour = showBottomBar && !dismissTourSession && prefs != null && prefs?.hasCompletedAppTour == false
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -111,9 +157,12 @@ fun LokMitraNavHost() {
                 }
                 composable<LokMitraRoute.Onboarding> {
                     OnboardingRoute(
-                        onOnboardingComplete = {
+                        onOnboardingComplete = { openDigiLocker ->
                             navController.navigate(LokMitraRoute.Home) {
                                 popUpTo(LokMitraRoute.Onboarding) { inclusive = true }
+                            }
+                            if (openDigiLocker) {
+                                navController.navigate(LokMitraRoute.DigiLockerFlow())
                             }
                         }
                     )
@@ -205,6 +254,100 @@ fun LokMitraNavHost() {
                         initialPrompt = args.initialPrompt,
                         onBack = { navController.popBackStack() }
                     )
+                }
+            }
+        }
+
+        // First-Time Saarthi Guided Walkthrough Overlay
+        if (showTour) {
+            val step = SAARTHI_TOUR_STEPS[tourStepIdx.coerceIn(0, SAARTHI_TOUR_STEPS.lastIndex)]
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 94.dp)
+                    .fillMaxWidth()
+                    .glassdropSurface(
+                        shape = RoundedCornerShape(24.dp),
+                        isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+                        cornerRadiusDp = 24.dp,
+                        borderWidth = 1.3.dp
+                    )
+                    .padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.saarthi_avatar),
+                            contentDescription = "Saarthi",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(40.dp).clip(CircleShape)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${tourStepIdx + 1}/${SAARTHI_TOUR_STEPS.size} · ${step.title}",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = step.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = {
+                            dismissTourSession = true
+                            scope.launch { prefsRepo.setAppTourCompleted(true) }
+                        }) {
+                            Text("Skip tour", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(listOf(Color(0xFFEA580C), Color(0xFFFF9933)))
+                                )
+                                .clickable {
+                                    if (tourStepIdx < SAARTHI_TOUR_STEPS.lastIndex) {
+                                        tourStepIdx++
+                                        val nextTab = bottomTabs.getOrNull(SAARTHI_TOUR_STEPS[tourStepIdx].tabIndex)
+                                        if (nextTab != null) {
+                                            navController.navigate(nextTab.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                    } else {
+                                        dismissTourSession = true
+                                        scope.launch { prefsRepo.setAppTourCompleted(true) }
+                                        navController.navigate(LokMitraRoute.Home) {
+                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 20.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                text = if (tourStepIdx < SAARTHI_TOUR_STEPS.lastIndex) "Next" else "Let’s Go",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
                 }
             }
         }

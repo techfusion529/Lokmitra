@@ -54,6 +54,8 @@ data class CitizenProfileDto(
     @SerialName("domicile_state") val domicileState: String? = null,
     val district: String? = null,
     @SerialName("employment_status") val employmentStatus: String? = null,
+    @SerialName("photo_data_url") val photoDataUrl: String? = null,
+    @SerialName("onboarding_completed") val onboardingCompleted: Boolean = false,
     @SerialName("aadhaar_synced_at") val aadhaarSyncedAt: String? = null
 )
 
@@ -65,7 +67,8 @@ data class CitizenProfileUpdateDto(
     @SerialName("father_name") val fatherName: String? = null,
     @SerialName("domicile_state") val domicileState: String? = null,
     val district: String? = null,
-    @SerialName("employment_status") val employmentStatus: String? = null
+    @SerialName("employment_status") val employmentStatus: String? = null,
+    @SerialName("onboarding_completed") val onboardingCompleted: Boolean? = null
 )
 
 interface LokMitraApiService {
@@ -178,4 +181,20 @@ interface LokMitraApiService {
 
     @POST("api/v1/voice/tts")
     suspend fun synthesizeVoiceTts(@Body request: VoiceTtsRequestDto): VoiceTtsResponseDto
+
+    @GET("api/v1/voice/sessions")
+    suspend fun listChatSessions(): com.techfusion.lokmitra.data.remote.dto.ChatSessionsListResponseDto
+
+    @POST("api/v1/voice/sessions")
+    suspend fun createChatSession(
+        @Body request: com.techfusion.lokmitra.data.remote.dto.CreateChatSessionRequestDto
+    ): com.techfusion.lokmitra.data.remote.dto.ChatSessionSummaryDto
+
+    @GET("api/v1/voice/sessions/{session_id}")
+    suspend fun getChatSession(
+        @Path("session_id") sessionId: String
+    ): com.techfusion.lokmitra.data.remote.dto.ChatSessionDetailDto
+
+    @DELETE("api/v1/voice/sessions/{session_id}")
+    suspend fun deleteChatSession(@Path("session_id") sessionId: String)
 }

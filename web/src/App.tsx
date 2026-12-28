@@ -551,89 +551,69 @@ export default function App() {
 
   if (!user) {
     return (
-      <div className="lm-ambient-canvas flex items-center justify-center px-4 py-10">
+      <div className="lm-ambient-canvas flex flex-col justify-between px-5 py-8 md:items-center md:justify-center">
         <div className="lm-ambient-orbs" />
-        <div className="relative z-10 w-full min-w-0 max-w-md space-y-4">
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <LokMitraBannerLogo isDark={isDark} height={40} />
-            <LanguageSelectorPill langCode={langCode} onSelect={setLangCode} t={t} />
-          </div>
-
-          <div className="space-y-1 pt-2">
-            <h1 className="text-2xl font-bold tracking-tight">{t('welcome_title')}</h1>
-            <p className="text-sm" style={{ color: 'var(--lm-on-surface-variant)' }}>
-              {t('tagline')}
+        <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-8 md:flex-none">
+          <div className="space-y-4 pt-6">
+            <LokMitraBannerLogo isDark={isDark} height={52} />
+            <h1
+              className="text-3xl font-extrabold leading-tight tracking-tight"
+              style={{
+                background: isDark
+                  ? 'linear-gradient(90deg, #FF9933, #FFFFFF, #22C55E)'
+                  : 'linear-gradient(90deg, #EA580C, #0F172A, #138808)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+              }}
+            >
+              Every Government Scheme, Simplified.
+            </h1>
+            <p className="text-sm leading-relaxed" style={{ color: 'var(--lm-on-surface-variant)' }}>
+              Speak naturally in 23 Indian languages, verify documents securely with DigiLocker, and discover benefits built for you.
             </p>
           </div>
 
-          <BlurLoadingBox loading={isTranslating} label={t('translating')}>
-            <div className="space-y-3.5">
-              {/* Citizen Account Card (matches Android OnboardingScreen) */}
-              <div className="lm-card space-y-3 p-4">
-                <h2 className="text-[15px] font-semibold">Citizen Account</h2>
-                {authError && (
-                  <div
-                    className="rounded-[12px] px-3 py-2 text-xs"
-                    style={{ background: 'var(--lm-danger-bg)', color: 'var(--lm-danger-fg)' }}
-                  >
-                    {authError}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={isSigningIn}
-                  className="lm-btn-outlined w-full !h-[50px] !rounded-[14px]"
-                  style={{ color: 'var(--lm-on-surface)' }}
-                >
-                  <GoogleLogo size={20} />
-                  <span>{isSigningIn ? 'Signing in…' : t('sign_in_google')}</span>
-                </button>
-              </div>
-
-              {/* Location Preview Card (matches Android OnboardingScreen) */}
-              <div className="lm-card space-y-3 p-4">
-                <h2 className="text-[15px] font-semibold">{t('select_state_district')}</h2>
-                <StateDistrictDropdownPair
-                  selectedState={selectedState}
-                  selectedDistrict={selectedDistrict}
-                  onStateChange={setSelectedState}
-                  onDistrictChange={setSelectedDistrict}
-                  t={t}
+          <div className="lm-card space-y-4 rounded-[30px] p-6">
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/assets/saarthi_avatar.png"
+                  alt="Saarthi"
+                  className="h-11 w-11 shrink-0 rounded-full object-cover"
                 />
-              </div>
-
-              {/* Theme Toggle Quick Card */}
-              <div className="lm-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">{t('profile_appearance')}</span>
-                  <div className="flex gap-1.5">
-                    {(['system', 'light', 'dark'] as ThemePreference[]).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => setThemePref(mode)}
-                        className="rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer"
-                        style={{
-                          border:
-                            themePref === mode
-                              ? '2px solid var(--lm-primary)'
-                              : '1px solid var(--lm-outline-variant)',
-                          color: themePref === mode ? 'var(--lm-primary)' : 'var(--lm-on-surface-variant)',
-                        }}
-                      >
-                        {t(`profile_theme_${mode}`)}
-                      </button>
-                    ))}
-                  </div>
+                <div>
+                  <h2 className="text-lg font-bold">Log In / Sign Up</h2>
+                  <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                    Continue securely with your Google account
+                  </p>
                 </div>
               </div>
-
-              <p className="pt-1 text-center text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                {t('profile_sarvam_note')} · sarvam-vision
+              {authError && (
+                <div
+                  className="rounded-[12px] px-3 py-2 text-xs"
+                  style={{ background: 'var(--lm-danger-bg)', color: 'var(--lm-danger-fg)' }}
+                >
+                  {authError}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isSigningIn}
+                className="flex h-[52px] w-full items-center justify-center gap-3 rounded-full text-sm font-bold shadow-lg transition hover:opacity-95 cursor-pointer"
+                style={{
+                  background: isDark ? '#FFFFFF' : '#0F172A',
+                  color: isDark ? '#0F172A' : '#FFFFFF',
+                }}
+              >
+                <GoogleLogo size={20} />
+                <span>{isSigningIn ? 'Signing you in…' : t('sign_in_google')}</span>
+              </button>
+              <p className="text-center text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                By continuing, you agree to LokMitra’s Terms &amp; Privacy Policy.
               </p>
             </div>
-          </BlurLoadingBox>
+          </div>
         </div>
       </div>
     )
@@ -1602,15 +1582,23 @@ export default function App() {
                   {/* Profile & Eligibility Details Card */}
                   <div className="lm-card space-y-3 p-4">
                     <div className="flex items-center gap-3">
-                      <div
-                        className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full text-base font-bold"
-                        style={{
-                          background: 'var(--lm-primary-container)',
-                          color: 'var(--lm-on-primary-container)',
-                        }}
-                      >
-                        {displayName.slice(0, 2).toUpperCase()}
-                      </div>
+                      {profile?.photo_data_url ? (
+                        <img
+                          src={profile.photo_data_url}
+                          alt={displayName}
+                          className="h-[58px] w-[58px] shrink-0 rounded-full object-cover shadow-md"
+                        />
+                      ) : (
+                        <div
+                          className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full text-base font-bold"
+                          style={{
+                            background: 'var(--lm-primary-container)',
+                            color: 'var(--lm-on-primary-container)',
+                          }}
+                        >
+                          {displayName.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[16px] font-bold">{localizedName}</div>
                         <div className="truncate text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>

@@ -81,7 +81,7 @@ def get_or_sync_profile(db: Session, user_id: str) -> CitizenProfile:
         db.add(profile)
         db.flush()
 
-    # Auto-hydrate Aadhaar-derived fields whenever missing from the profile.
+    # Auto-hydrate Aadhaar-derived fields (including portrait photo) whenever missing from the profile.
     if not all(
         [
             profile.full_name,
@@ -89,6 +89,7 @@ def get_or_sync_profile(db: Session, user_id: str) -> CitizenProfile:
             profile.gender,
             profile.father_name,
             profile.domicile_state,
+            profile.photo_data_url,
         ]
     ):
         aadhaar_doc = (
@@ -142,6 +143,7 @@ def update_profile_fields(
     domicile_state: Optional[str] = None,
     district: Optional[str] = None,
     employment_status: Optional[str] = None,
+    onboarding_completed: Optional[bool] = None,
 ) -> CitizenProfile:
     profile = get_or_sync_profile(db, user_id)
     if full_name is not None and full_name.strip():
@@ -159,6 +161,8 @@ def update_profile_fields(
     if employment_status is not None:
         norm_emp = normalize_employment_status(employment_status)
         profile.employment_status = norm_emp if employment_status.strip() else None
+    if onboarding_completed:
+        profile.onboarding_completed_at = profile.onboarding_completed_at or _utcnow()
     profile.updated_at = _utcnow()
     db.commit()
     db.refresh(profile)
@@ -183,3 +187,6 @@ def _apply_aadhaar_fields(
     _set("father_name", clean_father_name(extracted_data.get("father_name")))
     _set("domicile_state", str(extracted_data.get("domicile_state") or "").strip()[:80] or None)
     _set("district", str(extracted_data.get("district") or "").strip()[:80] or None)
+    raw_photo = str(extracted_data.get("photo_data_url") or "").strip()
+    if raw_photo.startswith("data:image/") and len(raw_photo) <= 380_000:
+        _set("photo_data_url", raw_photo)

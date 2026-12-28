@@ -28,6 +28,10 @@ class UserPreferencesRepositoryImpl @Inject constructor(
         dataStore.setDigiLockerOnboardingCompleted(completed)
     }
 
+    override suspend fun setAppTourCompleted(completed: Boolean) {
+        dataStore.setAppTourCompleted(completed)
+    }
+
     override suspend fun completeOnboarding(
         language: AppLanguage,
         voiceConsentAccepted: Boolean,

@@ -273,6 +273,12 @@ class DocumentExtractionService:
                     ).strip(" ,.-")
                     if cleaned_co:
                         fields["father_name"] = _normalize_name(cleaned_co)
+                elif tag in {"pht", "photo"} and doc_type_code == "aadhaar" and not now_issuer and "photo_data_url" not in fields:
+                    # Extract UIDAI e-Aadhaar embedded base64 JPEG/PNG portrait safely (size-capped, never logged)
+                    b64_clean = re.sub(r"\s+", "", val)
+                    if 200 <= len(b64_clean) <= 350_000:
+                        mime_img = "image/png" if b64_clean.startswith("iVBOR") else "image/jpeg"
+                        fields["photo_data_url"] = f"data:{mime_img};base64,{b64_clean}"
 
             for child in elem:
                 _walk(child, now_issuer)

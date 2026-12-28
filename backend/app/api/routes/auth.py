@@ -41,6 +41,8 @@ class CitizenProfileResponse(BaseModel):
     domicile_state: Optional[str] = None
     district: Optional[str] = None
     employment_status: Optional[str] = None
+    photo_data_url: Optional[str] = None
+    onboarding_completed: bool = False
     aadhaar_synced_at: Optional[datetime] = None
 
 
@@ -52,9 +54,11 @@ class CitizenProfileUpdateRequest(BaseModel):
     domicile_state: Optional[str] = None
     district: Optional[str] = None
     employment_status: Optional[str] = None
+    onboarding_completed: Optional[bool] = None
 
 
 def _to_profile_response(profile) -> CitizenProfileResponse:
+    is_returning = bool(profile.onboarding_completed_at or profile.aadhaar_synced_at or profile.full_name)
     return CitizenProfileResponse(
         user_id=profile.user_id,
         full_name=profile.full_name,
@@ -65,6 +69,8 @@ def _to_profile_response(profile) -> CitizenProfileResponse:
         domicile_state=profile.domicile_state,
         district=profile.district,
         employment_status=profile.employment_status,
+        photo_data_url=profile.photo_data_url,
+        onboarding_completed=is_returning,
         aadhaar_synced_at=profile.aadhaar_synced_at,
     )
 
@@ -107,5 +113,6 @@ def put_profile(
         domicile_state=body.domicile_state,
         district=body.district,
         employment_status=body.employment_status,
+        onboarding_completed=body.onboarding_completed,
     )
     return _to_profile_response(profile)
