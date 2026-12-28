@@ -7,6 +7,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.outlined.CallEnd
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Hearing
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Refresh
@@ -48,8 +53,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -117,6 +124,7 @@ fun VoiceAssistantRoute(
             didApplyInit = true
             if (initialMode == "call") {
                 viewModel.setSaarthiMode(SaarthiMode.CALL)
+                requestMicAndRun(viewModel::startLiveCall)
             } else if (!initialPrompt.isNullOrBlank()) {
                 viewModel.sendTextUtterance(initialPrompt)
             }
@@ -131,347 +139,622 @@ fun VoiceAssistantRoute(
     }
 
     AmbientNavyBackground(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            // Minimal Gemini-inspired Top Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Full-screen bottom-to-top ambient glow ONLY in Live Call mode (NO wavy ribbons!)
+            if (uiState.saarthiMode == SaarthiMode.CALL && uiState.callEndedSummary == null) {
+                BottomToTopGlow(
+                    mode = uiState.mode,
+                    amplitude = uiState.liveAmplitude,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
-                        viewModel.endLiveCall()
-                        onBack()
-                    }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Color.White)
+                // Minimal Top Bar with Speaker / Earpiece Route Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            if (uiState.isCallActive) viewModel.endLiveCall()
+                            onBack()
+                        }) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
+                        Text(
+                            if (uiState.saarthiMode == SaarthiMode.CALL) "Saarthi Live" else "Saarthi",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
                     }
-                    Text("Saarthi", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        // Global Speaker / Earpiece toggle (available in BOTH Chat & Live Call)
+                        IconButton(onClick = viewModel::toggleAudioOutputRoute) {
+                            val isSpeaker = uiState.audioOutputRoute == AudioOutputRoute.SPEAKER
+                            Icon(
+                                imageVector = if (isSpeaker) Icons.AutoMirrored.Outlined.VolumeUp else Icons.Outlined.Hearing,
+                                contentDescription = if (isSpeaker) "Speaker on" else "Earpiece on",
+                                tint = if (isSpeaker) ElectricBlue400 else UmangSaffron400
+                            )
+                        }
+                        LanguageSelectorPill(
+                            selectedLanguage = uiState.selectedLanguage,
+                            onLanguageSelected = viewModel::selectLanguage,
+                            darkSurface = true
+                        )
+                    }
+                }
+
+                if (!uiState.errorMessage.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = uiState.errorMessage.orEmpty(),
+                        color = Color(0xFFF87171),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+                }
+
+                if (uiState.saarthiMode == SaarthiMode.CHAT) {
+                    // ==================== GEMINI-STYLE AIRY CHAT MODE ====================
                     uiState.lastPrism?.let { prism ->
-                        Spacer(Modifier.width(8.dp))
-                        Surface(shape = RoundedCornerShape(999.dp), color = ElectricBlue400.copy(alpha = 0.14f)) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ElectricBlue400.copy(alpha = 0.14f),
+                            modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                        ) {
                             Text(
                                 text = "${prism.intent.replace('_', ' ')} · ${(prism.confidence * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ElectricBlue400,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                             )
                         }
                     }
-                }
-                LanguageSelectorPill(
-                    selectedLanguage = uiState.selectedLanguage,
-                    onLanguageSelected = viewModel::selectLanguage,
-                    darkSurface = true
-                )
-            }
 
-            if (!uiState.errorMessage.isNullOrBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = uiState.errorMessage.orEmpty(),
-                    color = Color(0xFFF87171),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-            }
-
-            if (uiState.saarthiMode == SaarthiMode.CHAT) {
-                // ==================== GEMINI-STYLE AIRY CHAT MODE ====================
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)
-                ) {
-                    if (uiState.messages.isEmpty() && uiState.streamingReply.isEmpty()) {
-                        item {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(top = 56.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    text = "Hello, I’m Saarthi",
-                                    style = MaterialTheme.typography.displaySmall.copy(
-                                        brush = Brush.horizontalGradient(listOf(ElectricBlue400, Color(0xFFA78BFA), UmangSaffron400))
-                                    ),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "How can I help with your schemes today?",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White.copy(alpha = 0.65f)
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                GEMINI_STARTERS.forEach { prompt ->
-                                    Surface(
-                                        onClick = { viewModel.sendTextUtterance(prompt) },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = Color.White.copy(alpha = 0.06f),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(prompt, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)
+                    ) {
+                        if (uiState.messages.isEmpty() && uiState.streamingReply.isEmpty()) {
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 56.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = "Hello, I’m Saarthi",
+                                        style = MaterialTheme.typography.displaySmall.copy(
+                                            brush = Brush.horizontalGradient(
+                                                listOf(ElectricBlue400, Color(0xFFA78BFA), UmangSaffron400)
+                                            )
+                                        ),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "How can I help with your schemes today?",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White.copy(alpha = 0.65f)
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    GEMINI_STARTERS.forEach { prompt ->
+                                        Surface(
+                                            onClick = { viewModel.sendTextUtterance(prompt) },
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = Color.White.copy(alpha = 0.06f),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                prompt,
+                                                color = Color.White.copy(alpha = 0.9f),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    itemsIndexed(uiState.messages, key = { _, m -> m.id }) { idx, msg ->
-                        if (msg.role == "user") {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                Surface(
-                                    shape = RoundedCornerShape(22.dp),
-                                    color = Color.White.copy(alpha = 0.11f),
-                                    modifier = Modifier.fillMaxWidth(0.8f)
-                                ) {
-                                    Text(
-                                        msg.text,
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
-                                    )
-                                }
-                            }
-                        } else {
-                            // Flowing Gemini-style AI response (NO outer bubble box!)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 2.dp)
-                                        .size(26.dp)
-                                        .background(
-                                            Brush.linearGradient(listOf(ElectricBlue400, Color(0xFFA78BFA), UmangSaffron400)),
-                                            CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = Color(0xFF060C1A), modifier = Modifier.size(15.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(msg.text, color = Color.White.copy(alpha = 0.95f), style = MaterialTheme.typography.bodyLarge)
-                                    msg.a2ui?.let { surface ->
-                                        A2UISurfaceRenderer(surface, onSuggestionClick = viewModel::sendTextUtterance)
-                                    }
-                                    // Minimal monochrome icon action row (Copy · Listen · Retry)
-                                    Row(
-                                        modifier = Modifier.padding(top = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                        itemsIndexed(uiState.messages, key = { _, m -> m.id }) { idx, msg ->
+                            if (msg.role == "user") {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    Surface(
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = Color.White.copy(alpha = 0.11f),
+                                        modifier = Modifier.fillMaxWidth(0.8f)
                                     ) {
-                                        IconButton(
-                                            onClick = {
-                                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                cm.setPrimaryClip(ClipData.newPlainText("Saarthi", msg.text))
-                                                copiedId = msg.id
-                                            },
-                                            modifier = Modifier.size(34.dp)
-                                        ) {
-                                            Icon(
-                                                if (copiedId == msg.id) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
-                                                contentDescription = "Copy",
-                                                tint = if (copiedId == msg.id) Color(0xFF34D399) else Color.White.copy(alpha = 0.55f),
-                                                modifier = Modifier.size(17.dp)
-                                            )
+                                        Text(
+                                            msg.text,
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(26.dp)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(ElectricBlue400, Color(0xFFA78BFA), UmangSaffron400)
+                                                ),
+                                                CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = Color(0xFF060C1A),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            msg.text,
+                                            color = Color.White.copy(alpha = 0.95f),
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
+                                        msg.a2ui?.let { surface ->
+                                            A2UISurfaceRenderer(surface, onSuggestionClick = viewModel::sendTextUtterance)
                                         }
-                                        IconButton(
-                                            onClick = { viewModel.toggleSpeakMessage(msg) },
-                                            modifier = Modifier.size(34.dp)
+                                        Row(
+                                            modifier = Modifier.padding(top = 6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            val speaking = uiState.playingMessageId == msg.id
-                                            Icon(
-                                                if (speaking) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
-                                                contentDescription = "Listen",
-                                                tint = if (speaking) UmangSaffron400 else Color.White.copy(alpha = 0.55f),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        if (idx == uiState.messages.lastIndex && msg.sourceUtterance != null) {
                                             IconButton(
-                                                onClick = viewModel::retryLastTurn,
+                                                onClick = {
+                                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    cm.setPrimaryClip(ClipData.newPlainText("Saarthi", msg.text))
+                                                    copiedId = msg.id
+                                                },
                                                 modifier = Modifier.size(34.dp)
                                             ) {
-                                                Icon(Icons.Outlined.Refresh, contentDescription = "Retry", tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+                                                Icon(
+                                                    if (copiedId == msg.id) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                                                    contentDescription = "Copy",
+                                                    tint = if (copiedId == msg.id) Color(0xFF34D399) else Color.White.copy(alpha = 0.55f),
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { viewModel.toggleSpeakMessage(msg) },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                val speaking = uiState.playingMessageId == msg.id
+                                                Icon(
+                                                    if (speaking) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
+                                                    contentDescription = "Listen",
+                                                    tint = if (speaking) UmangSaffron400 else Color.White.copy(alpha = 0.55f),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            if (idx == uiState.messages.lastIndex && msg.sourceUtterance != null) {
+                                                IconButton(
+                                                    onClick = viewModel::retryLastTurn,
+                                                    modifier = Modifier.size(34.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Outlined.Refresh,
+                                                        contentDescription = "Retry",
+                                                        tint = Color.White.copy(alpha = 0.55f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    if (uiState.streamingReply.isNotEmpty() || uiState.streamingA2ui != null) {
-                        item(key = "streaming") {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 2.dp)
-                                        .size(26.dp)
-                                        .background(Brush.linearGradient(listOf(ElectricBlue400, Color(0xFFA78BFA))), CircleShape),
-                                    contentAlignment = Alignment.Center
+                        if (uiState.streamingReply.isNotEmpty() || uiState.streamingA2ui != null) {
+                            item(key = "streaming") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Top
                                 ) {
-                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = Color(0xFF060C1A), modifier = Modifier.size(15.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    if (uiState.streamingReply.isNotEmpty()) {
-                                        Text(uiState.streamingReply, color = Color.White.copy(alpha = 0.95f), style = MaterialTheme.typography.bodyLarge)
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(26.dp)
+                                            .background(
+                                                Brush.linearGradient(listOf(ElectricBlue400, Color(0xFFA78BFA))),
+                                                CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = Color(0xFF060C1A),
+                                            modifier = Modifier.size(15.dp)
+                                        )
                                     }
-                                    uiState.streamingA2ui?.let { surface ->
-                                        A2UISurfaceRenderer(surface, onSuggestionClick = viewModel::sendTextUtterance)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        if (uiState.streamingReply.isNotEmpty()) {
+                                            Text(
+                                                uiState.streamingReply,
+                                                color = Color.White.copy(alpha = 0.95f),
+                                                style = MaterialTheme.typography.bodyLarge
+                                            )
+                                        }
+                                        uiState.streamingA2ui?.let { surface ->
+                                            A2UISurfaceRenderer(surface, onSuggestionClick = viewModel::sendTextUtterance)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // Gemini-style Floating Pill Composer (with Live Call shortcut!)
-                Surface(
-                    shape = RoundedCornerShape(30.dp),
-                    color = Color.White.copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(30.dp),
+                        color = Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp)
                     ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (textInput.isEmpty()) {
-                                Text("Ask Saarthi", color = Color.White.copy(alpha = 0.48f), style = MaterialTheme.typography.bodyLarge)
+                        Row(
+                            modifier = Modifier.padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (textInput.isEmpty()) {
+                                    Text(
+                                        "Ask Saarthi",
+                                        color = Color.White.copy(alpha = 0.48f),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                }
+                                BasicTextField(
+                                    value = textInput,
+                                    onValueChange = { textInput = it },
+                                    textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                                    cursorBrush = SolidColor(ElectricBlue400),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
-                            BasicTextField(
-                                value = textInput,
-                                onValueChange = { textInput = it },
-                                textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-                                cursorBrush = SolidColor(ElectricBlue400),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        IconButton(onClick = { requestMicAndRun(viewModel::toggleChatMic) }) {
-                            Icon(
-                                Icons.Outlined.Mic,
-                                contentDescription = "Voice input",
-                                tint = if (uiState.mode == VoiceSessionMode.LISTENING) UmangSaffron400 else Color.White.copy(alpha = 0.8f)
-                            )
-                        }
-                        if (textInput.isNotBlank()) {
-                            FilledIconButton(
-                                onClick = {
-                                    val q = textInput
-                                    textInput = ""
-                                    viewModel.sendTextUtterance(q)
-                                },
-                                enabled = !uiState.isSending,
-                                shape = CircleShape,
-                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = ElectricBlue400, contentColor = Color(0xFF060C1A)),
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send", modifier = Modifier.size(18.dp))
+                            IconButton(onClick = { requestMicAndRun(viewModel::toggleChatMic) }) {
+                                Icon(
+                                    Icons.Outlined.Mic,
+                                    contentDescription = "Voice input",
+                                    tint = if (uiState.mode == VoiceSessionMode.LISTENING) UmangSaffron400 else Color.White.copy(alpha = 0.8f)
+                                )
                             }
+                            if (textInput.isNotBlank()) {
+                                FilledIconButton(
+                                    onClick = {
+                                        val q = textInput
+                                        textInput = ""
+                                        viewModel.sendTextUtterance(q)
+                                    },
+                                    enabled = !uiState.isSending,
+                                    shape = CircleShape,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = ElectricBlue400,
+                                        contentColor = Color(0xFF060C1A)
+                                    ),
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.Send,
+                                        contentDescription = "Send",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                FilledIconButton(
+                                    onClick = {
+                                        viewModel.setSaarthiMode(SaarthiMode.CALL)
+                                        requestMicAndRun(viewModel::startLiveCall)
+                                    },
+                                    shape = CircleShape,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = Color.White.copy(alpha = 0.14f),
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier.size(42.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.GraphicEq,
+                                        contentDescription = "Live Call",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        text = if (uiState.audioOutputRoute == AudioOutputRoute.SPEAKER) {
+                            "Output: Speaker · tap icon above to switch"
                         } else {
-                            FilledIconButton(
-                                onClick = {
-                                    viewModel.setSaarthiMode(SaarthiMode.CALL)
-                                    requestMicAndRun(viewModel::startLiveCall)
-                                },
-                                shape = CircleShape,
-                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White),
-                                modifier = Modifier.size(42.dp)
+                            "Output: Earpiece · tap icon above to switch"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.42f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    )
+                } else {
+                    // ==================== LIVE CALL MODE (Bottom-to-Top Glow + Live Word Captions) ====================
+                    val ended = uiState.callEndedSummary
+                    if (ended != null) {
+                        // Calm, clean post-call screen (does NOT dump into raw chat!)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .background(
+                                        Brush.linearGradient(listOf(ElectricBlue400, Color(0xFFA78BFA))),
+                                        CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.GraphicEq, contentDescription = "Live Call", modifier = Modifier.size(20.dp))
+                                Icon(
+                                    Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = Color(0xFF060C1A),
+                                    modifier = Modifier.size(34.dp)
+                                )
                             }
-                        }
-                    }
-                }
-                Text(
-                    text = "saaras:v4 · sarvam-prism · sarvam-105b · bulbul:v3",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.42f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                )
-            } else {
-                // ==================== GEMINI LIVE-STYLE VOICE CALL MODE ====================
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 28.dp)) {
-                        Text("Saarthi Live", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Spacer(Modifier.height(4.dp))
-                        val mins = uiState.callSeconds / 60
-                        val secs = uiState.callSeconds % 60
-                        Text(
-                            if (!uiState.isCallActive) "Real-time voice call · noise suppressed"
-                            else "%02d:%02d · %s".format(mins, secs, uiState.mode.name),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ElectricBlue400
-                        )
-                    }
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        VoiceWaveVisualizer(mode = uiState.mode, amplitude = uiState.liveAmplitude)
-                        Spacer(Modifier.height(18.dp))
-                        Text(
-                            text = uiState.statusHint,
-                            color = Color.White.copy(alpha = 0.88f),
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 20.dp)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.padding(bottom = 28.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (!uiState.isCallActive) {
-                            Button(
-                                onClick = { requestMicAndRun(viewModel::startLiveCall) },
-                                shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34D399), contentColor = Color(0xFF060C1A)),
-                                modifier = Modifier.height(56.dp)
-                            ) {
-                                Icon(Icons.Outlined.Call, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Start Live Call", fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                            FilledIconButton(
-                                onClick = viewModel::toggleMute,
-                                shape = CircleShape,
-                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White),
-                                modifier = Modifier.size(56.dp)
-                            ) {
-                                Icon(if (uiState.isMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic, contentDescription = "Mute", tint = if (uiState.isMuted) Color(0xFFF87171) else Color.White)
-                            }
-                            if (uiState.mode == VoiceSessionMode.SPEAKING) {
-                                Button(
-                                    onClick = viewModel::interrupt,
+                            Spacer(Modifier.height(20.dp))
+                            Text(
+                                "Call ended",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            val m = ended.durationSeconds / 60
+                            val s = ended.durationSeconds % 60
+                            Text(
+                                "%02d:%02d · %d %s".format(m, s, ended.turns, if (ended.turns == 1) "exchange" else "exchanges"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.65f)
+                            )
+                            Spacer(Modifier.height(32.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.dismissCallEndedSummary()
+                                        onBack()
+                                    },
                                     shape = RoundedCornerShape(999.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = UmangSaffron400, contentColor = Color(0xFF060C1A)),
-                                    modifier = Modifier.height(50.dp)
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                                    modifier = Modifier.height(48.dp)
                                 ) {
-                                    Text("Interrupt", fontWeight = FontWeight.Bold)
+                                    Text("Done", color = Color.White)
+                                }
+                                Button(
+                                    onClick = { requestMicAndRun(viewModel::startLiveCall) },
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF34D399),
+                                        contentColor = Color(0xFF060C1A)
+                                    ),
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Call again", fontWeight = FontWeight.Bold)
                                 }
                             }
-                            FilledIconButton(
-                                onClick = {
-                                    viewModel.endLiveCall()
+                            if (uiState.messages.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                TextButton(onClick = {
+                                    viewModel.dismissCallEndedSummary()
                                     viewModel.setSaarthiMode(SaarthiMode.CHAT)
-                                },
-                                shape = CircleShape,
-                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
-                                modifier = Modifier.size(60.dp)
+                                }) {
+                                    Text("View transcript", color = ElectricBlue400)
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // Top status pill
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(top = 12.dp)
                             ) {
-                                Icon(Icons.Outlined.CallEnd, contentDescription = "End Call", modifier = Modifier.size(26.dp))
+                                val mins = uiState.callSeconds / 60
+                                val secs = uiState.callSeconds % 60
+                                Text(
+                                    if (!uiState.isCallActive) "Ready to talk"
+                                    else "%02d:%02d · %s".format(
+                                        mins,
+                                        secs,
+                                        when (uiState.mode) {
+                                            VoiceSessionMode.LISTENING -> if (uiState.isSttStreamingConnected) "Live" else "Connecting…"
+                                            VoiceSessionMode.THINKING -> "Thinking"
+                                            VoiceSessionMode.SPEAKING -> "Speaking"
+                                            else -> "Ready"
+                                        }
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (uiState.mode == VoiceSessionMode.SPEAKING) UmangSaffron400 else ElectricBlue400
+                                )
+                            }
+
+                            // Center Live Captions (NO boxy wall of text — only active live spoken words!)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(20.dp)
+                            ) {
+                                // User's live token-by-token caption
+                                if (uiState.liveUserCaption.isNotBlank()) {
+                                    Text(
+                                        text = "“${uiState.liveUserCaption}”",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White.copy(alpha = 0.68f),
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = 26.sp
+                                    )
+                                }
+
+                                // Saarthi's synchronized word-by-word caption (or subtle listening hint)
+                                AnimatedContent(
+                                    targetState = uiState.liveAssistantCaption.ifBlank { uiState.statusHint },
+                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                    label = "live_caption"
+                                ) { caption ->
+                                    Text(
+                                        text = caption,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = if (uiState.liveAssistantCaption.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (uiState.liveAssistantCaption.isNotBlank()) Color.White else Color.White.copy(alpha = 0.6f),
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = 34.sp
+                                    )
+                                }
+                            }
+
+                            // Bottom Call Controls: Mute · Speaker/Earpiece · End Call
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(bottom = 26.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (uiState.isCallActive && uiState.mode == VoiceSessionMode.SPEAKING) {
+                                    Surface(
+                                        onClick = viewModel::interrupt,
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = Color.Black.copy(alpha = 0.35f),
+                                        border = BorderStroke(1.dp, UmangSaffron400.copy(alpha = 0.65f))
+                                    ) {
+                                        Text(
+                                            "Tap to interrupt",
+                                            color = UmangSaffron400,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (!uiState.isCallActive) {
+                                        Button(
+                                            onClick = { requestMicAndRun(viewModel::startLiveCall) },
+                                            shape = RoundedCornerShape(999.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color(0xFF34D399),
+                                                contentColor = Color(0xFF060C1A)
+                                            ),
+                                            modifier = Modifier.height(56.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.Call, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Start Live Call", fontWeight = FontWeight.Bold)
+                                        }
+                                    } else {
+                                        FilledIconButton(
+                                            onClick = viewModel::toggleMute,
+                                            shape = CircleShape,
+                                            colors = IconButtonDefaults.filledIconButtonColors(
+                                                containerColor = Color.Black.copy(alpha = 0.38f),
+                                                contentColor = Color.White
+                                            ),
+                                            modifier = Modifier.size(56.dp)
+                                        ) {
+                                            Icon(
+                                                if (uiState.isMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
+                                                contentDescription = "Mute",
+                                                tint = if (uiState.isMuted) Color(0xFFF87171) else Color.White
+                                            )
+                                        }
+
+                                        FilledIconButton(
+                                            onClick = viewModel::toggleAudioOutputRoute,
+                                            shape = CircleShape,
+                                            colors = IconButtonDefaults.filledIconButtonColors(
+                                                containerColor = Color.Black.copy(alpha = 0.38f),
+                                                contentColor = Color.White
+                                            ),
+                                            modifier = Modifier.size(56.dp)
+                                        ) {
+                                            val isSpeaker = uiState.audioOutputRoute == AudioOutputRoute.SPEAKER
+                                            Icon(
+                                                if (isSpeaker) Icons.AutoMirrored.Outlined.VolumeUp else Icons.Outlined.Hearing,
+                                                contentDescription = if (isSpeaker) "Speaker" else "Earpiece",
+                                                tint = if (isSpeaker) ElectricBlue400 else UmangSaffron400
+                                            )
+                                        }
+
+                                        FilledIconButton(
+                                            onClick = viewModel::endLiveCall,
+                                            shape = CircleShape,
+                                            colors = IconButtonDefaults.filledIconButtonColors(
+                                                containerColor = Color(0xFFDC2626),
+                                                contentColor = Color.White
+                                            ),
+                                            modifier = Modifier.size(62.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.CallEnd,
+                                                contentDescription = "End Call",
+                                                modifier = Modifier.size(26.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (uiState.isCallActive) {
+                                    Text(
+                                        text = if (uiState.audioOutputRoute == AudioOutputRoute.SPEAKER) "Speaker" else "Earpiece",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.7f)
+                                    )
+                                }
                             }
                         }
                     }

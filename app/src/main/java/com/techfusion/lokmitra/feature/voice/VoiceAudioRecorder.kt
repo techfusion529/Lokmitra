@@ -15,9 +15,10 @@ import java.nio.ByteOrder
 import kotlin.math.sqrt
 
 /**
- * Telephony-grade 16 kHz mono 16-bit PCM -> WAV recorder using `VOICE_COMMUNICATION`
- * plus hardware AcousticEchoCanceler & NoiseSuppressor so speaker bleed and ambient
- * room noise don't trigger false barge-in interruptions.
+ * 16 kHz mono 16-bit PCM recorder supporting both:
+ * 1. Real-time streaming chunks (`onPcmFrame`) into Sarvam Saaras v4 Realtime STT WebSocket
+ *    without aggressive RMS clipping so soft words & natural Indian accents are captured accurately.
+ * 2. Buffered WAV recording for single-turn Chat mic input.
  */
 class VoiceAudioRecorder {
     private val sampleRate = 16000
@@ -26,6 +27,13 @@ class VoiceAudioRecorder {
 
     @Volatile
     private var isRecording = false
+
+    @Volatile
+    var onPcmFrame: ((ByteArray) -> Unit)? = null
+
+    @Volatile
+    var muted: Boolean = false
+
     private var audioRecord: AudioRecord? = null
     private var echoCanceler: AcousticEchoCanceler? = null
     private var noiseSuppressor: NoiseSuppressor? = null
@@ -36,11 +44,11 @@ class VoiceAudioRecorder {
     val amplitude: StateFlow<Float> = _amplitude.asStateFlow()
 
     @SuppressLint("MissingPermission")
-    fun start(): Boolean {
+    fun start(saveWavBuffer: Boolean = true): Boolean {
         if (isRecording) return true
         val minBuf = AudioRecord.getMinBufferSize(sampleRate, channelConfig, encoding)
         if (minBuf <= 0) return false
-        val bufferSize = maxOf(minBuf * 2, 4096)
+        val bufferSize = maxOf(minBuf * 2, 6400)
 
         // Prefer VOICE_COMMUNICATION for hardware DSP echo cancellation + noise suppression
         val record = runCatching {
@@ -56,7 +64,6 @@ class VoiceAudioRecorder {
             return false
         }
 
-        // Enable hardware Acoustic Echo Cancellation & Noise Suppression when available
         runCatching {
             if (AcousticEchoCanceler.isAvailable()) {
                 echoCanceler = AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
@@ -68,7 +75,7 @@ class VoiceAudioRecorder {
             }
         }
 
-        pcmBuffer.reset()
+        synchronized(pcmBuffer) { pcmBuffer.reset() }
         audioRecord = record
         isRecording = true
         runCatching { record.startRecording() }.onFailure {
@@ -77,22 +84,35 @@ class VoiceAudioRecorder {
         }
 
         recordingThread = Thread {
-            val buf = ByteArray(2048)
+            // 3200 bytes = 100 ms of 16 kHz mono 16-bit PCM (ideal for Sarvam Realtime STT)
+            val buf = ByteArray(3200)
             var smoothed = 0f
             while (isRecording) {
                 val read = record.read(buf, 0, buf.size)
                 if (read > 0) {
-                    synchronized(pcmBuffer) {
-                        pcmBuffer.write(buf, 0, read)
+                    if (muted) {
+                        _amplitude.value = 0f
+                        continue
+                    }
+                    if (saveWavBuffer) {
+                        synchronized(pcmBuffer) {
+                            pcmBuffer.write(buf, 0, read)
+                        }
+                    }
+                    val callback = onPcmFrame
+                    if (callback != null) {
+                        callback.invoke(buf.copyOf(read))
                     }
                     val raw = computeNormalizedRms(buf, read)
-                    // Light smoothing suppresses single-frame clicks / pops
-                    smoothed = smoothed * 0.45f + raw * 0.55f
+                    smoothed = smoothed * 0.42f + raw * 0.58f
                     _amplitude.value = smoothed
                 }
             }
             _amplitude.value = 0f
-        }.apply { start() }
+        }.apply {
+            isDaemon = true
+            start()
+        }
         return true
     }
 
@@ -102,6 +122,7 @@ class VoiceAudioRecorder {
 
     fun stopAndBuildWav(): ByteArray {
         isRecording = false
+        onPcmFrame = null
         runCatching { recordingThread?.join(500) }
         recordingThread = null
         releaseResources()
@@ -114,6 +135,7 @@ class VoiceAudioRecorder {
 
     fun cancel() {
         isRecording = false
+        onPcmFrame = null
         runCatching { recordingThread?.join(300) }
         recordingThread = null
         releaseResources()
@@ -147,9 +169,9 @@ class VoiceAudioRecorder {
         }
         if (count == 0) return 0f
         val rms = sqrt(sum / count)
-        // Noise gate floor so faint room hiss drops to 0
-        if (rms < 220.0) return 0f
-        return ((rms - 180.0) / 8500.0).toFloat().coerceIn(0f, 1f)
+        // Sensitive linear mapping strictly for visual bottom-to-top glow reactivity
+        if (rms < 90.0) return 0f
+        return ((rms - 70.0) / 5500.0).toFloat().coerceIn(0f, 1f)
     }
 
     private fun wrapPcmAsWav(pcm: ByteArray, sampleRate: Int, channels: Int, bitsPerSample: Int): ByteArray {

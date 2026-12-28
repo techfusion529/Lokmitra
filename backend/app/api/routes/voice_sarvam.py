@@ -9,10 +9,13 @@ SARVAM_API_KEY stays strictly server-side.
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import json
+import urllib.parse
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -162,6 +165,141 @@ def _resolve_grounding(
         }
         eligibility_hint = report.outcome.replace("_", " ").title()
     return grounded_dicts, relevant, matched, eligibility_snapshot, eligibility_hint, doc_status_by_type
+
+
+def _verify_ws_user_id(websocket: WebSocket, settings: Settings) -> Optional[str]:
+    """Verify Firebase Bearer token (header or `?token=` query param) or dev header for WebSocket streams."""
+    auth_header = websocket.headers.get("authorization")
+    token_param = websocket.query_params.get("token")
+    bearer: Optional[str] = None
+    if auth_header and auth_header.lower().startswith("bearer "):
+        bearer = auth_header.split(" ", 1)[1].strip()
+    elif token_param:
+        bearer = token_param.strip()
+
+    if settings.AUTH_MODE == "firebase":
+        if not bearer:
+            return None
+        try:
+            from firebase_admin import auth as firebase_auth
+
+            decoded = firebase_auth.verify_id_token(bearer)
+            uid = decoded.get("uid")
+            return str(uid) if uid else None
+        except Exception:
+            return None
+
+    # Dev / test mode
+    for key in ("x-user-id", "x-citizen-id"):
+        val = websocket.headers.get(key) or websocket.query_params.get(key)
+        if val and val.strip():
+            return val.strip()
+    if bearer:
+        if bearer.startswith("dev:"):
+            return bearer.split(":", 1)[1].strip() or "dev-user"
+        return "dev-user"
+    return None
+
+
+@router.websocket("/stt/ws")
+async def voice_stt_realtime_ws(
+    websocket: WebSocket,
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """Real-time streaming STT proxy to Sarvam Saaras v4 (`speech-to-text-realtime/ws`).
+
+    Streams raw 16 kHz mono linear16 PCM from Android/Web directly to Sarvam and forwards
+    `vad.speech_start`, `transcript.partial`, `vad.speech_end`, and `transcript.final`
+    events back token-by-token. `SARVAM_API_KEY` stays strictly server-side.
+    """
+    user_id = _verify_ws_user_id(websocket, settings)
+    if not user_id:
+        await websocket.close(code=4401, reason="Unauthorized")
+        return
+
+    if not settings.SARVAM_API_KEY:
+        await websocket.close(code=1011, reason="Sarvam API key not configured")
+        return
+
+    await websocket.accept()
+
+    raw_lang = (websocket.query_params.get("language_code") or "auto").strip()
+    if raw_lang.lower() in {"", "auto", "unknown"}:
+        lang = "auto"
+    elif raw_lang.lower() in {"od-in", "od", "or"}:
+        lang = "or-IN"
+    elif "-" in raw_lang:
+        lang = raw_lang
+    else:
+        lang = f"{raw_lang}-IN"
+
+    upstream_params = urllib.parse.urlencode(
+        {
+            "language_code": lang,
+            "model": settings.SARVAM_STT_MODEL,
+            "encoding": "linear16",
+            "sample_rate": "16000",
+        }
+    )
+    upstream_url = f"wss://api.sarvam.ai/speech-to-text-realtime/ws?{upstream_params}"
+
+    import websockets
+
+    try:
+        async with websockets.connect(
+            upstream_url,
+            additional_headers={"Api-Subscription-Key": settings.SARVAM_API_KEY},
+            open_timeout=10,
+            ping_interval=20,
+        ) as upstream:
+            async def client_to_sarvam() -> None:
+                while True:
+                    msg = await websocket.receive()
+                    if msg.get("type") == "websocket.disconnect":
+                        break
+                    raw_bytes = msg.get("bytes")
+                    if raw_bytes:
+                        b64 = base64.b64encode(raw_bytes).decode("ascii")
+                        await upstream.send(json.dumps({"event": "audio_input", "audio": b64}))
+                        continue
+                    text_msg = msg.get("text")
+                    if text_msg:
+                        try:
+                            parsed = json.loads(text_msg)
+                        except json.JSONDecodeError:
+                            continue
+                        ev = parsed.get("event")
+                        if ev in {"audio_input", "config.update", "flush", "end"}:
+                            await upstream.send(json.dumps(parsed))
+
+            async def sarvam_to_client() -> None:
+                async for raw_msg in upstream:
+                    if isinstance(raw_msg, str):
+                        await websocket.send_text(raw_msg)
+                    elif isinstance(raw_msg, (bytes, bytearray)):
+                        await websocket.send_bytes(bytes(raw_msg))
+
+            tasks = [
+                asyncio.create_task(client_to_sarvam()),
+                asyncio.create_task(sarvam_to_client()),
+            ]
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for p in pending:
+                p.cancel()
+            for d in done:
+                exc = d.exception()
+                if exc and not isinstance(exc, (WebSocketDisconnect, asyncio.CancelledError)):
+                    raise exc
+    except WebSocketDisconnect:
+        return
+    except Exception:
+        try:
+            await websocket.send_text(
+                json.dumps({"event": "error", "message": "Realtime speech stream disconnected."})
+            )
+            await websocket.close(code=1011)
+        except Exception:
+            pass
 
 
 @router.post("/stt", dependencies=[Depends(enforce_rate_limit)])
@@ -412,12 +550,13 @@ async def voice_turn_stream(
                 sentence_buf += token
                 yield f"event: token\ndata: {json.dumps({'delta': token}, ensure_ascii=False)}\n\n"
 
-                # Real-time streaming TTS: synthesize & emit audio chunk as soon as a natural sentence/clause ends
+                # Real-time streaming TTS: flush first short clause fast for low-latency live voice
                 if payload.include_tts_audio and payload.interaction_mode == "call":
                     stripped = sentence_buf.rstrip()
                     should_flush = (
-                        (len(stripped) >= 18 and stripped.endswith(hard_breaks))
-                        or (chunk_index == 0 and len(stripped) >= 34 and stripped.endswith(soft_breaks))
+                        (len(stripped) >= 12 and stripped.endswith(hard_breaks))
+                        or (chunk_index == 0 and len(stripped) >= 22 and stripped.endswith(soft_breaks))
+                        or (chunk_index > 0 and len(stripped) >= 42 and stripped.endswith(soft_breaks))
                     )
                     if should_flush:
                         ev = await _flush_audio_chunk(sentence_buf)
