@@ -31,7 +31,7 @@ android {
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
                 ?.let { if (it.endsWith("/")) it else "$it/" }
-                ?: "http://127.0.0.1:8000/"
+                ?: "https://lokmitra-api-626000916054.asia-south1.run.app/"
             buildConfigField("String", "LOKMITRA_API_BASE_URL", "\"$debugApiUrl\"")
             buildConfigField("boolean", "USE_MOCK_BACKEND", "false")
         }
