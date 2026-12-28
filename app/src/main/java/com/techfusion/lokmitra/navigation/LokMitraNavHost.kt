@@ -83,13 +83,14 @@ fun LokMitraNavHost() {
 
     val showBottomBar = bottomTabs.any { tab -> currentDest?.hasRoute(tab.route::class) == true }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-        ) {
-            NavHost(
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                NavHost(
                 navController = navController,
                 startDestination = LokMitraRoute.Splash
             ) {
@@ -227,6 +228,7 @@ fun LokMitraNavHost() {
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             )
         }
+    }
     }
 }
 

@@ -816,9 +816,10 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => openSaarthi('chat', null)}
-                        className="inline-flex h-11.5 flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-[#060C1A] transition hover:opacity-92 cursor-pointer"
+                        className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white shadow-lg transition hover:opacity-95 cursor-pointer"
                         style={{
-                          background: 'linear-gradient(90deg, #60A5FA 0%, #818CF8 100%)',
+                          background: 'linear-gradient(90deg, #2563EB 0%, #4F46E5 52%, #7C3AED 100%)',
+                          boxShadow: '0 8px 24px rgba(79,70,229,0.38)',
                         }}
                       >
                         <Sparkles className="h-4 w-4" />
@@ -827,7 +828,11 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => openSaarthi('call', null)}
-                        className="inline-flex h-11.5 flex-1 items-center justify-center gap-2 rounded-full border border-[#FB923C]/65 bg-[#FB923C]/12 px-5 text-sm font-bold text-[#FB923C] transition hover:bg-[#FB923C]/20 cursor-pointer"
+                        className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white shadow-lg transition hover:opacity-95 cursor-pointer"
+                        style={{
+                          background: 'linear-gradient(90deg, #F97316 0%, #FB7185 52%, #EA580C 100%)',
+                          boxShadow: '0 8px 24px rgba(249,115,22,0.36)',
+                        }}
                       >
                         <AudioLines className="h-4 w-4" />
                         <span>Live Call</span>

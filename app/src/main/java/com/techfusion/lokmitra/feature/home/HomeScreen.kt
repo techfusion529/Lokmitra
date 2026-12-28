@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -126,7 +128,10 @@ fun HomeRoute(
                 }
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
@@ -155,6 +160,7 @@ fun HomeRoute(
                         Text(
                             text = stringResource(R.string.home_greeting_named, greetingPrefix, localizedName),
                             style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = (-0.3).sp),
+                            color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -261,6 +267,7 @@ fun HomeRoute(
                                             Text(
                                                 text = "Saarthi",
                                                 style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Surface(
@@ -285,7 +292,7 @@ fun HomeRoute(
                                     }
                                 }
 
-                                // Sleek Pill Dual CTAs
+                                // Vibrant Gradient Dual Pill CTAs
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -293,11 +300,17 @@ fun HomeRoute(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(46.dp)
+                                            .height(48.dp)
+                                            .shadow(
+                                                elevation = 10.dp,
+                                                shape = CircleShape,
+                                                ambientColor = Color(0xFF4F46E5).copy(alpha = 0.45f),
+                                                spotColor = Color(0xFF7C3AED).copy(alpha = 0.45f)
+                                            )
                                             .clip(CircleShape)
                                             .background(
                                                 Brush.horizontalGradient(
-                                                    listOf(Color(0xFF60A5FA), Color(0xFF818CF8))
+                                                    listOf(Color(0xFF2563EB), Color(0xFF4F46E5), Color(0xFF7C3AED))
                                                 )
                                             )
                                             .clickable { onOpenVoice("chat", null) },
@@ -305,49 +318,57 @@ fun HomeRoute(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
                                             Icon(
                                                 Icons.Outlined.AutoAwesome,
                                                 contentDescription = null,
-                                                tint = Color(0xFF060C1A),
-                                                modifier = Modifier.size(16.dp)
+                                                tint = Color.White,
+                                                modifier = Modifier.size(17.dp)
                                             )
                                             Text(
                                                 "Ask Saarthi",
-                                                color = Color(0xFF060C1A),
-                                                fontSize = 14.sp,
+                                                color = Color.White,
+                                                fontSize = 14.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1
                                             )
                                         }
                                     }
 
-                                    Surface(
+                                    Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(46.dp)
+                                            .height(48.dp)
+                                            .shadow(
+                                                elevation = 10.dp,
+                                                shape = CircleShape,
+                                                ambientColor = Color(0xFFF97316).copy(alpha = 0.45f),
+                                                spotColor = Color(0xFFEA580C).copy(alpha = 0.45f)
+                                            )
                                             .clip(CircleShape)
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(Color(0xFFF97316), Color(0xFFFB7185), Color(0xFFEA580C))
+                                                )
+                                            )
                                             .clickable { onOpenVoice("call", null) },
-                                        shape = CircleShape,
-                                        color = Color(0xFFFB923C).copy(alpha = if (isDark) 0.14f else 0.12f),
-                                        border = BorderStroke(1.dp, Color(0xFFFB923C).copy(alpha = 0.65f))
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
                                             Icon(
                                                 Icons.Outlined.GraphicEq,
                                                 contentDescription = null,
-                                                tint = Color(0xFFFB923C),
-                                                modifier = Modifier.size(17.dp)
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
                                             )
-                                            Spacer(Modifier.width(6.dp))
                                             Text(
                                                 "Live Call",
-                                                color = Color(0xFFFB923C),
-                                                fontSize = 14.sp,
+                                                color = Color.White,
+                                                fontSize = 14.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1
                                             )
@@ -425,6 +446,7 @@ fun HomeRoute(
                             Text(
                                 text = stringResource(R.string.discover_title),
                                 style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 fontWeight = FontWeight.Bold
                             )
                             TextButton(onClick = onOpenDiscover) {
@@ -518,6 +540,7 @@ private fun HomeShortcutTile(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -568,6 +591,7 @@ private fun HomeSchemeCard(
         Text(
             text = scheme.name,
             style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
