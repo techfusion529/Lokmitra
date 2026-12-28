@@ -65,6 +65,7 @@ import com.techfusion.lokmitra.core.design.components.LokMitraCard
 import com.techfusion.lokmitra.core.design.components.LokMitraErrorView
 import com.techfusion.lokmitra.core.design.components.ShimmerScreenSkeleton
 import com.techfusion.lokmitra.core.design.components.StatusBadge
+import com.techfusion.lokmitra.core.design.components.glassdropSurface
 import com.techfusion.lokmitra.domain.model.JurisdictionType
 import com.techfusion.lokmitra.domain.model.SchemeCategory
 import com.techfusion.lokmitra.domain.model.SchemeDataSource
@@ -185,43 +186,29 @@ fun HomeRoute(
                         }
                     }
 
-                    // Modern Glassmorphic Saarthi Hero Card
+                    // Modern Liquid Glassdrop Saarthi Hero Card
                     item(key = "saarthi_hero") {
                         val heroShape = RoundedCornerShape(28.dp)
-                        Surface(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .shadow(
-                                    elevation = if (isDark) 16.dp else 8.dp,
+                                    elevation = if (isDark) 20.dp else 10.dp,
                                     shape = heroShape,
-                                    ambientColor = Color(0xFF3B82F6).copy(alpha = 0.25f),
-                                    spotColor = Color(0xFF8B5CF6).copy(alpha = 0.28f)
-                                ),
-                            shape = heroShape,
-                            color = if (isDark) Color(0xFF0E1B36).copy(alpha = 0.80f) else Color.White.copy(alpha = 0.92f),
-                            border = BorderStroke(
-                                1.2.dp,
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color(0xFF60A5FA).copy(alpha = 0.65f),
-                                        Color(0xFFA78BFA).copy(alpha = 0.50f),
-                                        Color(0xFFFB923C).copy(alpha = 0.55f)
-                                    )
+                                    ambientColor = Color(0xFF3B82F6).copy(alpha = 0.28f),
+                                    spotColor = Color(0xFF8B5CF6).copy(alpha = 0.30f)
                                 )
-                            )
+                                .glassdropSurface(
+                                    shape = heroShape,
+                                    isDark = isDark,
+                                    accentRim = Color(0xFFA78BFA),
+                                    cornerRadiusDp = 28.dp,
+                                    borderWidth = 1.2.dp
+                                )
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        Brush.linearGradient(
-                                            colors = listOf(
-                                                Color(0xFF3B82F6).copy(alpha = if (isDark) 0.18f else 0.08f),
-                                                Color(0xFF8B5CF6).copy(alpha = if (isDark) 0.10f else 0.04f),
-                                                Color(0xFFFB923C).copy(alpha = if (isDark) 0.10f else 0.05f)
-                                            )
-                                        )
-                                    )
                                     .padding(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
@@ -507,16 +494,16 @@ private fun HomeShortcutTile(
     onClick: () -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Surface(
+    val tileShape = RoundedCornerShape(22.dp)
+    Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = if (isDark) Color(0xFF0E1A33).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.88f),
-        border = BorderStroke(
-            1.dp,
-            Brush.linearGradient(listOf(accent.copy(alpha = 0.35f), Color.White.copy(alpha = if (isDark) 0.08f else 0.4f)))
-        )
+            .glassdropSurface(
+                shape = tileShape,
+                isDark = isDark,
+                accentRim = accent,
+                cornerRadiusDp = 22.dp
+            )
+            .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),

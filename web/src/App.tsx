@@ -778,15 +778,11 @@ export default function App() {
                   </div>
                 </header>
 
-                {/* Modern Glassmorphic Saarthi Hero Card */}
+                {/* Modern Liquid Glassdrop Saarthi Hero Card */}
                 <div
-                  className="relative overflow-hidden rounded-[28px] p-5 shadow-xl"
+                  className="lm-card rounded-[28px] p-5"
                   style={{
-                    background:
-                      'linear-gradient(135deg, rgba(59,130,246,0.16) 0%, rgba(139,92,246,0.10) 52%, rgba(251,146,60,0.09) 100%), var(--lm-card-bg)',
-                    border: '1px solid rgba(96,165,250,0.42)',
-                    backdropFilter: 'blur(22px)',
-                    WebkitBackdropFilter: 'blur(22px)',
+                    borderColor: 'rgba(167,139,250,0.42)',
                   }}
                 >
                   <div className="flex flex-col gap-4">

@@ -52,6 +52,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.techfusion.lokmitra.R
+import com.techfusion.lokmitra.core.design.components.glassdropSurface
 import com.techfusion.lokmitra.feature.applications.ApplicationsHubRoute
 import com.techfusion.lokmitra.feature.discovery.DiscoverRoute
 import com.techfusion.lokmitra.feature.documents.DigiLockerRoute
@@ -241,41 +242,21 @@ private fun FloatingGlassBottomBar(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pillShape = RoundedCornerShape(30.dp)
-    val glassBg = if (isDark) {
-        Color(0xFF0E1930).copy(alpha = 0.80f)
-    } else {
-        Color.White.copy(alpha = 0.88f)
-    }
-    val borderBrush = if (isDark) {
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = 0.24f),
-                Color(0xFF60A5FA).copy(alpha = 0.20f),
-                Color.White.copy(alpha = 0.08f)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                Color(0xFFCBD8EB),
-                Color(0xFF93C5FD).copy(alpha = 0.5f),
-                Color(0xFFE2E8F0)
-            )
-        )
-    }
 
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = if (isDark) 18.dp else 10.dp,
+                elevation = if (isDark) 20.dp else 12.dp,
                 shape = pillShape,
-                ambientColor = Color(0xFF3B82F6).copy(alpha = 0.25f),
-                spotColor = Color.Black.copy(alpha = 0.45f)
-            ),
-        shape = pillShape,
-        color = glassBg,
-        border = BorderStroke(1.dp, borderBrush)
+                ambientColor = Color(0xFF3B82F6).copy(alpha = 0.30f),
+                spotColor = Color.Black.copy(alpha = 0.48f)
+            )
+            .glassdropSurface(
+                shape = pillShape,
+                isDark = isDark,
+                cornerRadiusDp = 30.dp
+            )
     ) {
         Row(
             modifier = Modifier
