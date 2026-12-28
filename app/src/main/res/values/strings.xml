@@ -425,4 +425,45 @@
     <string name="elig_status_verified_by_user">Verified by User</string>
     <string name="doc_field_board_state">Board State</string>
     <string name="sarvam_translating_label">Translating with Sarvam AI…</string>
+
+    <!-- Saarthi & Home Shortcuts Localization -->
+    <string name="saarthi_name">Saarthi</string>
+    <string name="saarthi_live_title">Saarthi Live</string>
+    <string name="saarthi_live_langs_badge">LIVE · 23 LANGS</string>
+    <string name="saarthi_hero_subtitle">Tell me what you need — I\'ll match schemes for you.</string>
+    <string name="saarthi_ask_cta">Ask Saarthi</string>
+    <string name="saarthi_live_call_cta">Live Call</string>
+    <string name="saarthi_chip_find_schemes">Find my schemes</string>
+    <string name="saarthi_chip_student_grants">Student grants</string>
+    <string name="saarthi_chip_health_cover">Health cover</string>
+    <string name="saarthi_hello_title">Hello, I\'m Saarthi</string>
+    <string name="saarthi_hello_subtitle">How can I help with your schemes today?</string>
+    <string name="saarthi_starter_1">Help me find schemes that fit my needs</string>
+    <string name="saarthi_starter_2">I\'m a student — what support can I get?</string>
+    <string name="saarthi_starter_3">Health insurance for my family</string>
+    <string name="saarthi_starter_4">What documents should I upload first?</string>
+    <string name="saarthi_chat_history">Chat History</string>
+    <string name="saarthi_new_chat">New chat</string>
+    <string name="saarthi_history_empty">Your past Saarthi conversations will appear here.</string>
+    <string name="saarthi_history_meta">%1$d messages · %2$s</string>
+    <string name="saarthi_call_ended">Call ended</string>
+    <string name="saarthi_call_done">Done</string>
+    <string name="saarthi_call_again">Call again</string>
+    <string name="saarthi_view_transcript">View transcript</string>
+    <string name="saarthi_ready_to_talk">Ready to talk</string>
+    <string name="saarthi_start_live_call">Start Live Call</string>
+    <string name="saarthi_tap_to_interrupt">Tap to interrupt</string>
+    <string name="saarthi_status_live">Live</string>
+    <string name="saarthi_status_connecting">Connecting…</string>
+    <string name="saarthi_status_thinking">Thinking</string>
+    <string name="saarthi_status_speaking">Speaking</string>
+    <string name="saarthi_status_ready">Ready</string>
+    <string name="saarthi_speaker">Speaker</string>
+    <string name="saarthi_earpiece">Earpiece</string>
+    <string name="saarthi_output_speaker">Output: Speaker · tap icon above to switch</string>
+    <string name="saarthi_output_earpiece">Output: Earpiece · tap icon above to switch</string>
+    <string name="home_shortcut_schemes_count">%1$d schemes</string>
+    <string name="home_shortcut_docs_vault">Docs Vault</string>
+    <string name="home_shortcut_protected">Protected</string>
+    <string name="home_shortcut_eligibility">Eligibility</string>
 </resources>

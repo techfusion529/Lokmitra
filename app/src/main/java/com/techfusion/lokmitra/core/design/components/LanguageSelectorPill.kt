@@ -63,8 +63,8 @@ fun LanguageSelectorPill(
 ) {
     var showSheet by rememberSaveable { mutableStateOf(false) }
     val isDark = darkSurface || MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.92f)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.22f) else Color(0xFFCBD8EB)
+    val containerColor = if (isDark) Color(0xFFFF9933).copy(alpha = 0.14f) else Color(0xFFFF9933).copy(alpha = 0.10f)
+    val borderColor = if (isDark) Color(0xFFFF9933).copy(alpha = 0.42f) else Color(0xFFEA580C).copy(alpha = 0.35f)
     val contentColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
 
     Surface(
@@ -82,7 +82,7 @@ fun LanguageSelectorPill(
             Icon(
                 imageVector = Icons.Outlined.Language,
                 contentDescription = "Choose language",
-                tint = if (isDark) ElectricBlue400 else MaterialTheme.colorScheme.primary,
+                tint = if (isDark) Color(0xFFFF9933) else Color(0xFFEA580C),
                 modifier = Modifier.size(16.dp)
             )
             Text(

@@ -75,9 +75,9 @@ import com.techfusion.lokmitra.domain.model.SchemeDataSource
 import com.techfusion.lokmitra.domain.model.SchemeSummary
 
 private val SAARTHI_QUICK_PROMPTS = listOf(
-    "Find my schemes" to "Help me discover government schemes based on my profile and needs",
-    "Student grants" to "I am a student looking for education scholarships or support",
-    "Health cover" to "Tell me about health insurance schemes for my family"
+    R.string.saarthi_chip_find_schemes to R.string.saarthi_starter_1,
+    R.string.saarthi_chip_student_grants to R.string.saarthi_starter_2,
+    R.string.saarthi_chip_health_cover to R.string.saarthi_starter_3
 )
 
 private fun formatCitizenGreetingName(raw: String): String {
@@ -233,7 +233,7 @@ fun HomeRoute(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
-                                                text = "Saarthi",
+                                                text = stringResource(R.string.saarthi_name),
                                                 style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.2).sp),
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = FontWeight.Bold
@@ -243,7 +243,7 @@ fun HomeRoute(
                                                 color = Color(0xFF34D399).copy(alpha = 0.16f)
                                             ) {
                                                 Text(
-                                                    text = "LIVE · 23 LANGS",
+                                                    text = stringResource(R.string.saarthi_live_langs_badge),
                                                     fontSize = 9.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     letterSpacing = 0.4.sp,
@@ -253,7 +253,7 @@ fun HomeRoute(
                                             }
                                         }
                                         Text(
-                                            text = "Tell me what you need — I’ll match schemes for you.",
+                                            text = stringResource(R.string.saarthi_hero_subtitle),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -295,7 +295,7 @@ fun HomeRoute(
                                                 modifier = Modifier.size(17.dp)
                                             )
                                             Text(
-                                                "Ask Saarthi",
+                                                stringResource(R.string.saarthi_ask_cta),
                                                 color = Color.White,
                                                 fontSize = 14.5.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -334,7 +334,7 @@ fun HomeRoute(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Text(
-                                                "Live Call",
+                                                stringResource(R.string.saarthi_live_call_cta),
                                                 color = Color.White,
                                                 fontSize = 14.5.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -349,17 +349,18 @@ fun HomeRoute(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     contentPadding = PaddingValues(end = 2.dp)
                                 ) {
-                                    items(SAARTHI_QUICK_PROMPTS) { (label, prompt) ->
+                                    items(SAARTHI_QUICK_PROMPTS) { (labelRes, promptRes) ->
+                                        val promptText = stringResource(promptRes)
                                         Surface(
                                             shape = CircleShape,
                                             color = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF1F5F9),
                                             border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0)),
                                             modifier = Modifier
                                                 .clip(CircleShape)
-                                                .clickable { onOpenVoice("chat", prompt) }
+                                                .clickable { onOpenVoice("chat", promptText) }
                                         ) {
                                             Text(
-                                                text = label,
+                                                text = stringResource(labelRes),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                                                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
@@ -383,15 +384,15 @@ fun HomeRoute(
                                 icon = Icons.Outlined.Explore,
                                 accent = Color(0xFF60A5FA),
                                 title = stringResource(R.string.nav_discover),
-                                subtitle = "${data.discoverSchemes.size} schemes",
+                                subtitle = stringResource(R.string.home_shortcut_schemes_count, data.discoverSchemes.size),
                                 onClick = onOpenDiscover
                             )
                             HomeShortcutTile(
                                 modifier = Modifier.weight(1f),
                                 icon = Icons.Outlined.Description,
                                 accent = Color(0xFF34D399),
-                                title = "Docs Vault",
-                                subtitle = "Protected",
+                                title = stringResource(R.string.home_shortcut_docs_vault),
+                                subtitle = stringResource(R.string.home_shortcut_protected),
                                 onClick = onOpenDocs
                             )
                             HomeShortcutTile(
@@ -399,7 +400,7 @@ fun HomeRoute(
                                 icon = Icons.Outlined.FolderOpen,
                                 accent = Color(0xFFFB923C),
                                 title = stringResource(R.string.nav_applications),
-                                subtitle = "Eligibility",
+                                subtitle = stringResource(R.string.home_shortcut_eligibility),
                                 onClick = onOpenApps
                             )
                         }

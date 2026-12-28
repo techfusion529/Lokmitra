@@ -352,25 +352,41 @@ fun LokMitraNavHost() {
             }
         }
 
-        // Floating Glassmorphic Capsule Bottom Navigation Bar
+        // Floating Glassmorphic Capsule Bottom Navigation Bar (with soft bottom scrim to prevent overlap bleed-through)
         if (showBottomBar) {
-            FloatingGlassBottomBar(
-                tabs = bottomTabs,
-                isSelected = { tab -> currentDest?.hasRoute(tab.route::class) == true },
-                onSelect = { tab ->
-                    navController.navigate(tab.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+            val isDarkNav = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val scrimBase = if (isDarkNav) Color(0xFF060C1A) else Color(0xFFF6F9FF)
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                scrimBase.copy(alpha = 0.72f),
+                                scrimBase.copy(alpha = 0.94f)
+                            )
+                        )
+                    )
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            )
+                    .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 12.dp)
+            ) {
+                FloatingGlassBottomBar(
+                    tabs = bottomTabs,
+                    isSelected = { tab -> currentDest?.hasRoute(tab.route::class) == true },
+                    onSelect = { tab ->
+                        navController.navigate(tab.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
     }
@@ -390,10 +406,15 @@ private fun FloatingGlassBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = if (isDark) 20.dp else 12.dp,
+                elevation = if (isDark) 22.dp else 14.dp,
                 shape = pillShape,
-                ambientColor = Color(0xFF3B82F6).copy(alpha = 0.30f),
-                spotColor = Color.Black.copy(alpha = 0.48f)
+                ambientColor = Color(0xFFFF9933).copy(alpha = 0.20f),
+                spotColor = Color.Black.copy(alpha = 0.55f)
+            )
+            .clip(pillShape)
+            .background(
+                if (isDark) Color(0xFF0A1326).copy(alpha = 0.92f)
+                else Color(0xFFFFFFFF).copy(alpha = 0.94f)
             )
             .glassdropSurface(
                 shape = pillShape,

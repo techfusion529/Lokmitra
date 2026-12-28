@@ -409,4 +409,45 @@
     <string name="doc_field_board_state">बोर्ड राज्य</string>
     <string name="sarvam_translating_label">Sarvam AI से अनुवाद हो रहा है…</string>
     <string name="digilocker_try_sandbox">ऑफ़लाइन सैंडबॉक्स प्रीव्यू आज़माएं</string>
+
+    <!-- Saarthi & Home Shortcuts Localization -->
+    <string name="saarthi_name">सारथी</string>
+    <string name="saarthi_live_title">सारथी लाइव</string>
+    <string name="saarthi_live_langs_badge">लाइव · 23 भाषाएँ</string>
+    <string name="saarthi_hero_subtitle">अपनी ज़रूरत बताएं — मैं आपके लिए सही योजनाएँ ढूंढूंगा।</string>
+    <string name="saarthi_ask_cta">सारथी से पूछें</string>
+    <string name="saarthi_live_call_cta">लाइव कॉल</string>
+    <string name="saarthi_chip_find_schemes">मेरी योजनाएँ खोजें</string>
+    <string name="saarthi_chip_student_grants">छात्र सहायता</string>
+    <string name="saarthi_chip_health_cover">स्वास्थ्य बीमा</string>
+    <string name="saarthi_hello_title">नमस्ते, मैं सारथी हूँ</string>
+    <string name="saarthi_hello_subtitle">आज आपकी योजनाओं में कैसे मदद करूं?</string>
+    <string name="saarthi_starter_1">मेरी ज़रूरत के अनुसार योजनाएँ खोजने में मदद करें</string>
+    <string name="saarthi_starter_2">मैं एक छात्र हूँ — मुझे क्या सहायता मिल सकती है?</string>
+    <string name="saarthi_starter_3">मेरे परिवार के लिए स्वास्थ्य बीमा</string>
+    <string name="saarthi_starter_4">मुझे पहले कौन से दस्तावेज़ अपलोड करने चाहिए?</string>
+    <string name="saarthi_chat_history">चैट इतिहास</string>
+    <string name="saarthi_new_chat">नई चैट</string>
+    <string name="saarthi_history_empty">आपकी पिछली सारथी बातचीत यहाँ दिखाई देंगी।</string>
+    <string name="saarthi_history_meta">%1$d संदेश · %2$s</string>
+    <string name="saarthi_call_ended">कॉल समाप्त</string>
+    <string name="saarthi_call_done">हो गया</string>
+    <string name="saarthi_call_again">फिर से कॉल करें</string>
+    <string name="saarthi_view_transcript">बातचीत देखें</string>
+    <string name="saarthi_ready_to_talk">बात करने के लिए तैयार</string>
+    <string name="saarthi_start_live_call">लाइव कॉल शुरू करें</string>
+    <string name="saarthi_tap_to_interrupt">रोकने के लिए टैप करें</string>
+    <string name="saarthi_status_live">लाइव</string>
+    <string name="saarthi_status_connecting">कनेक्ट हो रहा है…</string>
+    <string name="saarthi_status_thinking">सोच रहा हूँ</string>
+    <string name="saarthi_status_speaking">बोल रहा हूँ</string>
+    <string name="saarthi_status_ready">तैयार</string>
+    <string name="saarthi_speaker">स्पीकर</string>
+    <string name="saarthi_earpiece">ईयरपीस</string>
+    <string name="saarthi_output_speaker">आउटपुट: स्पीकर · बदलने के लिए ऊपर आइकन टैप करें</string>
+    <string name="saarthi_output_earpiece">आउटपुट: ईयरपीस · बदलने के लिए ऊपर आइकन टैप करें</string>
+    <string name="home_shortcut_schemes_count">%1$d योजनाएँ</string>
+    <string name="home_shortcut_docs_vault">डॉक्यूमेंट वॉल्ट</string>
+    <string name="home_shortcut_protected">सुरक्षित</string>
+    <string name="home_shortcut_eligibility">पात्रता</string>
 </resources>

@@ -247,4 +247,18 @@ export const BASE_UI_STRINGS: Record<string, string> = {
   core_languages: 'Core Languages · Full Voice & Translation',
   more_languages: 'More Scheduled Indian Languages',
   no_language_match: 'No matching language found.',
+
+  // Saarthi & Home Shortcuts
+  saarthi_name: 'Saarthi',
+  saarthi_live_langs_badge: 'LIVE · 23 LANGS',
+  saarthi_hero_subtitle: "Tell me what you need — I'll match schemes for you.",
+  saarthi_ask_cta: 'Ask Saarthi',
+  saarthi_live_call_cta: 'Live Call',
+  saarthi_chip_find_schemes: 'Find my schemes',
+  saarthi_chip_student_grants: 'Student grants',
+  saarthi_chip_health_cover: 'Health cover',
+  home_shortcut_schemes: 'schemes',
+  home_shortcut_docs_vault: 'Docs Vault',
+  home_shortcut_protected: 'Protected',
+  home_shortcut_eligibility: 'Eligibility',
 }

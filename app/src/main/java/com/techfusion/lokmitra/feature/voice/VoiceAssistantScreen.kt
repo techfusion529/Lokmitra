@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.techfusion.lokmitra.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,10 +101,10 @@ import com.techfusion.lokmitra.core.design.theme.UmangSaffron400
 import kotlin.math.roundToInt
 
 private val GEMINI_STARTERS = listOf(
-    "Help me find schemes that fit my needs",
-    "I'm a student — what support can I get?",
-    "Health insurance for my family",
-    "What documents should I upload first?"
+    R.string.saarthi_starter_1,
+    R.string.saarthi_starter_2,
+    R.string.saarthi_starter_3,
+    R.string.saarthi_starter_4
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -188,7 +189,7 @@ fun VoiceAssistantRoute(
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Color.White)
                         }
                         Text(
-                            if (uiState.saarthiMode == SaarthiMode.CALL) "Saarthi Live" else "Saarthi",
+                            stringResource(if (uiState.saarthiMode == SaarthiMode.CALL) R.string.saarthi_live_title else R.string.saarthi_name),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -279,7 +280,7 @@ fun VoiceAssistantRoute(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = "Hello, I’m Saarthi",
+                                        text = stringResource(R.string.saarthi_hello_title),
                                         style = MaterialTheme.typography.displaySmall.copy(
                                             brush = Brush.horizontalGradient(
                                                 listOf(Color(0xFFFF9933), Color.White, Color(0xFF22C55E))
@@ -288,12 +289,13 @@ fun VoiceAssistantRoute(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "How can I help with your schemes today?",
+                                        text = stringResource(R.string.saarthi_hello_subtitle),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = Color.White.copy(alpha = 0.65f)
                                     )
                                     Spacer(Modifier.height(14.dp))
-                                    GEMINI_STARTERS.forEach { prompt ->
+                                    GEMINI_STARTERS.forEach { promptRes ->
+                                        val prompt = stringResource(promptRes)
                                         Surface(
                                             onClick = { viewModel.sendTextUtterance(prompt) },
                                             shape = RoundedCornerShape(16.dp),
@@ -451,7 +453,7 @@ fun VoiceAssistantRoute(
                             Box(modifier = Modifier.weight(1f)) {
                                 if (textInput.isEmpty()) {
                                     Text(
-                                        "Ask Saarthi",
+                                        stringResource(R.string.saarthi_ask_cta),
                                         color = Color.White.copy(alpha = 0.48f),
                                         style = MaterialTheme.typography.bodyLarge
                                     )
@@ -516,11 +518,10 @@ fun VoiceAssistantRoute(
                         }
                     }
                     Text(
-                        text = if (uiState.audioOutputRoute == AudioOutputRoute.SPEAKER) {
-                            "Output: Speaker · tap icon above to switch"
-                        } else {
-                            "Output: Earpiece · tap icon above to switch"
-                        },
+                        text = stringResource(
+                            if (uiState.audioOutputRoute == AudioOutputRoute.SPEAKER) R.string.saarthi_output_speaker
+                            else R.string.saarthi_output_earpiece
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.42f),
                         textAlign = TextAlign.Center,
@@ -551,7 +552,7 @@ fun VoiceAssistantRoute(
                             )
                             Spacer(Modifier.height(20.dp))
                             Text(
-                                "Call ended",
+                                stringResource(R.string.saarthi_call_ended),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -575,7 +576,7 @@ fun VoiceAssistantRoute(
                                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
                                     modifier = Modifier.height(48.dp)
                                 ) {
-                                    Text("Done", color = Color.White)
+                                    Text(stringResource(R.string.saarthi_call_done), color = Color.White)
                                 }
                                 Button(
                                     onClick = { requestMicAndRun(viewModel::startLiveCall) },
@@ -588,7 +589,7 @@ fun VoiceAssistantRoute(
                                 ) {
                                     Icon(Icons.Outlined.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Call again", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.saarthi_call_again), fontWeight = FontWeight.Bold)
                                 }
                             }
                             if (uiState.messages.isNotEmpty()) {
@@ -597,7 +598,7 @@ fun VoiceAssistantRoute(
                                     viewModel.dismissCallEndedSummary()
                                     viewModel.setSaarthiMode(SaarthiMode.CHAT)
                                 }) {
-                                    Text("View transcript", color = ElectricBlue400)
+                                    Text(stringResource(R.string.saarthi_view_transcript), color = Color(0xFFFF9933))
                                 }
                             }
                         }
@@ -617,16 +618,18 @@ fun VoiceAssistantRoute(
                                 val mins = uiState.callSeconds / 60
                                 val secs = uiState.callSeconds % 60
                                 Text(
-                                    if (!uiState.isCallActive) "Ready to talk"
+                                    if (!uiState.isCallActive) stringResource(R.string.saarthi_ready_to_talk)
                                     else "%02d:%02d · %s".format(
                                         mins,
                                         secs,
-                                        when (uiState.mode) {
-                                            VoiceSessionMode.LISTENING -> if (uiState.isSttStreamingConnected) "Live" else "Connecting…"
-                                            VoiceSessionMode.THINKING -> "Thinking"
-                                            VoiceSessionMode.SPEAKING -> "Speaking"
-                                            else -> "Ready"
-                                        }
+                                        stringResource(
+                                            when (uiState.mode) {
+                                                VoiceSessionMode.LISTENING -> if (uiState.isSttStreamingConnected) R.string.saarthi_status_live else R.string.saarthi_status_connecting
+                                                VoiceSessionMode.THINKING -> R.string.saarthi_status_thinking
+                                                VoiceSessionMode.SPEAKING -> R.string.saarthi_status_speaking
+                                                else -> R.string.saarthi_status_ready
+                                            }
+                                        )
                                     ),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (uiState.mode == VoiceSessionMode.SPEAKING) UmangSaffron400 else ElectricBlue400
@@ -683,7 +686,7 @@ fun VoiceAssistantRoute(
                                         border = BorderStroke(1.dp, UmangSaffron400.copy(alpha = 0.65f))
                                     ) {
                                         Text(
-                                            "Tap to interrupt",
+                                            stringResource(R.string.saarthi_tap_to_interrupt),
                                             color = UmangSaffron400,
                                             style = MaterialTheme.typography.labelLarge,
                                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
@@ -707,7 +710,7 @@ fun VoiceAssistantRoute(
                                         ) {
                                             Icon(Icons.Outlined.Call, contentDescription = null)
                                             Spacer(Modifier.width(8.dp))
-                                            Text("Start Live Call", fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.saarthi_start_live_call), fontWeight = FontWeight.Bold)
                                         }
                                     } else {
                                         FilledIconButton(
@@ -763,7 +766,10 @@ fun VoiceAssistantRoute(
 
                                 if (uiState.isCallActive) {
                                     Text(
-                                        text = if (uiState.audioOutputRoute == AudioOutputRoute.SPEAKER) "Speaker" else "Earpiece",
+                                        text = stringResource(
+                                            if (uiState.audioOutputRoute == AudioOutputRoute.SPEAKER) R.string.saarthi_speaker
+                                            else R.string.saarthi_earpiece
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White.copy(alpha = 0.7f)
                                     )
@@ -796,7 +802,7 @@ fun VoiceAssistantRoute(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Chat History",
+                        stringResource(R.string.saarthi_chat_history),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -807,13 +813,13 @@ fun VoiceAssistantRoute(
                     }) {
                         Icon(Icons.Outlined.AddComment, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF22C55E))
                         Spacer(Modifier.width(6.dp))
-                        Text("New chat", color = Color(0xFF22C55E), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.saarthi_new_chat), color = Color(0xFF22C55E), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
                 if (uiState.sessions.isEmpty()) {
                     Text(
-                        "Your past Saarthi conversations will appear here.",
+                        stringResource(R.string.saarthi_history_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.6f),
                         modifier = Modifier.padding(vertical = 20.dp)
@@ -844,7 +850,7 @@ fun VoiceAssistantRoute(
                                         maxLines = 1
                                     )
                                     Text(
-                                        "${sess.messageCount} messages · ${sess.languageCode}",
+                                        stringResource(R.string.saarthi_history_meta, sess.messageCount, sess.languageCode),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White.copy(alpha = 0.6f)
                                     )

@@ -258,7 +258,7 @@ export default function App() {
       setIsTranslating(false)
       return
     }
-    const cacheKey = `lm_ui_v4_${langCode}`
+    const cacheKey = `lm_ui_v5_${langCode}`
     const cached = localStorage.getItem(cacheKey)
     if (cached) {
       try {
@@ -769,13 +769,13 @@ export default function App() {
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-[20px] font-bold tracking-tight">Saarthi</span>
+                          <span className="text-[20px] font-bold tracking-tight">{t('saarthi_name')}</span>
                           <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-400">
-                            LIVE · 23 LANGS
+                            {t('saarthi_live_langs_badge')}
                           </span>
                         </div>
                         <p className="text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                          Tell me what you need — I’ll match schemes for you.
+                          {t('saarthi_hero_subtitle')}
                         </p>
                       </div>
                     </div>
@@ -791,7 +791,7 @@ export default function App() {
                         }}
                       >
                         <Sparkles className="h-4 w-4" />
-                        <span>Ask Saarthi</span>
+                        <span>{t('saarthi_ask_cta')}</span>
                       </button>
                       <button
                         type="button"
@@ -803,15 +803,15 @@ export default function App() {
                         }}
                       >
                         <AudioLines className="h-4 w-4" />
-                        <span>Live Call</span>
+                        <span>{t('saarthi_live_call_cta')}</span>
                       </button>
                     </div>
 
                     <div className="lm-no-scrollbar flex gap-2 overflow-x-auto">
                       {[
-                        ['Find my schemes', 'Help me discover government schemes based on my profile and needs'],
-                        ['Student grants', 'I am a student looking for education scholarships or support'],
-                        ['Health cover', 'Tell me about health insurance schemes for my family'],
+                        [t('saarthi_chip_find_schemes'), 'Help me discover government schemes based on my profile and needs'],
+                        [t('saarthi_chip_student_grants'), 'I am a student looking for education scholarships or support'],
+                        [t('saarthi_chip_health_cover'), 'Tell me about health insurance schemes for my family'],
                       ].map(([label, prompt]) => (
                         <button
                           key={label}
@@ -836,15 +836,15 @@ export default function App() {
                       accent: '#60A5FA',
                       bg: 'rgba(96,165,250,0.16)',
                       title: t('nav_discover'),
-                      subtitle: `${schemes.length} schemes`,
+                      subtitle: `${schemes.length} ${t('home_shortcut_schemes')}`,
                     },
                     {
                       tab: 'docs' as Tab,
                       icon: FileText,
                       accent: '#34D399',
                       bg: 'rgba(52,211,153,0.16)',
-                      title: 'Docs Vault',
-                      subtitle: 'Protected',
+                      title: t('home_shortcut_docs_vault'),
+                      subtitle: t('home_shortcut_protected'),
                     },
                     {
                       tab: 'apps' as Tab,
@@ -852,7 +852,7 @@ export default function App() {
                       accent: '#FB923C',
                       bg: 'rgba(251,146,60,0.16)',
                       title: t('nav_apps'),
-                      subtitle: 'Eligibility',
+                      subtitle: t('home_shortcut_eligibility'),
                     },
                   ].map((item) => {
                     const Icon = item.icon
