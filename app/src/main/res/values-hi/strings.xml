@@ -450,4 +450,7 @@
     <string name="home_shortcut_docs_vault">डॉक्यूमेंट वॉल्ट</string>
     <string name="home_shortcut_protected">सुरक्षित</string>
     <string name="home_shortcut_eligibility">पात्रता</string>
+    <string name="home_empty_category_title">इस श्रेणी में अभी कोई योजना नहीं है</string>
+    <string name="home_empty_category_desc">सभी उपलब्ध योजनाएँ देखें या अपनी ज़रूरत के अनुसार योजना खोजने के लिए सारथी से पूछें।</string>
+    <string name="home_empty_show_all">सभी योजनाएँ देखें</string>
 </resources>

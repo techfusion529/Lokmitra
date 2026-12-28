@@ -261,4 +261,7 @@ export const BASE_UI_STRINGS: Record<string, string> = {
   home_shortcut_docs_vault: 'Docs Vault',
   home_shortcut_protected: 'Protected',
   home_shortcut_eligibility: 'Eligibility',
+  home_empty_category_title: 'No schemes in this category yet',
+  home_empty_category_desc: 'Try viewing all available schemes or ask Saarthi to find benefits tailored to you.',
+  home_empty_show_all: 'Show All Schemes',
 }

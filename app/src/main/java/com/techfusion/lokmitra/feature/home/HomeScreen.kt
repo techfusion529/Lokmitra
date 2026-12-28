@@ -286,20 +286,22 @@ fun HomeRoute(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.padding(horizontal = 14.dp)
                                         ) {
                                             Icon(
                                                 Icons.Outlined.AutoAwesome,
                                                 contentDescription = null,
                                                 tint = Color.White,
-                                                modifier = Modifier.size(17.dp)
+                                                modifier = Modifier.size(16.dp)
                                             )
                                             Text(
                                                 stringResource(R.string.saarthi_ask_cta),
                                                 color = Color.White,
-                                                fontSize = 14.5.sp,
+                                                fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                maxLines = 1
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -325,20 +327,22 @@ fun HomeRoute(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.padding(horizontal = 14.dp)
                                         ) {
                                             Icon(
                                                 Icons.Outlined.GraphicEq,
                                                 contentDescription = null,
                                                 tint = Color.White,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(17.dp)
                                             )
                                             Text(
                                                 stringResource(R.string.saarthi_live_call_cta),
                                                 color = Color.White,
-                                                fontSize = 14.5.sp,
+                                                fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                maxLines = 1
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -468,14 +472,95 @@ fun HomeRoute(
                     }
 
                     item(key = "carousel") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(filteredSchemes.take(6), key = { it.id }) { scheme ->
-                                HomeSchemeCard(
-                                    scheme = scheme,
-                                    isBookmarked = scheme.id in uiState.bookmarkedSchemeIds,
-                                    onToggleBookmark = { viewModel.toggleBookmark(scheme.id) },
-                                    onClick = onOpenDiscover
-                                )
+                        if (filteredSchemes.isEmpty()) {
+                            val emptyShape = RoundedCornerShape(24.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .glassdropSurface(
+                                        shape = emptyShape,
+                                        isDark = isDark,
+                                        accentRim = Color(0xFFFF9933),
+                                        cornerRadiusDp = 24.dp
+                                    )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 26.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFFF9933).copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Explore,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFF9933),
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.home_empty_category_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.home_empty_category_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Surface(
+                                            onClick = { viewModel.selectCategory(null) },
+                                            shape = CircleShape,
+                                            color = Color(0xFFFF9933),
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.home_empty_show_all),
+                                                color = Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Surface(
+                                            onClick = { onOpenVoice("chat", null) },
+                                            shape = CircleShape,
+                                            color = Color(0xFF138808).copy(alpha = 0.22f),
+                                            border = BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.55f))
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.saarthi_ask_cta),
+                                                color = Color(0xFF34D399),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(filteredSchemes.take(6), key = { it.id }) { scheme ->
+                                    HomeSchemeCard(
+                                        scheme = scheme,
+                                        isBookmarked = scheme.id in uiState.bookmarkedSchemeIds,
+                                        onToggleBookmark = { viewModel.toggleBookmark(scheme.id) },
+                                        onClick = onOpenDiscover
+                                    )
+                                }
                             }
                         }
                     }

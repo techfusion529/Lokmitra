@@ -228,44 +228,56 @@ private fun CleanLoginStep(
                     )
                 }
 
-                Surface(
-                    onClick = onGoogleSignIn,
-                    enabled = !isBusy,
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (isDark) Color.White else Color(0xFF0F172A),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
-                        .shadow(12.dp, CircleShape)
+                        .shadow(14.dp, CircleShape, ambientColor = Color(0xFFFF9933).copy(alpha = 0.35f), spotColor = Color(0xFF138808).copy(alpha = 0.35f))
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFFEA580C), Color(0xFF1D4ED8), Color(0xFF138808))
+                            )
+                        )
+                        .clickable(enabled = !isBusy, onClick = onGoogleSignIn),
+                    contentAlignment = Alignment.Center
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp)
                     ) {
                         if (isBusy) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.2.dp,
-                                color = if (isDark) Color(0xFF0F172A) else Color.White
+                                color = Color.White
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 "Signing you in…",
-                                color = if (isDark) Color(0xFF0F172A) else Color.White,
+                                color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
                         } else {
-                            Image(
-                                painter = painterResource(R.drawable.ic_google_logo),
-                                contentDescription = "Google",
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.ic_google_logo),
+                                    contentDescription = "Google",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 "Continue with Google",
-                                color = if (isDark) Color(0xFF0F172A) else Color.White,
+                                color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )

@@ -23,8 +23,8 @@
 
   --lm-primary: #ff9933;
   --lm-on-primary: #ffffff;
-  --lm-primary-container: #43230c;
-  --lm-on-primary-container: #ffedd5;
+  --lm-primary-container: #163268;
+  --lm-on-primary-container: #dbeafe;
 
   --lm-secondary: #22c55e;
   --lm-secondary-container: #0d3b2a;
@@ -32,10 +32,10 @@
 
   --lm-verified-bg: #0d3b2a;
   --lm-verified-fg: #34d399;
-  --lm-pending-bg: #3e2d0f;
-  --lm-pending-fg: #fbbf24;
-  --lm-saffron-bg: #43230c;
-  --lm-saffron-fg: #fb923c;
+  --lm-pending-bg: #1e3a5f;
+  --lm-pending-fg: #fcd34d;
+  --lm-saffron-bg: rgba(255, 153, 51, 0.2);
+  --lm-saffron-fg: #ffb366;
   --lm-danger-bg: #42181e;
   --lm-danger-fg: #f87171;
   --lm-neutral-bg: #101d38;
@@ -48,8 +48,8 @@
 
   --lm-nav-bg: rgba(11, 20, 41, 0.94);
   --lm-nav-border: rgba(42, 66, 117, 0.5);
-  --lm-pill-bg: rgba(255, 255, 255, 0.12);
-  --lm-pill-border: rgba(255, 255, 255, 0.22);
+  --lm-pill-bg: rgba(255, 153, 51, 0.14);
+  --lm-pill-border: rgba(255, 153, 51, 0.42);
   --lm-sheet-bg: #0e1424;
   --lm-input-bg: rgba(11, 20, 41, 0.72);
   --lm-subsurface: rgba(16, 29, 56, 0.52);

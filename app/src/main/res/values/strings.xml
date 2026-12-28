@@ -466,4 +466,7 @@
     <string name="home_shortcut_docs_vault">Docs Vault</string>
     <string name="home_shortcut_protected">Protected</string>
     <string name="home_shortcut_eligibility">Eligibility</string>
+    <string name="home_empty_category_title">No schemes in this category yet</string>
+    <string name="home_empty_category_desc">Try viewing all available schemes or ask Saarthi to find benefits tailored to you.</string>
+    <string name="home_empty_show_all">Show All Schemes</string>
 </resources>
