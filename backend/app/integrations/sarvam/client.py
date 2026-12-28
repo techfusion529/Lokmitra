@@ -123,8 +123,19 @@ class SarvamClient:
                 error_code="sarvam_auth_failed",
             )
         if response.status_code >= 400:
+            detail_msg = ""
+            try:
+                err_json = response.json()
+                if isinstance(err_json, dict):
+                    err_obj = err_json.get("error")
+                    if isinstance(err_obj, dict) and err_obj.get("message"):
+                        detail_msg = f" ({str(err_obj['message'])[:200]})"
+                    elif err_json.get("message"):
+                        detail_msg = f" ({str(err_json['message'])[:200]})"
+            except Exception:
+                detail_msg = ""
             raise SarvamUpstreamError(
-                message=f"Sarvam AI endpoint {path} returned HTTP {response.status_code}.",
+                message=f"Sarvam AI endpoint {path} returned HTTP {response.status_code}{detail_msg}.",
                 status_code=502 if response.status_code >= 500 else response.status_code,
             )
         try:

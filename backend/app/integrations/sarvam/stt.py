@@ -45,9 +45,16 @@ class SarvamSttService:
         if language_code and language_code.strip().lower() not in {"", "auto", "unknown"}:
             data["language_code"] = to_bcp47(language_code)
 
+        clean_content_type = (content_type or "audio/wav").split(";", 1)[0].strip().lower() or "audio/wav"
+        clean_filename = filename or "audio.wav"
+        if clean_content_type in {"audio/wave", "audio/x-wav"}:
+            clean_content_type = "audio/wav"
+        elif clean_content_type == "video/webm":
+            clean_content_type = "audio/webm"
+
         body = await self._client.post_multipart(
             path="/speech-to-text",
-            files={"file": (filename or "audio.wav", audio_bytes, content_type or "audio/wav")},
+            files={"file": (clean_filename, audio_bytes, clean_content_type)},
             data=data,
         )
         transcript = str(body.get("transcript") or body.get("text") or "").strip()
