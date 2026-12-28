@@ -766,10 +766,10 @@ export function VoiceAssistantOverlay({
 
   const glowGradient =
     callState === 'speaking'
-      ? 'linear-gradient(to top, rgba(251,146,60,0.48) 0%, rgba(139,92,246,0.26) 45%, rgba(59,130,246,0.08) 78%, transparent 100%)'
+      ? 'linear-gradient(to top, rgba(255,153,51,0.44) 0%, rgba(255,255,255,0.16) 46%, rgba(34,197,94,0.16) 80%, transparent 100%)'
       : callState === 'listening'
-      ? 'linear-gradient(to top, rgba(59,130,246,0.52) 0%, rgba(52,211,153,0.26) 45%, rgba(139,92,246,0.08) 78%, transparent 100%)'
-      : 'linear-gradient(to top, rgba(139,92,246,0.42) 0%, rgba(96,165,250,0.2) 50%, transparent 100%)'
+      ? 'linear-gradient(to top, rgba(34,197,94,0.44) 0%, rgba(29,78,216,0.22) 46%, rgba(255,153,51,0.14) 80%, transparent 100%)'
+      : 'linear-gradient(to top, rgba(29,78,216,0.36) 0%, rgba(255,255,255,0.12) 52%, transparent 100%)'
 
   return (
     <div
@@ -789,12 +789,9 @@ export function VoiceAssistantOverlay({
           }}
         >
           <div
-            className="absolute inset-x-0 bottom-0 h-[3px]"
+            className="absolute inset-x-0 bottom-0 h-[4px]"
             style={{
-              background:
-                callState === 'speaking'
-                  ? 'linear-gradient(90deg, #8B5CF6, #FB923C, #3B82F6)'
-                  : 'linear-gradient(90deg, #34D399, #3B82F6, #8B5CF6)',
+              background: 'linear-gradient(90deg, #FF9933 0%, #FFFFFF 50%, #22C55E 100%)',
             }}
           />
         </div>
@@ -868,14 +865,11 @@ export function VoiceAssistantOverlay({
               {messages.length === 0 && !streaming && (
                 <div className="mx-auto flex h-full max-w-lg flex-col items-center justify-center space-y-6 text-center">
                   <div className="space-y-2">
-                    <div
-                      className="mx-auto flex h-12 w-12 items-center justify-center rounded-full"
-                      style={{
-                        background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 55%, #FB923C 100%)',
-                      }}
-                    >
-                      <Sparkles className="h-6 w-6 text-white" />
-                    </div>
+                    <img
+                      src="/assets/saarthi_avatar.png"
+                      alt="Saarthi"
+                      className="mx-auto h-18 w-18 rounded-full object-cover shadow-lg"
+                    />
                     <h2 className="text-2xl font-semibold tracking-tight text-white">
                       Hello{firstName ? `, ${firstName}` : ''}
                     </h2>
@@ -906,14 +900,11 @@ export function VoiceAssistantOverlay({
                     </div>
                   ) : (
                     <div className="flex w-full items-start gap-3">
-                      <div
-                        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
-                        style={{
-                          background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 60%, #FB923C 100%)',
-                        }}
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-white" />
-                      </div>
+                      <img
+                        src="/assets/saarthi_avatar.png"
+                        alt="Saarthi"
+                        className="mt-0.5 h-8 w-8 shrink-0 rounded-full object-cover"
+                      />
                       <div className="min-w-0 flex-1 space-y-1">
                         <p className="whitespace-pre-wrap text-[15px] leading-[1.68] text-slate-100">
                           {m.text}
@@ -963,14 +954,11 @@ export function VoiceAssistantOverlay({
 
               {(streaming || streamingA2ui) && (
                 <div className="flex w-full items-start gap-3">
-                  <div
-                    className="mt-0.5 flex h-7 w-7 shrink-0 animate-pulse items-center justify-center rounded-full"
-                    style={{
-                      background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 60%, #FB923C 100%)',
-                    }}
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-white" />
-                  </div>
+                  <img
+                    src="/assets/saarthi_avatar.png"
+                    alt="Saarthi"
+                    className="mt-0.5 h-8 w-8 shrink-0 animate-pulse rounded-full object-cover"
+                  />
                   <div className="min-w-0 flex-1 space-y-1">
                     {streaming && (
                       <p className="whitespace-pre-wrap text-[15px] leading-[1.68] text-slate-100">{streaming}</p>
@@ -1043,12 +1031,11 @@ export function VoiceAssistantOverlay({
         ) : callEndedSummary ? (
           /* Calm post-call screen — never dumps into raw chat */
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-            <div
-              className="flex h-18 w-18 items-center justify-center rounded-full shadow-lg"
-              style={{ background: 'linear-gradient(135deg, #60A5FA, #A78BFA)' }}
-            >
-              <Sparkles className="h-8 w-8 text-[#060C1A]" />
-            </div>
+            <img
+              src="/assets/saarthi_avatar.png"
+              alt="Saarthi"
+              className="h-20 w-20 rounded-full object-cover shadow-lg"
+            />
             <h2 className="mt-5 text-2xl font-bold text-white">Call ended</h2>
             <p className="mt-1.5 text-sm text-slate-400">
               {formatCallTime(callEndedSummary.durationSeconds)} · {callEndedSummary.turns}{' '}

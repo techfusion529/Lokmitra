@@ -778,23 +778,15 @@ export default function App() {
                   </div>
                 </header>
 
-                {/* Modern Liquid Glassdrop Saarthi Hero Card */}
-                <div
-                  className="lm-card rounded-[28px] p-5"
-                  style={{
-                    borderColor: 'rgba(167,139,250,0.42)',
-                  }}
-                >
-                  <div className="flex flex-col gap-4">
+                {/* Modern Liquid Glassdrop Saarthi Hero Card (Indian Tricolor) */}
+                <div className="lm-card rounded-[28px] p-5">
+                  <div className="relative z-10 flex flex-col gap-4">
                     <div className="flex items-center gap-3.5">
-                      <div
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white shadow-lg"
-                        style={{
-                          background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 55%, #FB923C 100%)',
-                        }}
-                      >
-                        <Sparkles className="h-5 w-5" />
-                      </div>
+                      <img
+                        src="/assets/saarthi_avatar.png"
+                        alt="Saarthi"
+                        className="h-14 w-14 shrink-0 rounded-full object-cover shadow-md"
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-[20px] font-bold tracking-tight">Saarthi</span>
@@ -814,8 +806,8 @@ export default function App() {
                         onClick={() => openSaarthi('chat', null)}
                         className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white shadow-lg transition hover:opacity-95 cursor-pointer"
                         style={{
-                          background: 'linear-gradient(90deg, #2563EB 0%, #4F46E5 52%, #7C3AED 100%)',
-                          boxShadow: '0 8px 24px rgba(79,70,229,0.38)',
+                          background: 'linear-gradient(90deg, #EA580C 0%, #FF9933 100%)',
+                          boxShadow: '0 8px 24px rgba(255,153,51,0.34)',
                         }}
                       >
                         <Sparkles className="h-4 w-4" />
@@ -826,8 +818,8 @@ export default function App() {
                         onClick={() => openSaarthi('call', null)}
                         className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white shadow-lg transition hover:opacity-95 cursor-pointer"
                         style={{
-                          background: 'linear-gradient(90deg, #F97316 0%, #FB7185 52%, #EA580C 100%)',
-                          boxShadow: '0 8px 24px rgba(249,115,22,0.36)',
+                          background: 'linear-gradient(90deg, #138808 0%, #22C55E 100%)',
+                          boxShadow: '0 8px 24px rgba(19,136,8,0.34)',
                         }}
                       >
                         <AudioLines className="h-4 w-4" />

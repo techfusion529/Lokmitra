@@ -24,9 +24,13 @@ enum class VoiceSessionMode {
     SPEAKING
 }
 
+private val Saffron = Color(0xFFFF9933)
+private val AshokaBlue = Color(0xFF1D4ED8)
+private val IndiaGreen = Color(0xFF138808)
+private val IndiaGreenBright = Color(0xFF22C55E)
+
 /**
- * Calm, modern bottom-to-top ambient light glow for Saarthi Live Call.
- * Replaces wavy ribbons with luminous vertical radiance rising from the bottom edge.
+ * Calm Indian tricolor bottom-to-top ambient light glow for Saarthi Live Call.
  */
 @Composable
 fun BottomToTopGlow(
@@ -65,27 +69,11 @@ fun BottomToTopGlow(
         label = "glow_height"
     )
 
-    val (primary, secondary, accent) = when (mode) {
-        VoiceSessionMode.SPEAKING -> Triple(
-            Color(0xFFFB923C),
-            Color(0xFF8B5CF6),
-            Color(0xFF3B82F6)
-        )
-        VoiceSessionMode.LISTENING -> Triple(
-            Color(0xFF3B82F6),
-            Color(0xFF34D399),
-            Color(0xFF8B5CF6)
-        )
-        VoiceSessionMode.THINKING -> Triple(
-            Color(0xFF8B5CF6),
-            Color(0xFF60A5FA),
-            Color(0xFF3B82F6)
-        )
-        VoiceSessionMode.IDLE -> Triple(
-            Color(0xFF3B82F6),
-            Color(0xFF6366F1),
-            Color(0xFF1E293B)
-        )
+    val (leftColor, centerColor, rightColor) = when (mode) {
+        VoiceSessionMode.SPEAKING -> Triple(Saffron, Color.White, IndiaGreenBright)
+        VoiceSessionMode.LISTENING -> Triple(IndiaGreenBright, AshokaBlue, Saffron)
+        VoiceSessionMode.THINKING -> Triple(AshokaBlue, Color.White, IndiaGreen)
+        VoiceSessionMode.IDLE -> Triple(Saffron, AshokaBlue, IndiaGreen)
     }
 
     Canvas(modifier = modifier) {
@@ -93,57 +81,55 @@ fun BottomToTopGlow(
         val h = size.height
         val topY = h * (1f - smoothHeight)
 
-        // Base full-width vertical bottom-to-top atmospheric wash
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
                     Color.Transparent,
-                    accent.copy(alpha = 0.09f),
-                    secondary.copy(alpha = 0.24f),
-                    primary.copy(alpha = 0.46f)
+                    AshokaBlue.copy(alpha = 0.09f),
+                    rightColor.copy(alpha = 0.22f),
+                    leftColor.copy(alpha = 0.40f)
                 ),
                 startY = topY,
                 endY = h
             )
         )
 
-        // Focused rising core light columns for rich depth
         val drift = (breath - 0.5f) * w * 0.14f
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(primary.copy(alpha = 0.52f), Color.Transparent),
-                center = Offset(w * 0.5f + drift, h * 1.02f),
-                radius = h * (smoothHeight * 0.92f)
+                colors = listOf(leftColor.copy(alpha = 0.44f), Color.Transparent),
+                center = Offset(w * 0.20f + drift, h * 1.02f),
+                radius = h * (smoothHeight * 0.78f)
             ),
-            radius = h * (smoothHeight * 0.92f),
-            center = Offset(w * 0.5f + drift, h * 1.02f)
+            radius = h * (smoothHeight * 0.78f),
+            center = Offset(w * 0.20f + drift, h * 1.02f)
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(secondary.copy(alpha = 0.36f), Color.Transparent),
-                center = Offset(w * 0.22f - drift * 0.5f, h * 1.04f),
+                colors = listOf(centerColor.copy(alpha = 0.26f), Color.Transparent),
+                center = Offset(w * 0.50f, h * 1.02f),
                 radius = h * (smoothHeight * 0.72f)
             ),
             radius = h * (smoothHeight * 0.72f),
-            center = Offset(w * 0.22f - drift * 0.5f, h * 1.04f)
+            center = Offset(w * 0.50f, h * 1.02f)
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(accent.copy(alpha = 0.32f), Color.Transparent),
-                center = Offset(w * 0.80f - drift * 0.4f, h * 1.04f),
-                radius = h * (smoothHeight * 0.68f)
+                colors = listOf(rightColor.copy(alpha = 0.44f), Color.Transparent),
+                center = Offset(w * 0.82f - drift, h * 1.02f),
+                radius = h * (smoothHeight * 0.78f)
             ),
-            radius = h * (smoothHeight * 0.68f),
-            center = Offset(w * 0.80f - drift * 0.4f, h * 1.04f)
+            radius = h * (smoothHeight * 0.78f),
+            center = Offset(w * 0.82f - drift, h * 1.02f)
         )
 
-        // Luminous bottom edge horizon bar
+        // Luminous Indian tricolor bottom edge bar
         drawRect(
             brush = Brush.horizontalGradient(
-                colors = listOf(secondary.copy(alpha = 0.45f), primary.copy(alpha = 0.95f), accent.copy(alpha = 0.55f))
+                colors = listOf(Saffron, Color.White, IndiaGreenBright)
             ),
-            topLeft = Offset(0f, h - 5f),
-            size = androidx.compose.ui.geometry.Size(w, 5f)
+            topLeft = Offset(0f, h - 6f),
+            size = androidx.compose.ui.geometry.Size(w, 6f)
         )
     }
 }

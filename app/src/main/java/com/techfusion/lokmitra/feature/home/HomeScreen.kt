@@ -1,7 +1,10 @@
 package com.techfusion.lokmitra.feature.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -195,13 +198,13 @@ fun HomeRoute(
                                 .shadow(
                                     elevation = if (isDark) 20.dp else 10.dp,
                                     shape = heroShape,
-                                    ambientColor = Color(0xFF3B82F6).copy(alpha = 0.28f),
-                                    spotColor = Color(0xFF8B5CF6).copy(alpha = 0.30f)
+                                    ambientColor = Color(0xFFFF9933).copy(alpha = 0.24f),
+                                    spotColor = Color(0xFF138808).copy(alpha = 0.26f)
                                 )
                                 .glassdropSurface(
                                     shape = heroShape,
                                     isDark = isDark,
-                                    accentRim = Color(0xFFA78BFA),
+                                    accentRim = Color(0xFFFF9933),
                                     cornerRadiusDp = 28.dp,
                                     borderWidth = 1.2.dp
                                 )
@@ -216,36 +219,14 @@ fun HomeRoute(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    Box(
+                                    Image(
+                                        painter = painterResource(id = R.drawable.saarthi_avatar),
+                                        contentDescription = "Saarthi",
+                                        contentScale = ContentScale.Crop,
                                         modifier = Modifier
-                                            .size(50.dp)
-                                            .background(
-                                                Brush.radialGradient(
-                                                    listOf(Color(0xFF8B5CF6).copy(alpha = 0.35f), Color.Transparent)
-                                                ),
-                                                CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    Brush.linearGradient(
-                                                        listOf(Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFFFB923C))
-                                                    )
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.AutoAwesome,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                    )
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -279,7 +260,7 @@ fun HomeRoute(
                                     }
                                 }
 
-                                // Vibrant Gradient Dual Pill CTAs
+                                // Indian Tricolor Gradient Dual Pill CTAs
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -291,13 +272,13 @@ fun HomeRoute(
                                             .shadow(
                                                 elevation = 10.dp,
                                                 shape = CircleShape,
-                                                ambientColor = Color(0xFF4F46E5).copy(alpha = 0.45f),
-                                                spotColor = Color(0xFF7C3AED).copy(alpha = 0.45f)
+                                                ambientColor = Color(0xFFFF9933).copy(alpha = 0.38f),
+                                                spotColor = Color(0xFFEA580C).copy(alpha = 0.42f)
                                             )
                                             .clip(CircleShape)
                                             .background(
                                                 Brush.horizontalGradient(
-                                                    listOf(Color(0xFF2563EB), Color(0xFF4F46E5), Color(0xFF7C3AED))
+                                                    listOf(Color(0xFFEA580C), Color(0xFFFF9933))
                                                 )
                                             )
                                             .clickable { onOpenVoice("chat", null) },
@@ -330,13 +311,13 @@ fun HomeRoute(
                                             .shadow(
                                                 elevation = 10.dp,
                                                 shape = CircleShape,
-                                                ambientColor = Color(0xFFF97316).copy(alpha = 0.45f),
-                                                spotColor = Color(0xFFEA580C).copy(alpha = 0.45f)
+                                                ambientColor = Color(0xFF138808).copy(alpha = 0.38f),
+                                                spotColor = Color(0xFF16A34A).copy(alpha = 0.42f)
                                             )
                                             .clip(CircleShape)
                                             .background(
                                                 Brush.horizontalGradient(
-                                                    listOf(Color(0xFFF97316), Color(0xFFFB7185), Color(0xFFEA580C))
+                                                    listOf(Color(0xFF138808), Color(0xFF22C55E))
                                                 )
                                             )
                                             .clickable { onOpenVoice("call", null) },

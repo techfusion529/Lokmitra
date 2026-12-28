@@ -12,7 +12,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.techfusion.lokmitra.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -247,7 +252,7 @@ fun VoiceAssistantRoute(
                                         text = "Hello, I’m Saarthi",
                                         style = MaterialTheme.typography.displaySmall.copy(
                                             brush = Brush.horizontalGradient(
-                                                listOf(ElectricBlue400, Color(0xFFA78BFA), UmangSaffron400)
+                                                listOf(Color(0xFFFF9933), Color.White, Color(0xFF22C55E))
                                             )
                                         ),
                                         fontWeight = FontWeight.Bold
@@ -299,25 +304,15 @@ fun VoiceAssistantRoute(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.Top
                                 ) {
-                                    Box(
+                                    Image(
+                                        painter = painterResource(id = R.drawable.saarthi_avatar),
+                                        contentDescription = "Saarthi",
+                                        contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .padding(top = 2.dp)
-                                            .size(26.dp)
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(ElectricBlue400, Color(0xFFA78BFA), UmangSaffron400)
-                                                ),
-                                                CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = Color(0xFF060C1A),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
+                                            .size(30.dp)
+                                            .clip(CircleShape)
+                                    )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             msg.text,
@@ -385,23 +380,15 @@ fun VoiceAssistantRoute(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.Top
                                 ) {
-                                    Box(
+                                    Image(
+                                        painter = painterResource(id = R.drawable.saarthi_avatar),
+                                        contentDescription = "Saarthi",
+                                        contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .padding(top = 2.dp)
-                                            .size(26.dp)
-                                            .background(
-                                                Brush.linearGradient(listOf(ElectricBlue400, Color(0xFFA78BFA))),
-                                                CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = Color(0xFF060C1A),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
+                                            .size(30.dp)
+                                            .clip(CircleShape)
+                                    )
                                     Column(modifier = Modifier.weight(1f)) {
                                         if (uiState.streamingReply.isNotEmpty()) {
                                             Text(
@@ -524,22 +511,14 @@ fun VoiceAssistantRoute(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Box(
+                            Image(
+                                painter = painterResource(id = R.drawable.saarthi_avatar),
+                                contentDescription = "Saarthi",
+                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(72.dp)
-                                    .background(
-                                        Brush.linearGradient(listOf(ElectricBlue400, Color(0xFFA78BFA))),
-                                        CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = Color(0xFF060C1A),
-                                    modifier = Modifier.size(34.dp)
-                                )
-                            }
+                                    .size(84.dp)
+                                    .clip(CircleShape)
+                            )
                             Spacer(Modifier.height(20.dp))
                             Text(
                                 "Call ended",
