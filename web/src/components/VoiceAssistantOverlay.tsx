@@ -187,7 +187,19 @@ export function VoiceAssistantOverlay({
 
   useEffect(() => {
     loadSessions()
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
   }, [])
+
+  const displayFirstName = (firstName || '')
+    .trim()
+    .split(/\s+/)[0]
+    ?.replace(/[._-]+/g, ' ')
+    ?.toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase()) || ''
 
   const openSession = async (sid: string) => {
     try {
@@ -836,12 +848,12 @@ export function VoiceAssistantOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden"
+      className="lm-ambient-canvas fixed inset-0 z-50 flex flex-col overflow-hidden"
       style={{
-        background: 'linear-gradient(180deg, #060C1A 0%, #0A1326 52%, #060C1A 100%)',
-        color: '#F1F5F9',
+        color: 'var(--lm-on-surface)',
       }}
     >
+      <div className="lm-ambient-orbs" />
       {/* Bottom-to-top ambient glow ONLY in Live Call mode (NO wavy ribbons) */}
       {activeMode === 'call' && !callEndedSummary && (
         <div
@@ -860,8 +872,10 @@ export function VoiceAssistantOverlay({
         </div>
       )}
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-3xl flex-col px-4 py-3 sm:px-6 sm:py-4">
-        <header className="flex flex-wrap items-center justify-between gap-2 pb-2">
+      <div className="relative z-10 flex h-full w-full flex-col">
+        <header
+          className="mx-auto flex w-full max-w-[960px] flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4"
+        >
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -869,14 +883,19 @@ export function VoiceAssistantOverlay({
                 endLiveCall(false)
                 onClose()
               }}
-              className="rounded-full p-2 text-slate-200 hover:bg-white/10 cursor-pointer"
+              className="rounded-full p-2 transition hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+              style={{ color: 'var(--lm-on-surface)' }}
               aria-label="Back"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#60A5FA]" />
-              <span className="text-base font-bold tracking-tight">
+              <img
+                src="/assets/saarthi_avatar.png"
+                alt="Saarthi"
+                className="h-7 w-7 rounded-full object-cover"
+              />
+              <span className="text-base font-bold tracking-tight" style={{ color: 'var(--lm-on-surface)' }}>
                 {activeMode === 'call' ? 'Saarthi Live' : 'Saarthi'}
               </span>
             </div>
@@ -892,7 +911,8 @@ export function VoiceAssistantOverlay({
                     setShowHistory((v) => !v)
                   }}
                   title="Chat history"
-                  className="rounded-full p-2 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+                  className="rounded-full p-2 transition hover:opacity-80 cursor-pointer"
+                  style={{ color: 'var(--lm-on-surface-variant)' }}
                 >
                   <History className="h-4.5 w-4.5" />
                 </button>
@@ -900,19 +920,28 @@ export function VoiceAssistantOverlay({
                   type="button"
                   onClick={startNewSession}
                   title="New chat"
-                  className="rounded-full p-2 text-[#22C55E] hover:bg-white/10 cursor-pointer"
+                  className="rounded-full p-2 text-[#16A34A] transition hover:opacity-80 cursor-pointer"
                 >
                   <MessageSquarePlus className="h-4.5 w-4.5" />
                 </button>
               </>
             )}
-            <div className="flex rounded-full bg-white/[0.06] p-0.5 text-xs font-medium">
+            <div
+              className="flex rounded-full p-0.5 text-xs font-medium"
+              style={{
+                background: 'var(--lm-subsurface)',
+                border: '1px solid var(--lm-outline-variant)',
+              }}
+            >
               <button
                 type="button"
                 onClick={() => switchMode('chat')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
-                  activeMode === 'chat' ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'
-                }`}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer"
+                style={
+                  activeMode === 'chat'
+                    ? { background: '#FF9933', color: '#FFFFFF', fontWeight: 600 }
+                    : { color: 'var(--lm-on-surface-variant)' }
+                }
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span>Chat</span>
@@ -920,9 +949,12 @@ export function VoiceAssistantOverlay({
               <button
                 type="button"
                 onClick={() => switchMode('call')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
-                  activeMode === 'call' ? 'bg-[#FB923C]/90 text-[#060C1A] font-semibold' : 'text-slate-400 hover:text-white'
-                }`}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer"
+                style={
+                  activeMode === 'call'
+                    ? { background: '#138808', color: '#FFFFFF', fontWeight: 600 }
+                    : { color: 'var(--lm-on-surface-variant)' }
+                }
               >
                 <Phone className="h-3.5 w-3.5" />
                 <span>Live Call</span>
@@ -933,44 +965,56 @@ export function VoiceAssistantOverlay({
         </header>
 
         {showHistory && activeMode === 'chat' && (
-          <div className="mb-3 max-h-60 overflow-y-auto rounded-2xl border border-white/15 bg-[#0C162B]/95 p-3 shadow-2xl">
+          <div
+            className="mx-auto mb-3 max-h-60 w-[calc(100%-2rem)] max-w-[920px] overflow-y-auto rounded-2xl p-3 shadow-2xl lm-no-scrollbar"
+            style={{
+              background: 'var(--lm-sheet-bg)',
+              border: '1px solid var(--lm-outline)',
+            }}
+          >
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-bold text-white">Saved Conversations</span>
+              <span className="text-xs font-bold" style={{ color: 'var(--lm-on-surface)' }}>
+                Saved Conversations
+              </span>
               <button
                 type="button"
                 onClick={() => setShowHistory(false)}
-                className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
+                className="text-[11px] hover:opacity-80 cursor-pointer"
+                style={{ color: 'var(--lm-on-surface-muted)' }}
               >
                 Close
               </button>
             </div>
             {sessions.length === 0 ? (
-              <p className="py-3 text-center text-xs text-slate-400">No saved conversations yet.</p>
+              <p className="py-3 text-center text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                No saved conversations yet.
+              </p>
             ) : (
               <div className="space-y-1.5">
                 {sessions.map((s) => (
                   <div
                     key={s.id}
                     className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
-                      s.id === activeSessionId
-                        ? 'border border-[#FF9933]/50 bg-[#FF9933]/15'
-                        : 'bg-white/[0.04] hover:bg-white/[0.08]'
+                      s.id === activeSessionId ? 'border border-[#FF9933]/60 bg-[#FF9933]/15' : ''
                     }`}
+                    style={s.id === activeSessionId ? undefined : { background: 'var(--lm-subsurface)' }}
                   >
                     <button
                       type="button"
                       onClick={() => openSession(s.id)}
                       className="min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      <div className="truncate font-semibold text-white">{s.title}</div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="truncate font-semibold" style={{ color: 'var(--lm-on-surface)' }}>
+                        {s.title}
+                      </div>
+                      <div className="text-[10px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
                         {s.message_count} messages · {s.language_code}
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => deleteSession(s.id)}
-                      className="rounded-full p-1 text-red-400 hover:bg-white/10 cursor-pointer"
+                      className="rounded-full p-1 text-red-400 hover:opacity-80 cursor-pointer"
                       aria-label="Delete conversation"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -983,7 +1027,7 @@ export function VoiceAssistantOverlay({
         )}
 
         {lastPrism && activeMode === 'chat' && (
-          <div className="mb-1 flex flex-wrap gap-2">
+          <div className="mx-auto mb-1 flex w-full max-w-[920px] flex-wrap gap-2 px-4 sm:px-6">
             <StatusBadge
               text={`${lastPrism.intent.replace(/_/g, ' ')} · ${Math.round(lastPrism.confidence * 100)}%`}
               tone="primary"
@@ -992,24 +1036,37 @@ export function VoiceAssistantOverlay({
         )}
 
         {error && (
-          <div className="mb-2 rounded-xl bg-[#42181E]/90 px-3.5 py-2 text-xs text-[#F87171]">{error}</div>
+          <div className="mx-auto mb-2 w-[calc(100%-2rem)] max-w-[920px] rounded-xl bg-[#42181E]/90 px-3.5 py-2 text-xs text-[#F87171]">
+            {error}
+          </div>
         )}
 
         {activeMode === 'chat' ? (
           <>
-            <div className="mt-1 flex-1 space-y-6 overflow-y-auto px-1 pb-4">
+            <div className="lm-no-scrollbar mt-1 w-full flex-1 overflow-y-auto px-4 pb-4 sm:px-6">
+              <div className="mx-auto flex min-h-full w-full max-w-[920px] flex-col space-y-6">
               {messages.length === 0 && !streaming && (
-                <div className="mx-auto flex h-full max-w-lg flex-col items-center justify-center space-y-6 text-center">
-                  <div className="space-y-2">
+                <div className="mx-auto my-auto flex max-w-xl flex-col items-center justify-center space-y-5 py-8 text-center">
+                  <div className="space-y-2.5">
                     <img
                       src="/assets/saarthi_avatar.png"
                       alt="Saarthi"
-                      className="mx-auto h-18 w-18 rounded-full object-cover shadow-lg"
+                      className="mx-auto h-20 w-20 rounded-full object-cover shadow-xl"
                     />
-                    <h2 className="text-2xl font-semibold tracking-tight text-white">
-                      Hello{firstName ? `, ${firstName}` : ''}
+                    <h2 className="text-3xl font-bold tracking-tight" style={{ color: 'var(--lm-on-surface)' }}>
+                      Hi{displayFirstName ? `, ${displayFirstName}` : ''}
                     </h2>
-                    <p className="text-sm text-slate-400">
+                    <p
+                      className="text-xl font-bold"
+                      style={{
+                        background: 'linear-gradient(90deg, #FF9933 0%, #3B82F6 50%, #22C55E 100%)',
+                        WebkitBackgroundClip: 'text',
+                        WebkitTextFillColor: 'transparent',
+                      }}
+                    >
+                      I’m Saarthi
+                    </p>
+                    <p className="text-sm" style={{ color: 'var(--lm-on-surface-muted)' }}>
                       How can I help with schemes, documents, or eligibility today?
                     </p>
                   </div>
@@ -1019,7 +1076,12 @@ export function VoiceAssistantOverlay({
                         key={prompt}
                         type="button"
                         onClick={() => runTurn(prompt, 'chat')}
-                        className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.09] cursor-pointer"
+                        className="rounded-full px-4 py-2 text-xs font-medium transition hover:opacity-85 cursor-pointer"
+                        style={{
+                          background: 'var(--lm-subsurface)',
+                          border: '1px solid var(--lm-outline-variant)',
+                          color: 'var(--lm-on-surface)',
+                        }}
                       >
                         {prompt}
                       </button>
@@ -1031,7 +1093,13 @@ export function VoiceAssistantOverlay({
               {messages.map((m, idx) => (
                 <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {m.role === 'user' ? (
-                    <div className="max-w-[82%] rounded-[22px] bg-[#1E2E4E] px-4 py-2.5 text-[14.5px] leading-relaxed text-slate-100">
+                    <div
+                      className="max-w-[82%] rounded-[22px] px-4 py-2.5 text-[14.5px] leading-relaxed"
+                      style={{
+                        background: 'var(--lm-primary-container)',
+                        color: 'var(--lm-on-primary-container)',
+                      }}
+                    >
                       {m.text}
                     </div>
                   ) : (
@@ -1042,18 +1110,24 @@ export function VoiceAssistantOverlay({
                         className="mt-0.5 h-8 w-8 shrink-0 rounded-full object-cover"
                       />
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="whitespace-pre-wrap text-[15px] leading-[1.68] text-slate-100">
+                        <p
+                          className="whitespace-pre-wrap text-[15px] leading-[1.68]"
+                          style={{ color: 'var(--lm-on-surface)' }}
+                        >
                           {m.text}
                         </p>
                         {m.a2ui && (
                           <A2UIRenderer surface={m.a2ui} onSuggestionClick={(q) => runTurn(q, 'chat')} />
                         )}
-                        <div className="flex items-center gap-1 pt-1.5 text-slate-400">
+                        <div
+                          className="flex flex-wrap items-center gap-1 pt-1.5"
+                          style={{ color: 'var(--lm-on-surface-muted)' }}
+                        >
                           <button
                             type="button"
                             onClick={() => handleCopy(m)}
                             title="Copy"
-                            className="rounded-full p-1.5 transition hover:bg-white/10 hover:text-white cursor-pointer"
+                            className="rounded-full p-1.5 transition hover:opacity-80 cursor-pointer"
                           >
                             {copiedId === m.id ? <Check className="h-4 w-4 text-[#34D399]" /> : <Copy className="h-4 w-4" />}
                           </button>
@@ -1061,7 +1135,7 @@ export function VoiceAssistantOverlay({
                             type="button"
                             onClick={() => handleSpeakMsg(m)}
                             title={playingMsgId === m.id ? 'Stop' : 'Listen'}
-                            className="rounded-full p-1.5 transition hover:bg-white/10 hover:text-white cursor-pointer"
+                            className="rounded-full p-1.5 transition hover:opacity-80 cursor-pointer"
                           >
                             {playingMsgId === m.id ? (
                               <VolumeX className="h-4 w-4 text-[#FB923C]" />
@@ -1076,10 +1150,18 @@ export function VoiceAssistantOverlay({
                                 runTurn(m.sourceUtterance!, 'chat', m.languageCode, { replaceLastAssistant: true })
                               }
                               title="Retry"
-                              className="rounded-full p-1.5 transition hover:bg-white/10 hover:text-white cursor-pointer"
+                              className="rounded-full p-1.5 transition hover:opacity-80 cursor-pointer"
                             >
                               <RotateCcw className="h-4 w-4" />
                             </button>
+                          )}
+                          {m.modelTag && (
+                            <span
+                              className="ml-1.5 text-[10px] font-medium opacity-70"
+                              style={{ color: 'var(--lm-on-surface-muted)' }}
+                            >
+                              {m.modelTag}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -1097,7 +1179,9 @@ export function VoiceAssistantOverlay({
                   />
                   <div className="min-w-0 flex-1 space-y-1">
                     {streaming && (
-                      <p className="whitespace-pre-wrap text-[15px] leading-[1.68] text-slate-100">{streaming}</p>
+                      <p className="whitespace-pre-wrap text-[15px] leading-[1.68]" style={{ color: 'var(--lm-on-surface)' }}>
+                        {streaming}
+                      </p>
                     )}
                     {streamingA2ui && (
                       <A2UIRenderer surface={streamingA2ui} onSuggestionClick={(q) => runTurn(q, 'chat')} />
@@ -1106,10 +1190,17 @@ export function VoiceAssistantOverlay({
                 </div>
               )}
               <div ref={scrollEndRef} />
+              </div>
             </div>
 
-            <div className="pt-2">
-              <div className="flex items-center gap-1.5 rounded-full border border-white/12 bg-[#111C33]/92 py-1.5 pl-4 pr-1.5 shadow-xl">
+            <div className="mx-auto w-full max-w-[920px] px-4 pb-3 pt-2 sm:px-6 sm:pb-4">
+              <div
+                className="flex items-center gap-1.5 rounded-full py-1.5 pl-4 pr-1.5 shadow-xl"
+                style={{
+                  background: 'var(--lm-input-bg)',
+                  border: '1px solid var(--lm-outline-variant)',
+                }}
+              >
                 <input
                   value={textInput}
                   onChange={(e) => setTextInput(e.target.value)}
@@ -1121,15 +1212,19 @@ export function VoiceAssistantOverlay({
                     }
                   }}
                   placeholder="Ask Saarthi…"
-                  className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-white placeholder-slate-400 outline-none"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none"
+                  style={{ color: 'var(--lm-on-surface)' }}
                 />
                 <button
                   type="button"
                   onClick={toggleChatMic}
-                  title="Voice input"
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
-                    chatMicActive ? 'bg-[#FB923C] text-[#060C1A]' : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
+                  title="Dictate with Sarvam Dictate"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition cursor-pointer"
+                  style={
+                    chatMicActive
+                      ? { background: '#22C55E', color: '#FFFFFF' }
+                      : { color: '#FF9933' }
+                  }
                 >
                   <Mic className="h-4.5 w-4.5" />
                 </button>
@@ -1142,7 +1237,7 @@ export function VoiceAssistantOverlay({
                       setTextInput('')
                       runTurn(v, 'chat')
                     }}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#60A5FA] text-[#060C1A] disabled:opacity-40 cursor-pointer"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FF9933] text-white disabled:opacity-40 cursor-pointer"
                     aria-label="Send"
                   >
                     <Send className="h-4 w-4" />
@@ -1155,7 +1250,7 @@ export function VoiceAssistantOverlay({
                       startLiveCall()
                     }}
                     title="Start Live Call"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/12 text-white transition hover:bg-[#FB923C] hover:text-[#060C1A] cursor-pointer"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#138808] text-white transition hover:opacity-90 cursor-pointer"
                     aria-label="Live Call"
                   >
                     <AudioLines className="h-4.5 w-4.5" />
@@ -1172,8 +1267,8 @@ export function VoiceAssistantOverlay({
               alt="Saarthi"
               className="h-20 w-20 rounded-full object-cover shadow-lg"
             />
-            <h2 className="mt-5 text-2xl font-bold text-white">Call ended</h2>
-            <p className="mt-1.5 text-sm text-slate-400">
+            <h2 className="mt-5 text-2xl font-bold" style={{ color: 'var(--lm-on-surface)' }}>Call ended</h2>
+            <p className="mt-1.5 text-sm" style={{ color: 'var(--lm-on-surface-muted)' }}>
               {formatCallTime(callEndedSummary.durationSeconds)} · {callEndedSummary.turns}{' '}
               {callEndedSummary.turns === 1 ? 'exchange' : 'exchanges'}
             </p>
@@ -1184,7 +1279,11 @@ export function VoiceAssistantOverlay({
                   setCallEndedSummary(null)
                   onClose()
                 }}
-                className="h-12 rounded-full border border-white/25 px-6 text-sm font-medium text-white hover:bg-white/10 cursor-pointer"
+                className="h-12 rounded-full px-6 text-sm font-medium transition hover:opacity-85 cursor-pointer"
+                style={{
+                  border: '1px solid var(--lm-outline-variant)',
+                  color: 'var(--lm-on-surface)',
+                }}
               >
                 Done
               </button>
@@ -1223,14 +1322,18 @@ export function VoiceAssistantOverlay({
 
             <div className="mx-auto max-w-xl space-y-5 px-4">
               {liveUserCaption && (
-                <p className="text-lg font-normal leading-relaxed text-slate-300/80">
+                <p
+                  className="text-lg font-normal leading-relaxed"
+                  style={{ color: 'var(--lm-on-surface-variant)' }}
+                >
                   “{liveUserCaption}”
                 </p>
               )}
               <p
                 className={`text-2xl leading-snug transition-opacity duration-200 ${
-                  liveAssistantCaption ? 'font-semibold text-white' : 'font-normal text-slate-400'
+                  liveAssistantCaption ? 'font-semibold' : 'font-normal'
                 }`}
+                style={{ color: liveAssistantCaption ? 'var(--lm-on-surface)' : 'var(--lm-on-surface-muted)' }}
               >
                 {liveAssistantCaption || statusHint}
               </p>

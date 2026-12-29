@@ -84,6 +84,7 @@ data class VoiceUiState(
     val activeSessionId: String? = null,
     val sessions: List<ChatSessionSummaryDto> = emptyList(),
     val isLoadingSessions: Boolean = false,
+    val firstName: String = "",
     val errorMessage: String? = null,
     val statusHint: String = "Speak naturally in any Indian language"
 )
@@ -121,6 +122,17 @@ class VoiceAssistantViewModel @Inject constructor(
             }
         }
         player.setAudioOutputRoute(AudioOutputRoute.SPEAKER, isCallMode = false)
+        viewModelScope.launch {
+            runCatching {
+                val lang = preferencesRepository.preferences.firstOrNull()?.preferredLanguage ?: AppLanguage.ENGLISH
+                val profile = profileRepository.observeProfile(lang).firstOrNull()
+                val rawFirst = profile?.displayName?.trim()?.split(Regex("\\s+"))?.firstOrNull().orEmpty()
+                val cleanFirst = rawFirst.lowercase().replaceFirstChar { it.uppercase() }
+                if (cleanFirst.isNotBlank()) {
+                    _uiState.update { it.copy(firstName = cleanFirst) }
+                }
+            }
+        }
         loadSessions()
     }
 

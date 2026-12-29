@@ -276,24 +276,43 @@ fun VoiceAssistantRoute(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 56.dp),
+                                        .padding(top = 36.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.saarthi_avatar),
+                                        contentDescription = "Saarthi",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(82.dp)
+                                            .clip(CircleShape)
+                                    )
+                                    Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = stringResource(R.string.saarthi_hello_title),
-                                        style = MaterialTheme.typography.displaySmall.copy(
+                                        text = if (uiState.firstName.isNotBlank()) "Hi, ${uiState.firstName}" else "Hi there",
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "I’m Saarthi",
+                                        style = MaterialTheme.typography.titleLarge.copy(
                                             brush = Brush.horizontalGradient(
                                                 listOf(Color(0xFFFF9933), Color.White, Color(0xFF22C55E))
                                             )
                                         ),
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
                                     )
                                     Text(
                                         text = stringResource(R.string.saarthi_hello_subtitle),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = Color.White.copy(alpha = 0.65f)
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.68f),
+                                        textAlign = TextAlign.Center
                                     )
-                                    Spacer(Modifier.height(14.dp))
+                                    Spacer(Modifier.height(10.dp))
                                     GEMINI_STARTERS.forEach { promptRes ->
                                         val prompt = stringResource(promptRes)
                                         Surface(
