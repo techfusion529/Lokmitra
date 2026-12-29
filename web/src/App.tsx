@@ -499,26 +499,14 @@ export default function App() {
     setBookmarkedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
-  const centralCount = useMemo(
-    () => schemes.filter((s) => (s.jurisdiction || '').toUpperCase() !== 'STATE').length,
-    [schemes],
-  )
-  const stateCount = useMemo(
-    () => schemes.filter((s) => (s.jurisdiction || '').toUpperCase() === 'STATE').length,
-    [schemes],
-  )
-
   const homeSchemes = useMemo(() => {
     if (!homeCategory) return schemes.slice(0, 6)
     return schemes.filter((s) => normalizeCategory(s.category) === homeCategory).slice(0, 6)
   }, [schemes, homeCategory])
 
-  const discoverSchemes = useMemo(() => {
+  const discoverByCategoryAndSearch = useMemo(() => {
     const q = search.trim().toLowerCase()
     return schemes.filter((s) => {
-      const isState = (s.jurisdiction || '').toUpperCase() === 'STATE'
-      if (discoverJurisdiction === 'CENTRAL' && isState) return false
-      if (discoverJurisdiction === 'STATE' && !isState) return false
       if (discoverCategory && normalizeCategory(s.category) !== discoverCategory) return false
       if (!q) return true
       return (
@@ -528,7 +516,25 @@ export default function App() {
         s.eligibility_summary.toLowerCase().includes(q)
       )
     })
-  }, [schemes, search, discoverJurisdiction, discoverCategory])
+  }, [schemes, search, discoverCategory])
+
+  const centralCount = useMemo(
+    () => discoverByCategoryAndSearch.filter((s) => (s.jurisdiction || '').toUpperCase() !== 'STATE').length,
+    [discoverByCategoryAndSearch],
+  )
+  const stateCount = useMemo(
+    () => discoverByCategoryAndSearch.filter((s) => (s.jurisdiction || '').toUpperCase() === 'STATE').length,
+    [discoverByCategoryAndSearch],
+  )
+
+  const discoverSchemes = useMemo(() => {
+    return discoverByCategoryAndSearch.filter((s) => {
+      const isState = (s.jurisdiction || '').toUpperCase() === 'STATE'
+      if (discoverJurisdiction === 'CENTRAL' && isState) return false
+      if (discoverJurisdiction === 'STATE' && !isState) return false
+      return true
+    })
+  }, [discoverByCategoryAndSearch, discoverJurisdiction])
 
   const handleGoogleSignIn = async () => {
     setAuthError(null)
