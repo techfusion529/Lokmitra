@@ -486,4 +486,24 @@
     <string name="apps_resumed_msg">Resumed your existing application</string>
     <string name="apps_submitted_msg">Marked as submitted</string>
     <string name="apps_withdrawn_msg">Application withdrawn</string>
+
+    <!-- Extended Document Types & Picker UX -->
+    <string name="doc_type_voter_id">Voter ID (EPIC)</string>
+    <string name="doc_type_passport">Passport</string>
+    <string name="doc_type_birth">Birth Certificate</string>
+    <string name="doc_type_disability">Disability Certificate (UDID)</string>
+    <string name="doc_type_marriage">Marriage Certificate</string>
+    <string name="doc_type_enrollment">School / College Enrollment</string>
+    <string name="doc_type_health_card">Ayushman / Health Card (ABHA)</string>
+    <string name="doc_type_bpl">BPL / Antyodaya Card</string>
+    <string name="doc_type_other">Other Supporting Document</string>
+    <string name="doc_cat_identity">Identity &amp; KYC</string>
+    <string name="doc_cat_certificates">Government Certificates</string>
+    <string name="doc_cat_education">Education</string>
+    <string name="doc_cat_financial">Financial &amp; Land</string>
+    <string name="doc_cat_welfare">Health &amp; Welfare</string>
+    <string name="doc_picker_title">Choose Document Type</string>
+    <string name="doc_picker_search_hint">Search Aadhaar, income, voter ID, passport…</string>
+    <string name="doc_picker_tap_change">Tap to change</string>
+    <string name="doc_picker_empty">No matching document type found.</string>
 </resources>

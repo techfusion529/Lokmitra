@@ -470,4 +470,24 @@
     <string name="apps_resumed_msg">आपका मौजूदा आवेदन फिर से खोला गया</string>
     <string name="apps_submitted_msg">सबमिट चिह्नित किया गया</string>
     <string name="apps_withdrawn_msg">आवेदन वापस ले लिया गया</string>
+
+    <!-- Extended Document Types & Picker UX -->
+    <string name="doc_type_voter_id">मतदाता पहचान पत्र (EPIC)</string>
+    <string name="doc_type_passport">पासपोर्ट</string>
+    <string name="doc_type_birth">जन्म प्रमाण पत्र</string>
+    <string name="doc_type_disability">दिव्यांगता प्रमाण पत्र (UDID)</string>
+    <string name="doc_type_marriage">विवाह प्रमाण पत्र</string>
+    <string name="doc_type_enrollment">स्कूल / कॉलेज नामांकन प्रमाण</string>
+    <string name="doc_type_health_card">आयुष्मान / स्वास्थ्य कार्ड (ABHA)</string>
+    <string name="doc_type_bpl">BPL / अंत्योदय कार्ड</string>
+    <string name="doc_type_other">अन्य सहायक दस्तावेज़</string>
+    <string name="doc_cat_identity">पहचान और KYC</string>
+    <string name="doc_cat_certificates">सरकारी प्रमाण पत्र</string>
+    <string name="doc_cat_education">शिक्षा</string>
+    <string name="doc_cat_financial">बैंक और भूमि</string>
+    <string name="doc_cat_welfare">स्वास्थ्य और कल्याण</string>
+    <string name="doc_picker_title">दस्तावेज़ का प्रकार चुनें</string>
+    <string name="doc_picker_search_hint">आधार, आय, वोटर ID, पासपोर्ट खोजें…</string>
+    <string name="doc_picker_tap_change">बदलने के लिए टैप करें</string>
+    <string name="doc_picker_empty">कोई मिलता-जुलता दस्तावेज़ नहीं मिला।</string>
 </resources>

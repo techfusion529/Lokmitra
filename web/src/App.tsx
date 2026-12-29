@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Bookmark,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Circle,
   Cloud,
@@ -61,17 +62,31 @@ import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay'
 type Tab = 'home' | 'discover' | 'docs' | 'apps' | 'profile'
 type ThemePreference = 'system' | 'light' | 'dark'
 
-const DOC_UPLOAD_OPTIONS: Array<[string, string]> = [
-  ['income_certificate', 'doc_income'],
-  ['caste_certificate', 'doc_caste'],
-  ['domicile_certificate', 'doc_domicile'],
-  ['academic_marksheet', 'doc_marksheet'],
-  ['bank_proof', 'doc_bank'],
-  ['aadhaar', 'doc_aadhaar'],
-  ['pan', 'doc_pan'],
-  ['driving_licence', 'doc_dl'],
-  ['land_record', 'doc_land'],
-  ['ration_card', 'doc_ration'],
+const DOC_UPLOAD_OPTIONS: Array<[string, string, string]> = [
+  // Identity & KYC
+  ['aadhaar', 'doc_aadhaar', 'doc_cat_identity'],
+  ['pan', 'doc_pan', 'doc_cat_identity'],
+  ['driving_licence', 'doc_dl', 'doc_cat_identity'],
+  ['voter_id', 'doc_voter_id', 'doc_cat_identity'],
+  ['passport', 'doc_passport', 'doc_cat_identity'],
+  // Government Certificates
+  ['income_certificate', 'doc_income', 'doc_cat_certificates'],
+  ['caste_certificate', 'doc_caste', 'doc_cat_certificates'],
+  ['domicile_certificate', 'doc_domicile', 'doc_cat_certificates'],
+  ['birth_certificate', 'doc_birth', 'doc_cat_certificates'],
+  ['disability_certificate', 'doc_disability', 'doc_cat_certificates'],
+  ['marriage_certificate', 'doc_marriage', 'doc_cat_certificates'],
+  // Education
+  ['academic_marksheet', 'doc_marksheet', 'doc_cat_education'],
+  ['enrollment_proof', 'doc_enrollment', 'doc_cat_education'],
+  // Financial & Land
+  ['bank_proof', 'doc_bank', 'doc_cat_financial'],
+  ['land_record', 'doc_land', 'doc_cat_financial'],
+  ['ration_card', 'doc_ration', 'doc_cat_financial'],
+  // Health & Welfare
+  ['health_card', 'doc_health_card', 'doc_cat_welfare'],
+  ['bpl_card', 'doc_bpl', 'doc_cat_welfare'],
+  ['other_document', 'doc_other', 'doc_cat_welfare'],
 ]
 
 const EMPLOYMENT_OPTIONS: Array<[string, string]> = [
@@ -205,6 +220,8 @@ export default function App() {
   const [docs, setDocs] = useState<UserDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(false)
   const [uploadDocType, setUploadDocType] = useState<string>('income_certificate')
+  const [showDocTypeModal, setShowDocTypeModal] = useState(false)
+  const [docTypeSearch, setDocTypeSearch] = useState('')
   const [uploading, setUploading] = useState(false)
   const [docsStatus, setDocsStatus] = useState<string | null>(null)
   const [docsError, setDocsError] = useState<string | null>(null)
@@ -1344,16 +1361,91 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="lm-no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                          {DOC_UPLOAD_OPTIONS.map(([code, labelKey]) => (
-                            <FilterChip
-                              key={code}
-                              label={t(labelKey)}
-                              selected={uploadDocType === code}
-                              onClick={() => setUploadDocType(code)}
-                            />
-                          ))}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDocTypeSearch('')
+                            setShowDocTypeModal(true)
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-left transition hover:bg-white/[0.08] cursor-pointer"
+                          style={{
+                            background: 'var(--lm-subsurface)',
+                            border: '1px solid var(--lm-outline-variant)',
+                          }}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold">
+                              {t((DOC_UPLOAD_OPTIONS.find(([c]) => c === uploadDocType) || DOC_UPLOAD_OPTIONS[0])[1])}
+                            </div>
+                            <div className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                              {t((DOC_UPLOAD_OPTIONS.find(([c]) => c === uploadDocType) || DOC_UPLOAD_OPTIONS[0])[2])} ·{' '}
+                              {t('doc_picker_tap_change')}
+                            </div>
+                          </div>
+                          <ChevronDown className="h-4 w-4 shrink-0 opacity-75" />
+                        </button>
+
+                        {showDocTypeModal && (
+                          <ModalSheet title={t('doc_picker_title')} onClose={() => setShowDocTypeModal(false)}>
+                            <div className="space-y-3">
+                              <input
+                                type="text"
+                                value={docTypeSearch}
+                                onChange={(e) => setDocTypeSearch(e.target.value)}
+                                placeholder="Search Aadhaar, income, voter ID, passport…"
+                                className="w-full rounded-[12px] px-3.5 py-2.5 text-sm outline-none"
+                                style={{
+                                  background: 'var(--lm-input-bg)',
+                                  border: '1px solid var(--lm-outline-variant)',
+                                  color: 'var(--lm-on-surface)',
+                                }}
+                              />
+                              <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
+                                {Array.from(new Set(DOC_UPLOAD_OPTIONS.map((o) => o[2]))).map((catKey) => {
+                                  const q = docTypeSearch.trim().toLowerCase()
+                                  const items = DOC_UPLOAD_OPTIONS.filter(
+                                    ([code, labelKey, cKey]) =>
+                                      cKey === catKey &&
+                                      (!q ||
+                                        t(labelKey).toLowerCase().includes(q) ||
+                                        code.toLowerCase().includes(q)),
+                                  )
+                                  if (items.length === 0) return null
+                                  return (
+                                    <div key={catKey} className="space-y-1.5">
+                                      <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: '#FF9933' }}>
+                                        {t(catKey)}
+                                      </div>
+                                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                        {items.map(([code, labelKey]) => {
+                                          const active = uploadDocType === code
+                                          return (
+                                            <button
+                                              key={code}
+                                              type="button"
+                                              onClick={() => {
+                                                setUploadDocType(code)
+                                                setShowDocTypeModal(false)
+                                              }}
+                                              className="flex items-center justify-between rounded-[12px] px-3 py-2.5 text-left text-xs font-semibold transition cursor-pointer"
+                                              style={{
+                                                background: active ? 'rgba(255,153,51,0.18)' : 'rgba(255,255,255,0.05)',
+                                                border: active ? '1px solid #FF9933' : '1px solid rgba(255,255,255,0.08)',
+                                              }}
+                                            >
+                                              <span className="truncate">{t(labelKey)}</span>
+                                              {active && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: '#FF9933' }} />}
+                                            </button>
+                                          )
+                                        })}
+                                      </div>
+                                    </div>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          </ModalSheet>
+                        )}
 
                         <input
                           ref={fileRef}

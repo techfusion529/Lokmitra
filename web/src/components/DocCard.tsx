@@ -1,4 +1,5 @@
-import { FileText, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, FileText, Trash2 } from 'lucide-react'
 import { maskId, type UserDocument } from '../lib/api'
 import { StatusBadge, type BadgeTone } from './UiPrimitives'
 
@@ -25,6 +26,24 @@ export function documentTitle(docType: string, t: (k: string) => string): string
       return t('doc_land')
     case 'ration_card':
       return t('doc_ration')
+    case 'voter_id':
+      return t('doc_voter_id')
+    case 'passport':
+      return t('doc_passport')
+    case 'birth_certificate':
+      return t('doc_birth')
+    case 'disability_certificate':
+      return t('doc_disability')
+    case 'marriage_certificate':
+      return t('doc_marriage')
+    case 'enrollment_proof':
+      return t('doc_enrollment')
+    case 'health_card':
+      return t('doc_health_card')
+    case 'bpl_card':
+      return t('doc_bpl')
+    case 'other_document':
+      return t('doc_other')
     default:
       return docType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
   }
@@ -94,7 +113,7 @@ function formatExtractedFields(
   }
 
   for (const [key, val] of Object.entries(raw)) {
-    if (handled.has(key) || val === null || val === undefined) continue
+    if (handled.has(key) || key === 'photo_data_url' || key === 'photo' || val === null || val === undefined) continue
     const str = String(val).trim()
     if (!str || str === 'null') continue
     const kl = key.toLowerCase()
@@ -131,6 +150,7 @@ export function DocCard({
   const isCorrection = statusLower === 'needs_correction'
   const isRejected = statusLower === 'rejected'
   const needsAction = isCorrection || isRejected
+  const [expanded, setExpanded] = useState(needsAction)
 
   let badgeText = t('docs_status_in_review')
   let badgeTone: BadgeTone = 'primary'
@@ -157,8 +177,13 @@ export function DocCard({
   const fields = formatExtractedFields(doc.extracted_data, t)
 
   return (
-    <div className="lm-card flex h-full flex-col p-4">
-      <div className="flex items-start justify-between gap-2">
+    <div className="lm-card flex flex-col p-4">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="flex w-full items-center justify-between gap-2 text-left cursor-pointer"
+        aria-expanded={expanded}
+      >
         <div className="flex min-w-0 items-center gap-2.5">
           <FileText className="h-5 w-5 shrink-0" style={{ color: 'var(--lm-primary)' }} />
           <div className="min-w-0">
@@ -168,66 +193,76 @@ export function DocCard({
             </p>
           </div>
         </div>
-        <StatusBadge text={badgeText} tone={badgeTone} />
-      </div>
-
-      {(needsAction || actionableErrors.length > 0) && (
-        <div
-          className="mt-2.5 space-y-1 rounded-[10px] px-3 py-2 text-[11px]"
-          style={{
-            background: 'var(--lm-danger-bg)',
-            color: 'var(--lm-danger-fg)',
-          }}
-        >
-          <div className="font-bold">{t('docs_correction_title')}</div>
-          {actionableErrors.map((err, i) => (
-            <div key={i}>{err}</div>
-          ))}
-          <div className="opacity-85">{t('docs_correction_hint')}</div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <StatusBadge text={badgeText} tone={badgeTone} />
+          <ChevronDown
+            className={`h-4 w-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+            style={{ color: 'var(--lm-on-surface-muted)' }}
+          />
         </div>
-      )}
+      </button>
 
-      {fields.length > 0 && (
-        <div className="lm-subsurface mt-2.5 space-y-1.5 px-3 py-2.5 text-[12px]">
-          {fields.map(([label, value], i) => (
-            <div key={`${label}-${i}`} className="flex items-start justify-between gap-4">
-              <span className="w-[44%] shrink-0" style={{ color: 'var(--lm-on-surface-muted)' }}>
-                {label}
-              </span>
-              <span className="w-[56%] break-words text-right font-semibold" style={{ color: 'var(--lm-on-surface)' }}>
-                {value}
-              </span>
+      {expanded && (
+        <div className="mt-2.5 flex flex-col">
+          {(needsAction || actionableErrors.length > 0) && (
+            <div
+              className="space-y-1 rounded-[10px] px-3 py-2 text-[11px]"
+              style={{
+                background: 'var(--lm-danger-bg)',
+                color: 'var(--lm-danger-fg)',
+              }}
+            >
+              <div className="font-bold">{t('docs_correction_title')}</div>
+              {actionableErrors.map((err, i) => (
+                <div key={i}>{err}</div>
+              ))}
+              <div className="opacity-85">{t('docs_correction_hint')}</div>
             </div>
-          ))}
-          {!isDl && (
-            <p className="pt-1.5 text-[11px] font-medium" style={{ color: 'var(--lm-primary)' }}>
-              {t('docs_upload_subtitle')}
-            </p>
           )}
+
+          {fields.length > 0 && (
+            <div className="lm-subsurface mt-2.5 space-y-1.5 px-3 py-2.5 text-[12px]">
+              {fields.map(([label, value], i) => (
+                <div key={`${label}-${i}`} className="flex items-start justify-between gap-4">
+                  <span className="w-[44%] shrink-0" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                    {label}
+                  </span>
+                  <span className="w-[56%] break-words text-right font-semibold" style={{ color: 'var(--lm-on-surface)' }}>
+                    {value}
+                  </span>
+                </div>
+              ))}
+              {!isDl && (
+                <p className="pt-1.5 text-[11px] font-medium" style={{ color: 'var(--lm-primary)' }}>
+                  {t('docs_upload_subtitle')}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="mt-2 flex items-center justify-end gap-2">
+            {onReplace && (
+              <button
+                type="button"
+                onClick={onReplace}
+                className="rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-80 cursor-pointer"
+                style={{ color: 'var(--lm-primary)' }}
+              >
+                {t('docs_replace')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onDelete(doc.id)}
+              className="rounded-lg p-1.5 transition hover:opacity-80 cursor-pointer"
+              style={{ color: 'var(--lm-danger-fg)' }}
+              aria-label="Remove document"
+            >
+              <Trash2 className="h-[18px] w-[18px]" />
+            </button>
+          </div>
         </div>
       )}
-
-      <div className="mt-auto flex items-center justify-end gap-2 pt-2">
-        {onReplace && (
-          <button
-            type="button"
-            onClick={onReplace}
-            className="rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-80 cursor-pointer"
-            style={{ color: 'var(--lm-primary)' }}
-          >
-            {t('docs_replace')}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => onDelete(doc.id)}
-          className="rounded-lg p-1.5 transition hover:opacity-80 cursor-pointer"
-          style={{ color: 'var(--lm-danger-fg)' }}
-          aria-label="Remove document"
-        >
-          <Trash2 className="h-[18px] w-[18px]" />
-        </button>
-      </div>
     </div>
   )
 }
