@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+import json
 from pathlib import Path
 import re
 from typing import List, Optional
@@ -56,6 +57,63 @@ class SchemeDetail(BaseModel):
     freshness_status: str = "VERIFIED"
 
 
+_STATIC_TR_DIR = Path(__file__).resolve().parents[2] / "static" / "scheme_translations"
+_STATIC_TR_CACHE: dict[str, dict[str, str]] = {}
+
+
+def _load_static_translations(lang_iso: str) -> dict[str, str]:
+    iso = (lang_iso or "en").strip().lower()
+    if iso == "en":
+        return {}
+    if iso in _STATIC_TR_CACHE:
+        return _STATIC_TR_CACHE[iso]
+    bundle_path = _STATIC_TR_DIR / f"{iso}.json"
+    data: dict[str, str] = {}
+    if bundle_path.is_file():
+        try:
+            loaded = json.loads(bundle_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = {str(k): str(v) for k, v in loaded.items() if str(v).strip()}
+        except ValueError:
+            data = {}
+    _STATIC_TR_CACHE[iso] = data
+    return data
+
+
+def _tr_from_static(lang_iso: str, fields: dict[str, object]) -> tuple[dict[str, object], bool]:
+    """Translate scheme fields using pre-generated static bundle (zero DB/API cost).
+    Returns (translated_fields, all_resolved).
+    """
+    table = _load_static_translations(lang_iso)
+    if not table:
+        return fields, False
+    out: dict[str, object] = {}
+    all_ok = True
+    for k, v in fields.items():
+        if isinstance(v, str):
+            stripped = v.strip()
+            if not stripped:
+                out[k] = v
+            elif stripped in table:
+                out[k] = table[stripped]
+            else:
+                out[k] = v
+                all_ok = False
+        elif isinstance(v, list):
+            new_list: list[str] = []
+            for item in v:
+                s_item = str(item).strip()
+                if s_item in table:
+                    new_list.append(table[s_item])
+                else:
+                    new_list.append(str(item))
+                    all_ok = False
+            out[k] = new_list
+        else:
+            out[k] = v
+    return out, all_ok
+
+
 @router.get("", response_model=List[SchemeSummary])
 async def list_schemes(
     state: Optional[str] = Query(default=None),
@@ -63,42 +121,65 @@ async def list_schemes(
     language: str = Query(default="en"),
     db: Session = Depends(get_db),
 ) -> List[SchemeSummary]:
-    sarvam = SarvamService(get_settings(), db)
+    spec = resolve_language(language)
+    lang_iso = spec.iso_code
+    sarvam: Optional[SarvamService] = None
     results: List[SchemeSummary] = []
     norm_state = (state or "").strip().lower()
     for scheme in list_scheme_definitions():
         if norm_state and scheme.state_name and scheme.state_name.strip().lower() != norm_state:
             continue
-        scope = (
+        scope_key = (
             f"All districts in {scheme.state_name}"
             if scheme.state_name
-            else f"All India · Active in {district or 'your district'}"
+            else "All India · Active in your district"
         )
-        localized = await sarvam.translate_scheme_payload(
-            scheme_id=f"{scheme.scheme_id}:summary:v2",
-            language_code=language,
-            fields={
-                "name": scheme.name,
-                "department": scheme.department,
-                "benefit_summary": scheme.benefit_summary,
-                "eligibility_summary": scheme.eligibility_summary,
-                "district_scope": scope,
-                "required_documents": list(scheme.required_documents),
-            },
+        scope = (
+            scope_key
+            if scheme.state_name or not district
+            else f"All India · Active in {district}"
         )
+        raw_fields = {
+            "name": scheme.name,
+            "department": scheme.department,
+            "benefit_summary": scheme.benefit_summary,
+            "eligibility_summary": scheme.eligibility_summary,
+            "district_scope": scope_key,
+            "required_documents": list(scheme.required_documents),
+        }
+        if lang_iso == "en":
+            localized = {**raw_fields, "district_scope": scope}
+        else:
+            localized, all_hit = _tr_from_static(lang_iso, raw_fields)
+            if not all_hit:
+                if sarvam is None:
+                    sarvam = SarvamService(get_settings(), db)
+                static_only_missing = {
+                    k: v
+                    for k, v in raw_fields.items()
+                    if (isinstance(v, str) and localized[k] == v)
+                    or (isinstance(v, list) and localized[k] == v)
+                }
+                if static_only_missing:
+                    fallback = await sarvam.translate_scheme_payload(
+                        scheme_id=f"{scheme.scheme_id}:summary:v2",
+                        language_code=lang_iso,
+                        fields=static_only_missing,
+                    )
+                    localized = {**localized, **fallback}
         results.append(
             SchemeSummary(
                 scheme_id=scheme.scheme_id,
-                name=localized["name"],
-                department=localized["department"],
+                name=str(localized["name"]),
+                department=str(localized["department"]),
                 jurisdiction=scheme.jurisdiction,
                 state_name=scheme.state_name,
                 district_names=[district] if district else [],
-                district_scope=localized["district_scope"],
+                district_scope=str(localized["district_scope"]),
                 category=scheme.category,
-                benefit_summary=localized["benefit_summary"],
-                eligibility_summary=localized["eligibility_summary"],
-                required_documents=localized["required_documents"],
+                benefit_summary=str(localized["benefit_summary"]),
+                eligibility_summary=str(localized["eligibility_summary"]),
+                required_documents=list(localized["required_documents"]),  # type: ignore[arg-type]
                 application_url=scheme.application_url,
                 last_verified_date=scheme.last_verified_date,
             )
@@ -116,38 +197,48 @@ async def get_scheme_detail(
     scheme = get_scheme_definition(scheme_id)
     if scheme is None:
         raise HTTPException(status_code=404, detail="Scheme not found")
-    sarvam = SarvamService(get_settings(), db)
+    spec = resolve_language(language)
+    lang_iso = spec.iso_code
     base_steps = [
         "Review scheme document requirements and DigiLocker availability.",
         "Connect DigiLocker for supported IDs (Aadhaar, PAN, Driving Licence) or upload remaining certificates manually.",
         "Review unified verification status, readiness, and deterministic eligibility report.",
         f"Complete final application on the official portal ({scheme.application_url}).",
     ]
-    localized = await sarvam.translate_scheme_payload(
-        scheme_id=f"{scheme.scheme_id}:detail",
-        language_code=language,
-        fields={
-            "name": scheme.name,
-            "department": scheme.department,
-            "description": scheme.benefit_summary,
-            "benefits": [scheme.benefit_summary],
-            "eligibility_conditions": [rule.requirement for rule in scheme.rules],
-            "application_procedure": base_steps,
-        },
-    )
+    raw_fields = {
+        "name": scheme.name,
+        "department": scheme.department,
+        "description": scheme.benefit_summary,
+        "benefits": [scheme.benefit_summary],
+        "eligibility_conditions": [rule.requirement for rule in scheme.rules],
+        "application_procedure": base_steps,
+        "required_documents": list(scheme.required_documents),
+    }
+    if lang_iso == "en":
+        localized = raw_fields
+    else:
+        localized, all_hit = _tr_from_static(lang_iso, raw_fields)
+        if not all_hit:
+            sarvam = SarvamService(get_settings(), db)
+            fallback = await sarvam.translate_scheme_payload(
+                scheme_id=f"{scheme.scheme_id}:detail:v2",
+                language_code=lang_iso,
+                fields=raw_fields,
+            )
+            localized = {**localized, **fallback}
     return SchemeDetail(
         scheme_id=scheme.scheme_id,
-        name=localized["name"],
-        department=localized["department"],
+        name=str(localized["name"]),
+        department=str(localized["department"]),
         jurisdiction=scheme.jurisdiction,
         state_name=scheme.state_name,
         district_name=district,
         category=scheme.category,
-        description=localized["description"],
-        benefits=localized["benefits"],
-        eligibility_conditions=localized["eligibility_conditions"],
-        required_documents=scheme.required_documents,
-        application_procedure=localized["application_procedure"],
+        description=str(localized["description"]),
+        benefits=list(localized["benefits"]),  # type: ignore[arg-type]
+        eligibility_conditions=list(localized["eligibility_conditions"]),  # type: ignore[arg-type]
+        required_documents=list(localized["required_documents"]),  # type: ignore[arg-type]
+        application_procedure=list(localized["application_procedure"]),  # type: ignore[arg-type]
         official_source_url=scheme.application_url,
         last_verified_date=scheme.last_verified_date,
         freshness_status="VERIFIED",
@@ -259,12 +350,24 @@ async def get_scheme_explainer(
         f"Who can apply: {scheme.eligibility_summary} "
         f"Keep these documents ready: {docs_preview}."
     )
-    localized = await SarvamService(get_settings(), db).translate_scheme_payload(
-        scheme_id=f"{scheme.scheme_id}:explainer:v1",
-        language_code=lang_short,
-        fields={"script": base_script},
-    )
-    script_text = str(localized.get("script") or base_script).strip()
+    if lang_short == "en":
+        script_text = base_script
+    else:
+        tr_table = _load_static_translations(lang_short)
+        t_name = tr_table.get(scheme.name.strip())
+        t_dept = tr_table.get(scheme.department.strip())
+        t_ben = tr_table.get(scheme.benefit_summary.strip())
+        t_elig = tr_table.get(scheme.eligibility_summary.strip())
+        t_docs = [tr_table.get(d.strip(), d) for d in scheme.required_documents[:3]]
+        if t_name and t_dept and t_ben and t_elig:
+            script_text = f"{t_name} ({t_dept}). {t_ben} {t_elig} {', '.join(t_docs)}."
+        else:
+            localized = await SarvamService(get_settings(), db).translate_scheme_payload(
+                scheme_id=f"{scheme.scheme_id}:explainer:v1",
+                language_code=lang_short,
+                fields={"script": base_script},
+            )
+            script_text = str(localized.get("script") or base_script).strip()
 
     # 1. Prefer pre-dubbed Content Studio asset if present on disk
     scheme_dir = _EXPLAINER_DIR / scheme.scheme_id
