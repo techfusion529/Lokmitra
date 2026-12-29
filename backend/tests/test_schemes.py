@@ -22,7 +22,7 @@ def test_list_schemes_filters_by_state_and_returns_central():
 def test_all_schemes_have_valid_https_urls_and_cover_all_categories():
     client = TestClient(create_app())
     all_items = client.get("/api/v1/schemes").json()
-    assert len(all_items) >= 30
+    assert len(all_items) >= 65
     categories = {item["category"] for item in all_items}
     assert categories == {
         "AGRICULTURE",
@@ -32,6 +32,47 @@ def test_all_schemes_have_valid_https_urls_and_cover_all_categories():
         "WOMEN_AND_CHILD",
         "SOCIAL_SECURITY",
     }
+    expected_states_and_uts = {
+        "Andaman and Nicobar Islands",
+        "Andhra Pradesh",
+        "Arunachal Pradesh",
+        "Assam",
+        "Bihar",
+        "Chandigarh",
+        "Chhattisgarh",
+        "Dadra and Nagar Haveli and Daman and Diu",
+        "Delhi",
+        "Goa",
+        "Gujarat",
+        "Haryana",
+        "Himachal Pradesh",
+        "Jammu and Kashmir",
+        "Jharkhand",
+        "Karnataka",
+        "Kerala",
+        "Ladakh",
+        "Lakshadweep",
+        "Madhya Pradesh",
+        "Maharashtra",
+        "Manipur",
+        "Meghalaya",
+        "Mizoram",
+        "Nagaland",
+        "Odisha",
+        "Puducherry",
+        "Punjab",
+        "Rajasthan",
+        "Sikkim",
+        "Tamil Nadu",
+        "Telangana",
+        "Tripura",
+        "Uttar Pradesh",
+        "Uttarakhand",
+        "West Bengal",
+    }
+    covered = {item["state_name"] for item in all_items if item.get("state_name")}
+    missing = expected_states_and_uts - covered
+    assert not missing, f"Missing States/UTs: {sorted(missing)}"
     for item in all_items:
         assert (item["application_url"] or "").startswith("https://")
         assert len(item["required_documents"]) >= 1
