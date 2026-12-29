@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { api, getApiBaseAndHeaders, type A2UISurface, type ChatSessionSummary, type PrismDecision } from '../lib/api'
 import { A2UIRenderer } from './A2UIRenderer'
+import { MarkdownText } from './MarkdownText'
 import { LanguageSelectorPill, StatusBadge } from './UiPrimitives'
 
 type SaarthiMode = 'chat' | 'call'
@@ -1120,12 +1121,7 @@ export function VoiceAssistantOverlay({
                         className="mt-0.5 h-8 w-8 shrink-0 rounded-full object-cover"
                       />
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p
-                          className="whitespace-pre-wrap text-[15px] leading-[1.68]"
-                          style={{ color: 'var(--lm-on-surface)' }}
-                        >
-                          {m.text}
-                        </p>
+                        <MarkdownText text={m.text} />
                         {m.a2ui && (
                           <A2UIRenderer surface={m.a2ui} onSuggestionClick={(q) => runTurn(q, 'chat')} />
                         )}
@@ -1188,11 +1184,7 @@ export function VoiceAssistantOverlay({
                     className="mt-0.5 h-8 w-8 shrink-0 animate-pulse rounded-full object-cover"
                   />
                   <div className="min-w-0 flex-1 space-y-1">
-                    {streaming && (
-                      <p className="whitespace-pre-wrap text-[15px] leading-[1.68]" style={{ color: 'var(--lm-on-surface)' }}>
-                        {streaming}
-                      </p>
-                    )}
+                    {streaming && <MarkdownText text={streaming} />}
                     {streamingA2ui && (
                       <A2UIRenderer surface={streamingA2ui} onSuggestionClick={(q) => runTurn(q, 'chat')} />
                     )}

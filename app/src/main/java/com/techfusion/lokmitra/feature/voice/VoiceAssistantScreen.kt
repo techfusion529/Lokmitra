@@ -385,9 +385,10 @@ fun VoiceAssistantRoute(
                                             .clip(CircleShape)
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            msg.text,
+                                        SaarthiMarkdownText(
+                                            text = msg.text,
                                             color = onBg,
+                                            accentColor = accentSaffron,
                                             style = MaterialTheme.typography.bodyLarge
                                         )
                                         msg.a2ui?.let { surface ->
@@ -462,9 +463,10 @@ fun VoiceAssistantRoute(
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         if (uiState.streamingReply.isNotEmpty()) {
-                                            Text(
-                                                uiState.streamingReply,
+                                            SaarthiMarkdownText(
+                                                text = uiState.streamingReply,
                                                 color = onBg,
+                                                accentColor = accentSaffron,
                                                 style = MaterialTheme.typography.bodyLarge
                                             )
                                         }
