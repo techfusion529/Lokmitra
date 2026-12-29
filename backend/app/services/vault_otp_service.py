@@ -136,26 +136,17 @@ def send_otp_email_smtp(settings: Settings, to_email: str, code: str) -> None:
               <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#cbd5e1;text-align:center;">
                 Use the one-time verification code below to unlock your Documents Vault for this browser session:
               </p>
-              <!-- One-Click Selectable OTP Code Box -->
+              <!-- One-Click Selectable OTP Code Box with Copy Icon (no external tab) -->
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:linear-gradient(135deg,rgba(255,153,51,0.14),rgba(29,78,216,0.16),rgba(19,136,8,0.14));border:1px solid #3b5998;border-radius:14px;">
                 <tr>
                   <td align="center" style="padding:20px 14px 12px;">
-                    <span style="display:inline-block;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#ffffff;padding-left:10px;user-select:all;-webkit-user-select:all;-moz-user-select:all;">{code}</span>
+                    <span style="display:inline-block;vertical-align:middle;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#ffffff;padding-left:10px;user-select:all;-webkit-user-select:all;-moz-user-select:all;">{code}</span>
+                    <span title="Select &amp; copy code" style="display:inline-block;vertical-align:middle;margin-left:10px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.20);font-size:15px;line-height:1;color:#cbd5e1;">&#10697;</span>
                   </td>
                 </tr>
                 <tr>
                   <td align="center" style="padding:0 14px 14px;font-size:11px;color:#93c5fd;">
                     Tap or double-click the code above to select &amp; copy all 6 digits
-                  </td>
-                </tr>
-              </table>
-              <!-- Copy OTP Button (uses #fragment so OTP is never sent to server or logs) -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;">
-                <tr>
-                  <td align="center">
-                    <a href="https://lokmitra-app-20261221.web.app/copy-otp.html#{code}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:linear-gradient(90deg,#FF9933 0%,#138808 100%);color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;letter-spacing:0.3px;">
-                      Copy OTP
-                    </a>
                   </td>
                 </tr>
               </table>
