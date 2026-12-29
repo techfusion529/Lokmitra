@@ -59,3 +59,50 @@ def test_aadhaar_xml_extracts_embedded_photo_data_url():
     assert res.extracted_fields["holder_name"] == "Sai Sudhane"
     assert res.extracted_fields["father_name"] == "Govindaraj"
     assert res.extracted_fields["photo_data_url"].startswith("data:image/jpeg;base64,")
+
+
+def test_profile_photo_upload_validation_and_removal():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    from app.core.database import Base, get_db
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    TestingSession = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+    Base.metadata.create_all(bind=engine)
+
+    import os
+    os.environ["APP_ENV"] = "test"
+    os.environ["AUTH_MODE"] = "dev_header"
+    get_settings.cache_clear()
+    app = create_app()
+
+    def _override_db():
+        s = TestingSession()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = _override_db
+    with TestClient(app) as client:
+        h = {"X-User-Id": "photo-user-1"}
+        valid_url = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0" + b"1" * 100).decode("ascii")
+
+        # Save valid JPEG data URL
+        r = client.put("/api/v1/users/profile", json={"photo_data_url": valid_url}, headers=h)
+        assert r.status_code == 200
+        assert r.json()["photo_data_url"] == valid_url
+
+        # Reject SVG / non-raster image data URL
+        bad = client.put(
+            "/api/v1/users/profile",
+            json={"photo_data_url": "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="},
+            headers=h,
+        )
+        assert bad.status_code == 400
+
+        # Clear on empty string
+        cleared = client.put("/api/v1/users/profile", json={"photo_data_url": ""}, headers=h)
+        assert cleared.status_code == 200
+        assert cleared.json()["photo_data_url"] is None

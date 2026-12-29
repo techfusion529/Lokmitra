@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebas
 import {
   AlertCircle,
   Bookmark,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -56,6 +57,7 @@ import {
   type BadgeTone,
 } from './components/UiPrimitives'
 import { DocCard } from './components/DocCard'
+import { DictateMicButton } from './components/DictateMicButton'
 import { VaultAuthGate } from './components/VaultAuthGate'
 import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay'
 
@@ -205,6 +207,9 @@ export default function App() {
   const [showEditProfile, setShowEditProfile] = useState(false)
   const [profileDraft, setProfileDraft] = useState<Partial<CitizenProfile>>({})
   const [savingProfile, setSavingProfile] = useState(false)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null)
+  const photoInputRef = useRef<HTMLInputElement | null>(null)
 
   const [dlSession, setDlSession] = useState<DigiLockerSession | null>(null)
   const [consentGiven, setConsentGiven] = useState(false)
@@ -613,6 +618,68 @@ export default function App() {
     }
   }
 
+  const resizeAvatarToDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onerror = () => reject(new Error('Could not read image file.'))
+      reader.onload = () => {
+        const img = new Image()
+        img.onerror = () => reject(new Error('Unsupported image format.'))
+        img.onload = () => {
+          const size = 256
+          const canvas = document.createElement('canvas')
+          canvas.width = size
+          canvas.height = size
+          const ctx = canvas.getContext('2d')
+          if (!ctx) return reject(new Error('Canvas unavailable.'))
+          const minSide = Math.min(img.width, img.height)
+          const sx = (img.width - minSide) / 2
+          const sy = (img.height - minSide) / 2
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size)
+          resolve(canvas.toDataURL('image/jpeg', 0.84))
+        }
+        img.src = String(reader.result || '')
+      }
+      reader.readAsDataURL(file)
+    })
+
+  const handleProfilePhotoSelected = async (file: File | undefined | null) => {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhotoNotice('Please choose a JPEG, PNG, or WebP photo.')
+      return
+    }
+    setUploadingPhoto(true)
+    setPhotoNotice(null)
+    try {
+      const dataUrl = await resizeAvatarToDataUrl(file)
+      const updated = await api.updateProfile({ photo_data_url: dataUrl })
+      setProfile(updated)
+      setPhotoNotice('Profile photo updated!')
+      window.setTimeout(() => setPhotoNotice(null), 2600)
+    } catch (err) {
+      setPhotoNotice(err instanceof Error ? err.message : 'Could not update photo.')
+    } finally {
+      setUploadingPhoto(false)
+      if (photoInputRef.current) photoInputRef.current.value = ''
+    }
+  }
+
+  const handleRemoveProfilePhoto = async () => {
+    setUploadingPhoto(true)
+    setPhotoNotice(null)
+    try {
+      const updated = await api.updateProfile({ photo_data_url: '' })
+      setProfile(updated)
+      setPhotoNotice('Profile photo removed.')
+      window.setTimeout(() => setPhotoNotice(null), 2400)
+    } catch (err) {
+      setPhotoNotice(err instanceof Error ? err.message : 'Could not remove photo.')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
   const handleSaveProfile = async () => {
     setSavingProfile(true)
     try {
@@ -1015,6 +1082,8 @@ export default function App() {
                       ['healthcare', 'filter_healthcare'],
                       ['education', 'filter_education'],
                       ['housing', 'filter_housing'],
+                      ['women', 'filter_women'],
+                      ['social', 'filter_social'],
                     ].map(([cat, labelKey]) => (
                       <FilterChip
                         key={cat}
@@ -1169,8 +1238,15 @@ export default function App() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={t('discover_search')}
-                    className="lm-input !pl-10"
+                    className="lm-input !pl-10 !pr-11"
                   />
+                  <div className="pointer-events-auto absolute right-2 top-1/2 -translate-y-1/2">
+                    <DictateMicButton
+                      contextType="search"
+                      languageCode={langCode === 'en' ? 'en-IN' : langCode === 'or' ? 'or-IN' : `${langCode}-IN`}
+                      onResult={(txt) => setSearch(txt)}
+                    />
+                  </div>
                 </div>
 
                 {/* Jurisdiction Chips */}
@@ -1939,22 +2015,43 @@ export default function App() {
                   {/* Profile & Eligibility Details Card */}
                   <div className="lm-card space-y-3 p-4">
                     <div className="flex items-center gap-3">
-                      {profile?.photo_data_url ? (
-                        <img
-                          src={profile.photo_data_url}
-                          alt={displayName}
-                          className="h-[58px] w-[58px] shrink-0 rounded-full object-cover shadow-md"
-                        />
-                      ) : (
-                        <div
-                          className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full text-base font-bold text-white shadow-md"
-                          style={{
-                            background: 'linear-gradient(135deg, #FF9933 0%, #1D4ED8 52%, #138808 100%)',
-                          }}
+                      <input
+                        ref={photoInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => handleProfilePhotoSelected(e.target.files?.[0])}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        disabled={uploadingPhoto}
+                        title="Upload profile photo"
+                        aria-label="Upload profile photo"
+                        className="group relative h-[64px] w-[64px] shrink-0 rounded-full cursor-pointer focus:outline-none disabled:opacity-60"
+                      >
+                        {profile?.photo_data_url ? (
+                          <img
+                            src={profile.photo_data_url}
+                            alt={displayName}
+                            className="h-full w-full rounded-full object-cover shadow-md transition group-hover:brightness-90"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-full w-full items-center justify-center rounded-full text-base font-bold text-white shadow-md transition group-hover:brightness-95"
+                            style={{
+                              background: 'linear-gradient(135deg, #FF9933 0%, #1D4ED8 52%, #138808 100%)',
+                            }}
+                          >
+                            {displayName.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <span
+                          className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#FF9933] text-white shadow-md ring-2 ring-white/90 transition group-hover:scale-105"
                         >
-                          {displayName.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
+                          <Camera className="h-3.5 w-3.5" />
+                        </span>
+                      </button>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[16px] font-bold">{localizedName}</div>
                         <div className="truncate text-xs" style={{ color: 'var(--lm-on-surface-muted)' }}>
@@ -1963,6 +2060,11 @@ export default function App() {
                         {user.email && (
                           <div className="truncate text-[11px]" style={{ color: 'var(--lm-primary)' }}>
                             {user.email}
+                          </div>
+                        )}
+                        {photoNotice && (
+                          <div className="mt-0.5 text-[11px] font-medium" style={{ color: 'var(--lm-verified-fg)' }}>
+                            {photoNotice}
                           </div>
                         )}
                       </div>
@@ -2284,15 +2386,62 @@ export default function App() {
             <p className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
               {t('profile_aadhaar_sync_note')}
             </p>
+            <div className="flex items-center gap-3 rounded-xl p-2.5" style={{ background: 'var(--lm-subsurface)' }}>
+              {profile?.photo_data_url ? (
+                <img
+                  src={profile.photo_data_url}
+                  alt={displayName}
+                  className="h-12 w-12 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <div
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                  style={{ background: 'linear-gradient(135deg, #FF9933 0%, #1D4ED8 52%, #138808 100%)' }}
+                >
+                  {displayName.slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={() => photoInputRef.current?.click()}
+                  className="lm-btn-outlined !min-h-[34px] !px-3 !py-1 !text-xs"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>{uploadingPhoto ? 'Uploading…' : 'Upload Photo'}</span>
+                </button>
+                {profile?.photo_data_url && (
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={handleRemoveProfilePhoto}
+                    className="rounded-lg px-2.5 py-1 text-xs font-medium hover:opacity-80 cursor-pointer"
+                    style={{ color: 'var(--lm-danger-fg)' }}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
             <label className="block space-y-1">
               <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
                 Full Name
               </span>
-              <input
-                value={profileDraft.full_name || ''}
-                onChange={(e) => setProfileDraft({ ...profileDraft, full_name: e.target.value })}
-                className="lm-input"
-              />
+              <div className="relative">
+                <input
+                  value={profileDraft.full_name || ''}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, full_name: e.target.value })}
+                  className="lm-input !pr-11"
+                />
+                <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                  <DictateMicButton
+                    contextType="profile_name"
+                    languageCode="en-IN"
+                    onResult={(txt) => setProfileDraft((p) => ({ ...p, full_name: txt }))}
+                  />
+                </div>
+              </div>
             </label>
             <StateDistrictDropdownPair
               selectedState={profileDraft.domicile_state || selectedState}
@@ -2317,11 +2466,20 @@ export default function App() {
                 <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
                   {t('profile_father')}
                 </span>
-                <input
-                  value={profileDraft.father_name || ''}
-                  onChange={(e) => setProfileDraft({ ...profileDraft, father_name: e.target.value })}
-                  className="lm-input"
-                />
+                <div className="relative">
+                  <input
+                    value={profileDraft.father_name || ''}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, father_name: e.target.value })}
+                    className="lm-input !pr-11"
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                    <DictateMicButton
+                      contextType="profile_name"
+                      languageCode="en-IN"
+                      onResult={(txt) => setProfileDraft((p) => ({ ...p, father_name: txt }))}
+                    />
+                  </div>
+                </div>
               </label>
             </div>
             <div className="space-y-1.5">

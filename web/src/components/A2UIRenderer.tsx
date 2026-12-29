@@ -15,15 +15,15 @@ const IMAGE_PATHS: Record<string, string> = {
 function kpiValueColor(tone: string): string {
   switch (tone) {
     case 'verified':
-      return '#34D399'
+      return 'var(--lm-verified-fg)'
     case 'saffron':
-      return '#FB923C'
+      return 'var(--lm-saffron-fg)'
     case 'danger':
-      return '#F87171'
+      return 'var(--lm-danger-fg)'
     case 'primary':
-      return '#93C5FD'
+      return '#3B82F6'
     default:
-      return '#E2E8F0'
+      return 'var(--lm-on-surface)'
   }
 }
 
@@ -55,7 +55,10 @@ export function A2UIRenderer({
                 </div>
               </div>
               {comp.summary && (
-                <p className="bg-white/[0.03] px-3.5 py-2 text-xs leading-relaxed text-slate-300">
+                <p
+                  className="px-3.5 py-2 text-xs leading-relaxed"
+                  style={{ background: 'var(--lm-subsurface)', color: 'var(--lm-on-surface-variant)' }}
+                >
                   {comp.summary}
                 </p>
               )}
@@ -67,11 +70,15 @@ export function A2UIRenderer({
           return (
             <div
               key={idx}
-              className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-y border-white/10 py-2.5 sm:grid-cols-4"
+              className="grid grid-cols-2 gap-x-4 gap-y-2.5 py-2.5 sm:grid-cols-4"
+              style={{ borderTop: '1px solid var(--lm-outline-variant)', borderBottom: '1px solid var(--lm-outline-variant)' }}
             >
               {comp.items.map((kpi, kIdx) => (
                 <div key={kIdx} className="min-w-0">
-                  <div className="truncate text-[10px] uppercase tracking-wider text-slate-400">
+                  <div
+                    className="truncate text-[10px] uppercase tracking-wider"
+                    style={{ color: 'var(--lm-on-surface-muted)' }}
+                  >
                     {kpi.label}
                   </div>
                   <div
@@ -89,10 +96,18 @@ export function A2UIRenderer({
         if (comp.type === 'table') {
           return (
             <div key={idx} className="space-y-1.5">
-              <div className="text-xs font-semibold text-slate-200">{comp.title}</div>
+              <div className="text-xs font-semibold" style={{ color: 'var(--lm-on-surface)' }}>
+                {comp.title}
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[12px]">
-                  <thead className="border-b border-white/12 text-[11px] text-slate-400">
+                  <thead
+                    className="text-[11px]"
+                    style={{
+                      borderBottom: '1px solid var(--lm-outline)',
+                      color: 'var(--lm-on-surface-muted)',
+                    }}
+                  >
                     <tr>
                       {comp.columns.map((col, cIdx) => (
                         <th key={cIdx} className="whitespace-nowrap py-1.5 pr-4 font-medium">
@@ -101,9 +116,9 @@ export function A2UIRenderer({
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.07] text-slate-200">
+                  <tbody style={{ color: 'var(--lm-on-surface)' }}>
                     {comp.rows.map((row, rIdx) => (
-                      <tr key={rIdx}>
+                      <tr key={rIdx} style={{ borderBottom: '1px solid var(--lm-outline-variant)' }}>
                         {row.map((cell, cellIdx) => {
                           const isStatusCol =
                             cellIdx === row.length - 1 &&
@@ -135,14 +150,21 @@ export function A2UIRenderer({
         if (comp.type === 'links') {
           return (
             <div key={idx} className="flex flex-wrap items-center gap-2">
-              <span className="mr-1 text-[11px] font-medium text-slate-400">{comp.title}:</span>
+              <span className="mr-1 text-[11px] font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                {comp.title}:
+              </span>
               {comp.items.map((link, lIdx) => (
                 <a
                   key={lIdx}
                   href={link.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/12 px-3 py-1 text-[11px] font-medium text-sky-200 no-underline transition hover:bg-sky-500/22"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium no-underline transition hover:opacity-85"
+                  style={{
+                    background: 'var(--lm-primary-container)',
+                    color: 'var(--lm-on-primary-container)',
+                    border: '1px solid var(--lm-outline-variant)',
+                  }}
                 >
                   <span className="truncate max-w-[200px]">{link.label}</span>
                   <ExternalLink className="h-3 w-3 shrink-0 opacity-80" />
@@ -160,9 +182,14 @@ export function A2UIRenderer({
                   key={sIdx}
                   type="button"
                   onClick={() => onSuggestionClick(s)}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-white/[0.12] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition hover:opacity-85 cursor-pointer"
+                  style={{
+                    background: 'var(--lm-subsurface)',
+                    border: '1px solid var(--lm-outline)',
+                    color: 'var(--lm-on-surface)',
+                  }}
                 >
-                  <Sparkles className="h-3 w-3 text-[#FB923C]" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--lm-primary)' }} />
                   <span>{s}</span>
                 </button>
               ))}

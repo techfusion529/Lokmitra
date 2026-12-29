@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -54,6 +54,7 @@ class CitizenProfileUpdateRequest(BaseModel):
     domicile_state: Optional[str] = None
     district: Optional[str] = None
     employment_status: Optional[str] = None
+    photo_data_url: Optional[str] = None
     onboarding_completed: Optional[bool] = None
 
 
@@ -103,16 +104,20 @@ def put_profile(
     user_id: str = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> CitizenProfileResponse:
-    profile = update_profile_fields(
-        db,
-        user_id,
-        full_name=body.full_name,
-        date_of_birth=body.date_of_birth,
-        gender=body.gender,
-        father_name=body.father_name,
-        domicile_state=body.domicile_state,
-        district=body.district,
-        employment_status=body.employment_status,
-        onboarding_completed=body.onboarding_completed,
-    )
+    try:
+        profile = update_profile_fields(
+            db,
+            user_id,
+            full_name=body.full_name,
+            date_of_birth=body.date_of_birth,
+            gender=body.gender,
+            father_name=body.father_name,
+            domicile_state=body.domicile_state,
+            district=body.district,
+            employment_status=body.employment_status,
+            photo_data_url=body.photo_data_url,
+            onboarding_completed=body.onboarding_completed,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return _to_profile_response(profile)

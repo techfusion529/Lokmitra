@@ -305,11 +305,12 @@ def _resolve_grounding(
     # when the citizen is greeting, asking about education, housing, jobs, etc.
     overview_tokens = ("all schemes", "list schemes", "available schemes", "compare schemes", "show schemes", "what schemes", "which schemes", "schemes for me")
     category_keywords = {
-        "AGRICULTURE": ("farm", "farmer", "kisan", "crop", "land", "agricultur", "tractor", "seed", "irrigation"),
-        "HEALTHCARE": ("health", "hospital", "medical", "doctor", "insurance", "ayushman", "pmjay", "pm-jay", "treatment", "medicine"),
-        "EDUCATION": ("student", "scholarship", "college", "school", "study", "education", "laptop", "tuition", "degree"),
-        "HOUSING": ("house", "home", "housing", "awas", "rent", "flat", "construction"),
-        "SOCIAL_SECURITY": ("pension", "widow", "senior", "elderly", "retired", "woman", "women", "disability", "monthly"),
+        "AGRICULTURE": ("farm", "farmer", "kisan", "crop", "land", "agricultur", "tractor", "seed", "irrigation", "fasal", "kcc"),
+        "HEALTHCARE": ("health", "hospital", "medical", "doctor", "insurance", "ayushman", "pmjay", "pm-jay", "treatment", "medicine", "generic", "abha"),
+        "EDUCATION": ("student", "scholarship", "college", "school", "study", "education", "laptop", "tuition", "degree", "skill", "loan", "vidyalaxmi", "pmkvy"),
+        "HOUSING": ("house", "home", "housing", "awas", "rent", "flat", "construction", "solar", "electricity", "bijli", "pmay"),
+        "WOMEN_AND_CHILD": ("woman", "women", "girl", "daughter", "mother", "maternity", "pregnant", "lpg", "gas", "ujjwala", "sukanya", "lakshmi", "ladli", "subhadra", "kanyashree"),
+        "SOCIAL_SECURITY": ("pension", "widow", "senior", "elderly", "retired", "disability", "artisan", "vendor", "business", "mudra", "vishwakarma", "svanidhi", "apy", "micro", "monthly"),
     }
 
     if matched is not None:
@@ -528,6 +529,100 @@ async def voice_stt(
         }
     except SarvamError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+class DictateResponse(BaseModel):
+    text: str
+    transcript: str
+    corrections_count: int = 0
+    language_code: str
+    model: str
+    provider: str
+
+
+def _vocabulary_for_context(context_type: str, extra_raw: Optional[str]) -> list[str]:
+    base_terms: dict[str, list[str]] = {
+        "search": [
+            "PM-KISAN",
+            "Ayushman Bharat",
+            "PM-JAY",
+            "DigiLocker",
+            "NFSA",
+            "ABHA",
+            "UDID",
+            "scholarship",
+            "pension",
+            "ration card",
+            "income certificate",
+            "caste certificate",
+            "domicile certificate",
+            "housing",
+        ],
+        "chat": [
+            "PM-KISAN",
+            "Ayushman Bharat",
+            "PM-JAY",
+            "DigiLocker",
+            "Aadhaar",
+            "PAN",
+            "Driving Licence",
+            "scholarship",
+            "eligibility",
+            "income certificate",
+            "caste certificate",
+            "domicile certificate",
+            "land record",
+        ],
+        "profile_name": ["Puducherry", "Tamil Nadu", "West Bengal", "Karnataka", "Kerala", "Maharashtra"],
+        "notes": ["DigiLocker", "income certificate", "caste certificate", "land record", "verified", "pending"],
+    }
+    words = list(base_terms.get((context_type or "search").lower(), base_terms["search"]))
+    if (context_type or "").lower() in {"search", "chat"}:
+        for s in list_scheme_definitions()[:15]:
+            words.append(s.name)
+    if extra_raw:
+        try:
+            parsed = json.loads(extra_raw)
+            if isinstance(parsed, list):
+                words.extend(str(item) for item in parsed if str(item).strip())
+        except Exception:
+            words.extend(part.strip() for part in extra_raw.split(",") if part.strip())
+    return words
+
+
+@router.post("/dictate", response_model=DictateResponse, dependencies=[Depends(enforce_rate_limit)])
+async def voice_dictate(
+    file: UploadFile = File(...),
+    language_code: Optional[str] = Form(default="auto"),
+    context_type: str = Form(default="search"),
+    vocabulary: Optional[str] = Form(default=None),
+    _user_id: str = Depends(get_current_user_id),
+    service: SarvamService = Depends(get_sarvam_service),
+) -> DictateResponse:
+    """Smart dictation via Sarvam Dictate (/v2/dictate) for search, forms, profile & chat input."""
+    audio_bytes = await file.read(_MAX_AUDIO_BYTES + 1)
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail={"error_code": "EMPTY_AUDIO", "message": "No audio uploaded."})
+    if len(audio_bytes) > _MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail={"error_code": "AUDIO_TOO_LARGE", "message": "Audio exceeds 10 MB."})
+    try:
+        res = await service.dictate(
+            audio_bytes=audio_bytes,
+            filename=file.filename or "dictation.wav",
+            content_type=(file.content_type or "audio/wav").split(";")[0].strip() or "audio/wav",
+            language_code=language_code,
+            vocabulary=_vocabulary_for_context(context_type, vocabulary),
+        )
+        return DictateResponse(
+            text=res.text,
+            transcript=res.transcript,
+            corrections_count=len(res.corrections),
+            language_code=res.language_code,
+            model=res.model,
+            provider=res.provider,
+        )
+    except SarvamError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"error_code": exc.error_code, "message": exc.message}) from exc
 
 
 @router.post("/tts", response_model=TtsResponse, dependencies=[Depends(enforce_rate_limit)])

@@ -160,3 +160,13 @@ data class ChatSessionDetailDto(
     @SerialName("language_code") val languageCode: String = "en-IN",
     val messages: List<PersistedChatMessageDto> = emptyList()
 )
+
+@Serializable
+data class DictateResponseDto(
+    val text: String = "",
+    val transcript: String = "",
+    @SerialName("corrections_count") val correctionsCount: Int = 0,
+    @SerialName("language_code") val languageCode: String = "en-IN",
+    val model: String = "dictate-v1",
+    val provider: String = "sarvam_dictate"
+)

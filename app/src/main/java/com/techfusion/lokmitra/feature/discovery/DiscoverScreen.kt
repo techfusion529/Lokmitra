@@ -63,6 +63,7 @@ import com.techfusion.lokmitra.core.design.components.StatusBadge
 import com.techfusion.lokmitra.domain.model.JurisdictionType
 import com.techfusion.lokmitra.domain.model.SchemeCategory
 import com.techfusion.lokmitra.domain.model.SchemeDataSource
+import com.techfusion.lokmitra.feature.voice.DictateMicButton
 import com.techfusion.lokmitra.domain.model.SchemeDetail
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -128,6 +129,13 @@ fun DiscoverRoute(
                 onValueChange = viewModel::updateSearch,
                 placeholder = { Text(stringResource(R.string.discover_search_hint)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    DictateMicButton(
+                        contextType = "search",
+                        languageCode = uiState.selectedLanguage.bcp47Code,
+                        onResult = { viewModel.updateSearch(it) }
+                    )
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()

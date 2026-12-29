@@ -2,6 +2,7 @@ package com.techfusion.lokmitra.core.network
 
 import com.techfusion.lokmitra.data.remote.dto.BenefitApplicationDto
 import com.techfusion.lokmitra.data.remote.dto.CreateDigiLockerSdkSessionRequestDto
+import com.techfusion.lokmitra.data.remote.dto.DictateResponseDto
 import com.techfusion.lokmitra.data.remote.dto.StartApplicationRequestDto
 import com.techfusion.lokmitra.data.remote.dto.UpdateApplicationRequestDto
 import com.techfusion.lokmitra.data.remote.dto.HybridDigiLockerSessionResponseDto
@@ -178,6 +179,15 @@ interface LokMitraApiService {
         @Part("language_code") languageCode: RequestBody? = null,
         @Part("mode") mode: RequestBody? = null
     ): VoiceSttResponseDto
+
+    @Multipart
+    @POST("api/v1/voice/dictate")
+    suspend fun dictateVoiceAudio(
+        @Part file: MultipartBody.Part,
+        @Part("language_code") languageCode: RequestBody? = null,
+        @Part("context_type") contextType: RequestBody? = null,
+        @Part("vocabulary") vocabulary: RequestBody? = null
+    ): DictateResponseDto
 
     @POST("api/v1/voice/turn")
     suspend fun sendVoiceTurn(@Body request: VoiceTurnRequestDto): VoiceTurnResponseDto
