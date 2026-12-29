@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,7 @@ fun A2UISurfaceRenderer(
     onSuggestionClick: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     if (surface.components.isEmpty()) return
 
     Column(
@@ -84,8 +86,8 @@ fun A2UISurfaceRenderer(
                                 Surface(
                                     onClick = { onSuggestionClick(label) },
                                     shape = RoundedCornerShape(999.dp),
-                                    color = Color.White.copy(alpha = 0.06f),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                                    color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFCBD8EB))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -95,10 +97,14 @@ fun A2UISurfaceRenderer(
                                         Icon(
                                             Icons.Outlined.AutoAwesome,
                                             contentDescription = null,
-                                            tint = Color(0xFFFB923C),
+                                            tint = if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C),
                                             modifier = Modifier.size(13.dp)
                                         )
-                                        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.92f))
+                                        Text(
+                                            label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isDark) Color.White.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
                                 }
                             }
@@ -139,6 +145,7 @@ private fun A2UICleanBanner(obj: JsonObject) {
 
 @Composable
 private fun A2UIMetricStrip(items: JsonArray) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -151,18 +158,25 @@ private fun A2UIMetricStrip(items: JsonArray) {
             val value = obj["value"]?.jsonPrimitive?.content.orEmpty()
             val tone = obj["tone"]?.jsonPrimitive?.content.orEmpty()
             val accent = when (tone) {
-                "verified" -> Color(0xFF34D399)
-                "saffron" -> Color(0xFFFB923C)
-                "danger" -> Color(0xFFF87171)
-                "primary" -> Color(0xFF60A5FA)
-                else -> Color(0xFFCBD5E1)
+                "verified" -> if (isDark) Color(0xFF34D399) else Color(0xFF138808)
+                "saffron" -> if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
+                "danger" -> if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+                "primary" -> if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+                else -> if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)
             }
             Column(
                 modifier = Modifier
-                    .background(Color.White.copy(alpha = 0.05f), RoundedCornerShape(10.dp))
+                    .background(
+                        if (isDark) Color.White.copy(alpha = 0.05f) else Color(0xFFEAF1FB),
+                        RoundedCornerShape(10.dp)
+                    )
                     .padding(horizontal = 11.dp, vertical = 7.dp)
             ) {
-                Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.56f))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isDark) Color.White.copy(alpha = 0.56f) else Color(0xFF64748B)
+                )
                 Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = accent)
             }
         }
@@ -171,26 +185,31 @@ private fun A2UIMetricStrip(items: JsonArray) {
 
 @Composable
 private fun A2UIHairlineTable(obj: JsonObject) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val onBg = MaterialTheme.colorScheme.onSurface
+    val onBgMuted = MaterialTheme.colorScheme.onSurfaceVariant
+    val dividerStrong = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFCBD8EB)
+    val dividerSoft = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFE2E8F0)
     val title = obj["title"]?.jsonPrimitive?.content.orEmpty()
     val cols = obj["columns"]?.jsonArray?.mapNotNull { it.jsonPrimitive.content } ?: emptyList()
     val rows = obj["rows"]?.jsonArray?.map { row -> row.jsonArray.map { it.jsonPrimitive.content } } ?: emptyList()
     if (rows.isEmpty()) return
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.85f))
+        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = onBg.copy(alpha = 0.9f))
         if (cols.isNotEmpty()) {
             Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)) {
                 cols.forEachIndexed { idx, col ->
                     Text(
                         col,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.52f),
+                        color = onBgMuted,
                         modifier = Modifier.weight(if (idx == 0) 1.5f else 1f)
                     )
                 }
             }
         }
-        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+        HorizontalDivider(color = dividerStrong)
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -200,14 +219,14 @@ private fun A2UIHairlineTable(obj: JsonObject) {
                     Text(
                         cell,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (idx == 0) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.72f),
+                        color = if (idx == 0) onBg else onBgMuted,
                         modifier = Modifier.weight(if (idx == 0) 1.5f else 1f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+            HorizontalDivider(color = dividerSoft)
         }
     }
 }
@@ -215,6 +234,7 @@ private fun A2UIHairlineTable(obj: JsonObject) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun A2UIPortalChips(obj: JsonObject, onOpenUrl: (String) -> Unit) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val items = obj["items"]?.jsonArray ?: return
     if (items.isEmpty()) return
     FlowRow(
@@ -229,15 +249,26 @@ private fun A2UIPortalChips(obj: JsonObject, onOpenUrl: (String) -> Unit) {
             Surface(
                 onClick = { onOpenUrl(url) },
                 shape = RoundedCornerShape(999.dp),
-                color = Color(0xFF60A5FA).copy(alpha = 0.14f)
+                color = if (isDark) Color(0xFF60A5FA).copy(alpha = 0.14f) else Color(0xFFDBEAFE)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFFBFDBFE), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isDark) Color(0xFFBFDBFE) else Color(0xFF163268),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.width(5.dp))
-                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open", tint = Color(0xFF93C5FD), modifier = Modifier.size(13.dp))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = "Open",
+                        tint = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                        modifier = Modifier.size(13.dp)
+                    )
                 }
             }
         }

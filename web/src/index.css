@@ -137,14 +137,16 @@ body {
   box-sizing: border-box;
 }
 
-/* Android AmbientGlassCanvas exact mesh backdrop */
-.lm-ambient-canvas {
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  min-height: 100dvh;
-  overflow-x: clip;
-  background: linear-gradient(180deg, var(--lm-bg-0) 0%, var(--lm-bg-1) 50%, var(--lm-bg-2) 100%);
+@layer components {
+  /* Android AmbientGlassCanvas exact mesh backdrop */
+  .lm-ambient-canvas {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
+    background: linear-gradient(180deg, var(--lm-bg-0) 0%, var(--lm-bg-1) 50%, var(--lm-bg-2) 100%);
+  }
 }
 
 .lm-ambient-orbs {

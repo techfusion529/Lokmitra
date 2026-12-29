@@ -187,10 +187,13 @@ export function VoiceAssistantOverlay({
 
   useEffect(() => {
     loadSessions()
-    const prevOverflow = document.body.style.overflow
+    const prevHtmlOverflow = document.documentElement.style.overflow
+    const prevBodyOverflow = document.body.style.overflow
+    document.documentElement.style.overflow = 'hidden'
     document.body.style.overflow = 'hidden'
     return () => {
-      document.body.style.overflow = prevOverflow
+      document.documentElement.style.overflow = prevHtmlOverflow
+      document.body.style.overflow = prevBodyOverflow
     }
   }, [])
 
@@ -848,8 +851,15 @@ export function VoiceAssistantOverlay({
 
   return (
     <div
-      className="lm-ambient-canvas fixed inset-0 z-50 flex flex-col overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden"
       style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        width: '100vw',
+        height: '100dvh',
+        overflow: 'hidden',
+        background: 'linear-gradient(180deg, var(--lm-bg-0) 0%, var(--lm-bg-1) 50%, var(--lm-bg-2) 100%)',
         color: 'var(--lm-on-surface)',
       }}
     >
@@ -872,9 +882,9 @@ export function VoiceAssistantOverlay({
         </div>
       )}
 
-      <div className="relative z-10 flex h-full w-full flex-col">
+      <div className="relative z-10 flex h-full min-h-0 w-full flex-col">
         <header
-          className="mx-auto flex w-full max-w-[960px] flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4"
+          className="mx-auto flex w-full max-w-[960px] shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4"
         >
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -1043,10 +1053,10 @@ export function VoiceAssistantOverlay({
 
         {activeMode === 'chat' ? (
           <>
-            <div className="lm-no-scrollbar mt-1 w-full flex-1 overflow-y-auto px-4 pb-4 sm:px-6">
+            <div className="lm-no-scrollbar mt-1 min-h-0 w-full flex-1 overflow-y-auto px-4 pb-4 sm:px-6">
               <div className="mx-auto flex min-h-full w-full max-w-[920px] flex-col space-y-6">
               {messages.length === 0 && !streaming && (
-                <div className="mx-auto my-auto flex max-w-xl flex-col items-center justify-center space-y-5 py-8 text-center">
+                <div className="mx-auto my-auto flex max-w-xl flex-col items-center justify-center space-y-4 py-4 text-center">
                   <div className="space-y-2.5">
                     <img
                       src="/assets/saarthi_avatar.png"
@@ -1193,7 +1203,7 @@ export function VoiceAssistantOverlay({
               </div>
             </div>
 
-            <div className="mx-auto w-full max-w-[920px] px-4 pb-3 pt-2 sm:px-6 sm:pb-4">
+            <div className="mx-auto w-full max-w-[920px] shrink-0 px-4 pb-3 pt-2 sm:px-6 sm:pb-4">
               <div
                 className="flex items-center gap-1.5 rounded-full py-1.5 pl-4 pr-1.5 shadow-xl"
                 style={{
