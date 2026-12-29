@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.applications import router as applications_router
 from app.api.routes.auth import router as auth_router
+from app.api.routes.cowork import router as cowork_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.i18n_sarvam import router as i18n_sarvam_router
 from app.api.routes.schemes import router as schemes_router
@@ -58,6 +59,7 @@ def create_app() -> FastAPI:
 
     application.include_router(applications_router)
     application.include_router(auth_router)
+    application.include_router(cowork_router)
     application.include_router(documents_router)
     application.include_router(i18n_sarvam_router)
     application.include_router(schemes_router)
