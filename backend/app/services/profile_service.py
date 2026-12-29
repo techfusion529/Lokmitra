@@ -132,6 +132,25 @@ def sync_from_aadhaar_data(
     return profile
 
 
+_ALLOWED_PHOTO_PREFIXES = (
+    "data:image/jpeg;base64,",
+    "data:image/png;base64,",
+    "data:image/webp;base64,",
+)
+_MAX_PHOTO_DATA_URL_LEN = 450_000
+
+
+def _validate_photo_data_url(raw: str) -> Optional[str]:
+    clean = raw.strip()
+    if not clean:
+        return None
+    if len(clean) > _MAX_PHOTO_DATA_URL_LEN:
+        raise ValueError("Profile photo is too large. Please choose a smaller image.")
+    if not any(clean.startswith(prefix) for prefix in _ALLOWED_PHOTO_PREFIXES):
+        raise ValueError("Profile photo must be a JPEG, PNG, or WebP image.")
+    return clean
+
+
 def update_profile_fields(
     db: Session,
     user_id: str,
@@ -143,6 +162,7 @@ def update_profile_fields(
     domicile_state: Optional[str] = None,
     district: Optional[str] = None,
     employment_status: Optional[str] = None,
+    photo_data_url: Optional[str] = None,
     onboarding_completed: Optional[bool] = None,
 ) -> CitizenProfile:
     profile = get_or_sync_profile(db, user_id)
@@ -161,6 +181,8 @@ def update_profile_fields(
     if employment_status is not None:
         norm_emp = normalize_employment_status(employment_status)
         profile.employment_status = norm_emp if employment_status.strip() else None
+    if photo_data_url is not None:
+        profile.photo_data_url = _validate_photo_data_url(photo_data_url)
     if onboarding_completed:
         profile.onboarding_completed_at = profile.onboarding_completed_at or _utcnow()
     profile.updated_at = _utcnow()
@@ -188,5 +210,5 @@ def _apply_aadhaar_fields(
     _set("domicile_state", str(extracted_data.get("domicile_state") or "").strip()[:80] or None)
     _set("district", str(extracted_data.get("district") or "").strip()[:80] or None)
     raw_photo = str(extracted_data.get("photo_data_url") or "").strip()
-    if raw_photo.startswith("data:image/") and len(raw_photo) <= 380_000:
-        _set("photo_data_url", raw_photo)
+    if raw_photo.startswith("data:image/") and len(raw_photo) <= 380_000 and not profile.photo_data_url:
+        profile.photo_data_url = raw_photo
