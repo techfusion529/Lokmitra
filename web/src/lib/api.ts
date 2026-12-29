@@ -327,6 +327,28 @@ export const api = {
       body: fd,
     })
   },
+  dictateVoice: (
+    blob: Blob,
+    contextType: 'search' | 'profile_name' | 'chat' | 'notes' = 'search',
+    languageCode = 'auto',
+    filename = 'dictation.wav',
+  ) => {
+    const fd = new FormData()
+    fd.append('file', blob, filename)
+    fd.append('context_type', contextType)
+    fd.append('language_code', languageCode || 'auto')
+    return apiFetch<{
+      text: string
+      transcript: string
+      corrections_count: number
+      language_code: string
+      model: string
+      provider: string
+    }>('/api/v1/voice/dictate', {
+      method: 'POST',
+      body: fd,
+    })
+  },
   sendVoiceTurn: (payload: {
     utterance: string
     language_code: string

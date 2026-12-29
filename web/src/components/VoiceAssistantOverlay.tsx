@@ -640,15 +640,16 @@ export function VoiceAssistantOverlay({
         try {
           setIsSending(true)
           const wav = await convertBlobToWav16k(blob)
-          const stt = await api.transcribeVoice(wav, 'speech.wav', 'auto')
-          if (!stt.transcript.trim()) {
+          const dictated = await api.dictateVoice(wav, 'chat', 'auto', 'speech.wav')
+          const txt = (dictated.text || dictated.transcript || '').trim()
+          if (!txt) {
             setError("Didn't catch that clearly — please try speaking again.")
             setIsSending(false)
             return
           }
-          const iso = stt.language_code.split('-')[0].replace('od', 'or')
+          const iso = dictated.language_code.split('-')[0].replace('od', 'or')
           if (iso && iso !== langRef.current) onLanguageChange(iso)
-          await runTurn(stt.transcript, 'chat', stt.language_code)
+          await runTurn(txt, 'chat', dictated.language_code)
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Speech recognition failed.')
           setIsSending(false)

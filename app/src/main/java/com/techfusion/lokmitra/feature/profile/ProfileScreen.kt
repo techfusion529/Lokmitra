@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.techfusion.lokmitra.core.design.components.LanguagePickerBottomSheet
+import com.techfusion.lokmitra.feature.voice.DictateMicButton
 import androidx.compose.foundation.BorderStroke
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -462,6 +463,13 @@ fun ProfileRoute(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.profile_field_name)) },
+                    trailingIcon = {
+                        DictateMicButton(
+                            contextType = "profile_name",
+                            languageCode = "en-IN",
+                            onResult = { name = it }
+                        )
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -483,6 +491,13 @@ fun ProfileRoute(
                     value = fatherName,
                     onValueChange = { fatherName = it },
                     label = { Text(stringResource(R.string.profile_field_father_name)) },
+                    trailingIcon = {
+                        DictateMicButton(
+                            contextType = "profile_name",
+                            languageCode = "en-IN",
+                            onResult = { fatherName = it }
+                        )
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

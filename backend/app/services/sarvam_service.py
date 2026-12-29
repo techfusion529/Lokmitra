@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.integrations.sarvam.chat import ChatTurnResult, SarvamChatService
+from app.integrations.sarvam.dictate import DictateResult, SarvamDictateService
 from app.integrations.sarvam.client import SarvamClient
 from app.integrations.sarvam.exceptions import SarvamError
 from app.integrations.sarvam.languages import detect_indic_script_bcp47, resolve_language
@@ -80,6 +81,7 @@ class SarvamService:
         self._client = client or SarvamClient(settings)
         self.translator = SarvamTranslateService(settings, self._client)
         self.stt = SarvamSttService(settings, self._client)
+        self.dictate_client = SarvamDictateService(settings, self._client)
         self.tts = SarvamTtsService(settings, self._client)
         self.chat = SarvamChatService(settings, self._client)
         self.prism = SarvamPrismService(settings, self._client)
@@ -520,6 +522,45 @@ class SarvamService:
                 return normalized
             finally:
                 _TRANSLIT_LOCKS.pop(cache_key, None)
+
+    async def dictate(
+        self,
+        audio_bytes: bytes,
+        filename: str = "dictation.wav",
+        content_type: str = "audio/wav",
+        language_code: Optional[str] = None,
+        vocabulary: Optional[list[str]] = None,
+    ) -> DictateResult:
+        """Smart dictation via Sarvam Dictate (/v2/dictate) with graceful Saaras STT fallback."""
+        t0 = time.perf_counter()
+        try:
+            res = await self.dictate_client.dictate(
+                audio_bytes=audio_bytes,
+                filename=filename,
+                content_type=content_type,
+                language_code=language_code,
+                vocabulary=vocabulary,
+            )
+            self._record_usage("sarvam_dictate", res.model, res.language_code, "success", t0)
+            return res
+        except Exception:
+            self._record_usage("sarvam_dictate", "dictate-v1", language_code or "auto", "error", t0)
+            # Graceful fallback to Saaras v4 STT so the mic button stays reliable
+            stt_res = await self.transcribe(
+                audio_bytes=audio_bytes,
+                filename=filename,
+                content_type=content_type,
+                language_code=language_code,
+                mode="transcribe",
+            )
+            return DictateResult(
+                text=stt_res.transcript.strip(),
+                transcript=stt_res.transcript.strip(),
+                corrections=[],
+                language_code=stt_res.language_code,
+                model=stt_res.model,
+                provider="sarvam_saaras_fallback",
+            )
 
     async def transcribe(
         self,

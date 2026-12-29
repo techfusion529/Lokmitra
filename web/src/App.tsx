@@ -56,6 +56,7 @@ import {
   type BadgeTone,
 } from './components/UiPrimitives'
 import { DocCard } from './components/DocCard'
+import { DictateMicButton } from './components/DictateMicButton'
 import { VaultAuthGate } from './components/VaultAuthGate'
 import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay'
 
@@ -1169,8 +1170,15 @@ export default function App() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={t('discover_search')}
-                    className="lm-input !pl-10"
+                    className="lm-input !pl-10 !pr-11"
                   />
+                  <div className="pointer-events-auto absolute right-2 top-1/2 -translate-y-1/2">
+                    <DictateMicButton
+                      contextType="search"
+                      languageCode={langCode === 'en' ? 'en-IN' : langCode === 'or' ? 'or-IN' : `${langCode}-IN`}
+                      onResult={(txt) => setSearch(txt)}
+                    />
+                  </div>
                 </div>
 
                 {/* Jurisdiction Chips */}
@@ -2288,11 +2296,20 @@ export default function App() {
               <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
                 Full Name
               </span>
-              <input
-                value={profileDraft.full_name || ''}
-                onChange={(e) => setProfileDraft({ ...profileDraft, full_name: e.target.value })}
-                className="lm-input"
-              />
+              <div className="relative">
+                <input
+                  value={profileDraft.full_name || ''}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, full_name: e.target.value })}
+                  className="lm-input !pr-11"
+                />
+                <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                  <DictateMicButton
+                    contextType="profile_name"
+                    languageCode="en-IN"
+                    onResult={(txt) => setProfileDraft((p) => ({ ...p, full_name: txt }))}
+                  />
+                </div>
+              </div>
             </label>
             <StateDistrictDropdownPair
               selectedState={profileDraft.domicile_state || selectedState}
@@ -2317,11 +2334,20 @@ export default function App() {
                 <span className="text-xs font-medium" style={{ color: 'var(--lm-on-surface-muted)' }}>
                   {t('profile_father')}
                 </span>
-                <input
-                  value={profileDraft.father_name || ''}
-                  onChange={(e) => setProfileDraft({ ...profileDraft, father_name: e.target.value })}
-                  className="lm-input"
-                />
+                <div className="relative">
+                  <input
+                    value={profileDraft.father_name || ''}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, father_name: e.target.value })}
+                    className="lm-input !pr-11"
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                    <DictateMicButton
+                      contextType="profile_name"
+                      languageCode="en-IN"
+                      onResult={(txt) => setProfileDraft((p) => ({ ...p, father_name: txt }))}
+                    />
+                  </div>
+                </div>
               </label>
             </div>
             <div className="space-y-1.5">

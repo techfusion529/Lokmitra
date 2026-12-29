@@ -256,17 +256,22 @@ class VoiceAssistantViewModel @Inject constructor(
             }
             runCatching {
                 val part = MultipartBody.Part.createFormData("file", "speech.wav", wav.toRequestBody("audio/wav".toMediaType()))
-                val stt = apiService.transcribeVoiceAudio(part, null, "transcribe".toRequestBody("text/plain".toMediaType()))
-                val txt = stt.transcript.trim()
+                val dictated = apiService.dictateVoiceAudio(
+                    part,
+                    "auto".toRequestBody("text/plain".toMediaType()),
+                    "chat".toRequestBody("text/plain".toMediaType()),
+                    null
+                )
+                val txt = dictated.text.trim().ifBlank { dictated.transcript.trim() }
                 if (txt.isEmpty()) {
                     _uiState.update { it.copy(mode = VoiceSessionMode.IDLE, isSending = false, errorMessage = "Didn't catch that — try speaking again.") }
                     return@launch
                 }
-                val detected = AppLanguage.fromCode(stt.languageCode)
+                val detected = AppLanguage.fromCode(dictated.languageCode)
                 if (detected != _uiState.value.selectedLanguage) {
                     preferencesRepository.setPreferredLanguage(detected)
                 }
-                sendUtteranceInternal(txt, stt.languageCode, "chat")
+                sendUtteranceInternal(txt, dictated.languageCode, "chat")
             }.onFailure { e ->
                 _uiState.update { it.copy(mode = VoiceSessionMode.IDLE, isSending = false, errorMessage = e.message ?: "Speech recognition failed.") }
             }
