@@ -305,11 +305,12 @@ def _resolve_grounding(
     # when the citizen is greeting, asking about education, housing, jobs, etc.
     overview_tokens = ("all schemes", "list schemes", "available schemes", "compare schemes", "show schemes", "what schemes", "which schemes", "schemes for me")
     category_keywords = {
-        "AGRICULTURE": ("farm", "farmer", "kisan", "crop", "land", "agricultur", "tractor", "seed", "irrigation"),
-        "HEALTHCARE": ("health", "hospital", "medical", "doctor", "insurance", "ayushman", "pmjay", "pm-jay", "treatment", "medicine"),
-        "EDUCATION": ("student", "scholarship", "college", "school", "study", "education", "laptop", "tuition", "degree"),
-        "HOUSING": ("house", "home", "housing", "awas", "rent", "flat", "construction"),
-        "SOCIAL_SECURITY": ("pension", "widow", "senior", "elderly", "retired", "woman", "women", "disability", "monthly"),
+        "AGRICULTURE": ("farm", "farmer", "kisan", "crop", "land", "agricultur", "tractor", "seed", "irrigation", "fasal", "kcc"),
+        "HEALTHCARE": ("health", "hospital", "medical", "doctor", "insurance", "ayushman", "pmjay", "pm-jay", "treatment", "medicine", "generic", "abha"),
+        "EDUCATION": ("student", "scholarship", "college", "school", "study", "education", "laptop", "tuition", "degree", "skill", "loan", "vidyalaxmi", "pmkvy"),
+        "HOUSING": ("house", "home", "housing", "awas", "rent", "flat", "construction", "solar", "electricity", "bijli", "pmay"),
+        "WOMEN_AND_CHILD": ("woman", "women", "girl", "daughter", "mother", "maternity", "pregnant", "lpg", "gas", "ujjwala", "sukanya", "lakshmi", "ladli", "subhadra", "kanyashree"),
+        "SOCIAL_SECURITY": ("pension", "widow", "senior", "elderly", "retired", "disability", "artisan", "vendor", "business", "mudra", "vishwakarma", "svanidhi", "apy", "micro", "monthly"),
     }
 
     if matched is not None:

@@ -1082,6 +1082,8 @@ export default function App() {
                       ['healthcare', 'filter_healthcare'],
                       ['education', 'filter_education'],
                       ['housing', 'filter_housing'],
+                      ['women', 'filter_women'],
+                      ['social', 'filter_social'],
                     ].map(([cat, labelKey]) => (
                       <FilterChip
                         key={cat}

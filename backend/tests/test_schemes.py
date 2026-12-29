@@ -12,9 +12,29 @@ def test_list_schemes_filters_by_state_and_returns_central():
     resp = client.get("/api/v1/schemes", params={"state": "West Bengal", "district": "Kolkata"})
     assert resp.status_code == 200
     items = resp.json()
-    assert len(items) >= 2
+    assert len(items) >= 15
     assert any(item["scheme_id"] == "pm-kisan" for item in items)
     assert any(item["scheme_id"] == "wb-student-scholarship" for item in items)
+    assert any(item["scheme_id"] == "wb-lakshmir-bhandar" for item in items)
+    assert not any(item["scheme_id"] == "up-women-pension" for item in items)
+
+
+def test_all_schemes_have_valid_https_urls_and_cover_all_categories():
+    client = TestClient(create_app())
+    all_items = client.get("/api/v1/schemes").json()
+    assert len(all_items) >= 30
+    categories = {item["category"] for item in all_items}
+    assert categories == {
+        "AGRICULTURE",
+        "HEALTHCARE",
+        "EDUCATION",
+        "HOUSING",
+        "WOMEN_AND_CHILD",
+        "SOCIAL_SECURITY",
+    }
+    for item in all_items:
+        assert (item["application_url"] or "").startswith("https://")
+        assert len(item["required_documents"]) >= 1
 
 
 def test_scheme_detail_returns_verified_official_source_and_404_for_unknown():
