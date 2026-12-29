@@ -32,6 +32,7 @@ import {
 import { auth, googleProvider } from './lib/firebase'
 import {
   api,
+  type BenefitApplication,
   type CitizenProfile,
   type DigiLockerSession,
   type EligibilityReport,
@@ -215,6 +216,9 @@ export default function App() {
   const [readiness, setReadiness] = useState<SchemeReadiness | null>(null)
   const [report, setReport] = useState<EligibilityReport | null>(null)
   const [assessLoading, setAssessLoading] = useState(false)
+  const [savedApps, setSavedApps] = useState<BenefitApplication[]>([])
+  const [appBusy, setAppBusy] = useState(false)
+  const [appMsg, setAppMsg] = useState<string | null>(null)
 
   const t = (key: string) => uiStrings[key] || BASE_UI_STRINGS[key] || key
 
@@ -392,6 +396,56 @@ export default function App() {
       setDlSession(null)
     }
   }, [user])
+
+  const loadApplications = async () => {
+    if (!user) return
+    try {
+      const list = await api.listApplications(langCode)
+      setSavedApps(list)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  useEffect(() => {
+    if (user && tab === 'apps') {
+      loadApplications()
+    }
+  }, [user, tab, langCode])
+
+  const handleStartOrResumeApp = async (schemeId: string) => {
+    setAppBusy(true)
+    setAppMsg(null)
+    try {
+      const app = await api.startOrResumeApplication(schemeId)
+      setSavedApps((prev) => [app, ...prev.filter((a) => a.id !== app.id)])
+      setAppMsg(app.resumed ? t('apps_resumed_msg') : t('apps_started_msg'))
+    } finally {
+      setAppBusy(false)
+    }
+  }
+
+  const handleUpdateAppStatus = async (id: string, nextStatus: string) => {
+    setAppBusy(true)
+    setAppMsg(null)
+    try {
+      const updated = await api.updateApplication(id, { status: nextStatus })
+      setSavedApps((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
+      setAppMsg(nextStatus === 'submitted' ? t('apps_submitted_msg') : t('apps_withdrawn_msg'))
+    } finally {
+      setAppBusy(false)
+    }
+  }
+
+  const handleDeleteApp = async (id: string) => {
+    setAppBusy(true)
+    try {
+      await api.deleteApplication(id)
+      setSavedApps((prev) => prev.filter((a) => a.id !== id))
+    } finally {
+      setAppBusy(false)
+    }
+  }
 
   const loadAssessment = async (sid: string) => {
     if (!user || !sid) return
@@ -1405,6 +1459,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       loadSchemes()
+                      loadApplications()
                       if (selectedSchemeId) loadAssessment(selectedSchemeId)
                     }}
                     className="rounded-full p-2 transition hover:opacity-80 cursor-pointer"
@@ -1414,6 +1469,95 @@ export default function App() {
                     <RefreshCw className={`h-5 w-5 ${assessLoading ? 'animate-spin' : ''}`} />
                   </button>
                 </header>
+
+                {appMsg && (
+                  <div
+                    className="rounded-[12px] px-3.5 py-2.5 text-xs font-semibold"
+                    style={{ background: 'rgba(19,136,8,0.18)', color: '#34D399' }}
+                  >
+                    {appMsg}
+                  </div>
+                )}
+
+                {/* Saved / Tracked Applications */}
+                {savedApps.length > 0 && (
+                  <section className="space-y-2.5">
+                    <h2 className="text-[15px] font-bold">
+                      {t('apps_tracked_title')} ({savedApps.length})
+                    </h2>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {savedApps.map((app) => {
+                        const st = (app.status || 'draft').toLowerCase()
+                        const badgeTone: BadgeTone =
+                          st === 'submitted'
+                            ? 'verified'
+                            : st === 'in_progress'
+                              ? 'saffron'
+                              : st === 'withdrawn'
+                                ? 'danger'
+                                : 'primary'
+                        const badgeLabel = t(`apps_status_${st}`) || st
+                        return (
+                          <div key={app.id} className="lm-card space-y-2.5 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedSchemeId(app.scheme_id)}
+                                className="min-w-0 text-left cursor-pointer"
+                              >
+                                <div className="truncate text-[15px] font-bold">{app.scheme_name}</div>
+                                <div className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                                  {app.readiness.verified_documents} / {app.readiness.required_documents}{' '}
+                                  {t('apps_mandatory_progress')}
+                                </div>
+                                {app.reference_number && (
+                                  <div className="text-[11px] font-semibold" style={{ color: '#34D399' }}>
+                                    Ref: {app.reference_number}
+                                  </div>
+                                )}
+                              </button>
+                              <StatusBadge text={badgeLabel} tone={badgeTone} />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {(st === 'draft' || st === 'in_progress') && (
+                                <button
+                                  type="button"
+                                  disabled={appBusy}
+                                  onClick={() => handleUpdateAppStatus(app.id, 'submitted')}
+                                  className="rounded-[10px] border border-white/20 px-3 py-1.5 text-xs font-semibold hover:bg-white/10 cursor-pointer"
+                                >
+                                  {t('apps_submit_cta')}
+                                </button>
+                              )}
+                              {st === 'submitted' && (
+                                <button
+                                  type="button"
+                                  disabled={appBusy}
+                                  onClick={() => handleUpdateAppStatus(app.id, 'withdrawn')}
+                                  className="rounded-[10px] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                                  style={{ color: '#FBBF24' }}
+                                >
+                                  {t('apps_withdraw_cta')}
+                                </button>
+                              )}
+                              {(st === 'draft' || st === 'withdrawn') && (
+                                <button
+                                  type="button"
+                                  disabled={appBusy}
+                                  onClick={() => handleDeleteApp(app.id)}
+                                  className="ml-auto rounded-[10px] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                                  style={{ color: '#F87171' }}
+                                >
+                                  {t('apps_delete_cta')}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </section>
+                )}
 
                 {/* Scheme Selector Card */}
                 {schemes.length > 0 && (
@@ -1429,6 +1573,25 @@ export default function App() {
                         />
                       ))}
                     </div>
+                    {selectedSchemeId && (
+                      <button
+                        type="button"
+                        disabled={appBusy}
+                        onClick={() => handleStartOrResumeApp(selectedSchemeId)}
+                        className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] text-sm font-bold text-white cursor-pointer transition hover:opacity-95"
+                        style={{
+                          background: savedApps.some((a) => a.scheme_id === selectedSchemeId)
+                            ? '#138808'
+                            : '#FF9933',
+                        }}
+                      >
+                        <span>
+                          {savedApps.some((a) => a.scheme_id === selectedSchemeId)
+                            ? t('apps_resume_cta')
+                            : t('apps_start_cta')}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 )}
 

@@ -453,4 +453,21 @@
     <string name="home_empty_category_title">इस श्रेणी में अभी कोई योजना नहीं है</string>
     <string name="home_empty_category_desc">सभी उपलब्ध योजनाएँ देखें या अपनी ज़रूरत के अनुसार योजना खोजने के लिए सारथी से पूछें।</string>
     <string name="home_empty_show_all">सभी योजनाएँ देखें</string>
+
+    <!-- Persistent Benefit Applications Tracker -->
+    <string name="apps_tracked_title">सहेजे गए आवेदन (%1$d)</string>
+    <string name="apps_start_cta">आवेदन शुरू करें</string>
+    <string name="apps_resume_cta">आवेदन जारी रखें</string>
+    <string name="apps_submit_cta">सबमिट चिह्नित करें</string>
+    <string name="apps_withdraw_cta">वापस लें</string>
+    <string name="apps_delete_cta">हटाएं</string>
+    <string name="apps_status_draft">ड्राफ्ट</string>
+    <string name="apps_status_in_progress">प्रगति में</string>
+    <string name="apps_status_submitted">सबमिट किया गया</string>
+    <string name="apps_status_withdrawn">वापस लिया गया</string>
+    <string name="apps_ref_number">संदर्भ: %1$s</string>
+    <string name="apps_started_msg">आवेदन ड्राफ्ट के रूप में सहेजा गया</string>
+    <string name="apps_resumed_msg">आपका मौजूदा आवेदन फिर से खोला गया</string>
+    <string name="apps_submitted_msg">सबमिट चिह्नित किया गया</string>
+    <string name="apps_withdrawn_msg">आवेदन वापस ले लिया गया</string>
 </resources>

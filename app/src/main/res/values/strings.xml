@@ -469,4 +469,21 @@
     <string name="home_empty_category_title">No schemes in this category yet</string>
     <string name="home_empty_category_desc">Try viewing all available schemes or ask Saarthi to find benefits tailored to you.</string>
     <string name="home_empty_show_all">Show All Schemes</string>
+
+    <!-- Persistent Benefit Applications Tracker -->
+    <string name="apps_tracked_title">Saved Applications (%1$d)</string>
+    <string name="apps_start_cta">Start Application</string>
+    <string name="apps_resume_cta">Resume Application</string>
+    <string name="apps_submit_cta">Mark Submitted</string>
+    <string name="apps_withdraw_cta">Withdraw</string>
+    <string name="apps_delete_cta">Remove</string>
+    <string name="apps_status_draft">Draft</string>
+    <string name="apps_status_in_progress">In Progress</string>
+    <string name="apps_status_submitted">Submitted</string>
+    <string name="apps_status_withdrawn">Withdrawn</string>
+    <string name="apps_ref_number">Ref: %1$s</string>
+    <string name="apps_started_msg">Application saved as draft</string>
+    <string name="apps_resumed_msg">Resumed your existing application</string>
+    <string name="apps_submitted_msg">Marked as submitted</string>
+    <string name="apps_withdrawn_msg">Application withdrawn</string>
 </resources>
