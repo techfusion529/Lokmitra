@@ -192,3 +192,24 @@ data class VoiceSessionResponseDto(
     @SerialName("token") val token: String,
     @SerialName("expires_in_seconds") val expiresInSeconds: Long
 )
+
+@Serializable
+data class ExplainerCueDto(
+    @SerialName("start_ms") val startMs: Int = 0,
+    @SerialName("end_ms") val endMs: Int = 0,
+    @SerialName("text") val text: String = ""
+)
+
+@Serializable
+data class SchemeExplainerDto(
+    @SerialName("scheme_id") val schemeId: String,
+    @SerialName("language_code") val languageCode: String,
+    @SerialName("bcp47_code") val bcp47Code: String = "en-IN",
+    @SerialName("script_text") val scriptText: String = "",
+    @SerialName("audio_base64") val audioBase64: String? = null,
+    @SerialName("mime_type") val mimeType: String = "audio/wav",
+    @SerialName("duration_estimate_seconds") val durationEstimateSeconds: Int = 0,
+    @SerialName("captions") val captions: List<ExplainerCueDto> = emptyList(),
+    @SerialName("provider") val provider: String = "sarvam_content_studio_live",
+    @SerialName("model") val model: String = "bulbul:v3"
+)

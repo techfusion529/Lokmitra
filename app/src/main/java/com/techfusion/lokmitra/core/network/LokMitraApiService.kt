@@ -17,6 +17,7 @@ import com.techfusion.lokmitra.data.remote.dto.SarvamTransliterateResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SarvamUiStringsRequestDto
 import com.techfusion.lokmitra.data.remote.dto.SarvamUiStringsResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeDetailDto
+import com.techfusion.lokmitra.data.remote.dto.SchemeExplainerDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentChecklistResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeDocumentReadinessResponseDto
 import com.techfusion.lokmitra.data.remote.dto.SchemeSummaryDto
@@ -110,6 +111,12 @@ interface LokMitraApiService {
         @Query("district") district: String? = null,
         @Query("language") language: String = "en"
     ): SchemeDetailDto
+
+    @GET("api/v1/schemes/{scheme_id}/explainer")
+    suspend fun getSchemeExplainer(
+        @Path("scheme_id") schemeId: String,
+        @Query("language") language: String = "en"
+    ): SchemeExplainerDto
 
     @POST("api/v1/documents/digilocker/session")
     suspend fun createDigiLockerSdkSession(
