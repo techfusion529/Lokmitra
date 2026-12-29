@@ -1,6 +1,9 @@
 package com.techfusion.lokmitra.core.network
 
+import com.techfusion.lokmitra.data.remote.dto.BenefitApplicationDto
 import com.techfusion.lokmitra.data.remote.dto.CreateDigiLockerSdkSessionRequestDto
+import com.techfusion.lokmitra.data.remote.dto.StartApplicationRequestDto
+import com.techfusion.lokmitra.data.remote.dto.UpdateApplicationRequestDto
 import com.techfusion.lokmitra.data.remote.dto.HybridDigiLockerSessionResponseDto
 import com.techfusion.lokmitra.data.remote.dto.HybridEligibilityReportDto
 import com.techfusion.lokmitra.data.remote.dto.RetrieveDigiLockerDocsRequestDto
@@ -197,4 +200,23 @@ interface LokMitraApiService {
 
     @DELETE("api/v1/voice/sessions/{session_id}")
     suspend fun deleteChatSession(@Path("session_id") sessionId: String)
+
+    @GET("api/v1/applications")
+    suspend fun listApplications(
+        @Query("language") language: String = "en"
+    ): List<BenefitApplicationDto>
+
+    @POST("api/v1/applications")
+    suspend fun startOrResumeApplication(
+        @Body request: StartApplicationRequestDto
+    ): BenefitApplicationDto
+
+    @retrofit2.http.PATCH("api/v1/applications/{application_id}")
+    suspend fun updateApplication(
+        @Path("application_id") applicationId: String,
+        @Body request: UpdateApplicationRequestDto
+    ): BenefitApplicationDto
+
+    @DELETE("api/v1/applications/{application_id}")
+    suspend fun deleteApplication(@Path("application_id") applicationId: String)
 }

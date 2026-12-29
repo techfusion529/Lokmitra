@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Bookmark,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Circle,
   Cloud,
@@ -32,6 +33,7 @@ import {
 import { auth, googleProvider } from './lib/firebase'
 import {
   api,
+  type BenefitApplication,
   type CitizenProfile,
   type DigiLockerSession,
   type EligibilityReport,
@@ -60,17 +62,31 @@ import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay'
 type Tab = 'home' | 'discover' | 'docs' | 'apps' | 'profile'
 type ThemePreference = 'system' | 'light' | 'dark'
 
-const DOC_UPLOAD_OPTIONS: Array<[string, string]> = [
-  ['income_certificate', 'doc_income'],
-  ['caste_certificate', 'doc_caste'],
-  ['domicile_certificate', 'doc_domicile'],
-  ['academic_marksheet', 'doc_marksheet'],
-  ['bank_proof', 'doc_bank'],
-  ['aadhaar', 'doc_aadhaar'],
-  ['pan', 'doc_pan'],
-  ['driving_licence', 'doc_dl'],
-  ['land_record', 'doc_land'],
-  ['ration_card', 'doc_ration'],
+const DOC_UPLOAD_OPTIONS: Array<[string, string, string]> = [
+  // Identity & KYC
+  ['aadhaar', 'doc_aadhaar', 'doc_cat_identity'],
+  ['pan', 'doc_pan', 'doc_cat_identity'],
+  ['driving_licence', 'doc_dl', 'doc_cat_identity'],
+  ['voter_id', 'doc_voter_id', 'doc_cat_identity'],
+  ['passport', 'doc_passport', 'doc_cat_identity'],
+  // Government Certificates
+  ['income_certificate', 'doc_income', 'doc_cat_certificates'],
+  ['caste_certificate', 'doc_caste', 'doc_cat_certificates'],
+  ['domicile_certificate', 'doc_domicile', 'doc_cat_certificates'],
+  ['birth_certificate', 'doc_birth', 'doc_cat_certificates'],
+  ['disability_certificate', 'doc_disability', 'doc_cat_certificates'],
+  ['marriage_certificate', 'doc_marriage', 'doc_cat_certificates'],
+  // Education
+  ['academic_marksheet', 'doc_marksheet', 'doc_cat_education'],
+  ['enrollment_proof', 'doc_enrollment', 'doc_cat_education'],
+  // Financial & Land
+  ['bank_proof', 'doc_bank', 'doc_cat_financial'],
+  ['land_record', 'doc_land', 'doc_cat_financial'],
+  ['ration_card', 'doc_ration', 'doc_cat_financial'],
+  // Health & Welfare
+  ['health_card', 'doc_health_card', 'doc_cat_welfare'],
+  ['bpl_card', 'doc_bpl', 'doc_cat_welfare'],
+  ['other_document', 'doc_other', 'doc_cat_welfare'],
 ]
 
 const EMPLOYMENT_OPTIONS: Array<[string, string]> = [
@@ -204,6 +220,8 @@ export default function App() {
   const [docs, setDocs] = useState<UserDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(false)
   const [uploadDocType, setUploadDocType] = useState<string>('income_certificate')
+  const [showDocTypeModal, setShowDocTypeModal] = useState(false)
+  const [docTypeSearch, setDocTypeSearch] = useState('')
   const [uploading, setUploading] = useState(false)
   const [docsStatus, setDocsStatus] = useState<string | null>(null)
   const [docsError, setDocsError] = useState<string | null>(null)
@@ -215,6 +233,9 @@ export default function App() {
   const [readiness, setReadiness] = useState<SchemeReadiness | null>(null)
   const [report, setReport] = useState<EligibilityReport | null>(null)
   const [assessLoading, setAssessLoading] = useState(false)
+  const [savedApps, setSavedApps] = useState<BenefitApplication[]>([])
+  const [appBusy, setAppBusy] = useState(false)
+  const [appMsg, setAppMsg] = useState<string | null>(null)
 
   const t = (key: string) => uiStrings[key] || BASE_UI_STRINGS[key] || key
 
@@ -392,6 +413,56 @@ export default function App() {
       setDlSession(null)
     }
   }, [user])
+
+  const loadApplications = async () => {
+    if (!user) return
+    try {
+      const list = await api.listApplications(langCode)
+      setSavedApps(list)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  useEffect(() => {
+    if (user && tab === 'apps') {
+      loadApplications()
+    }
+  }, [user, tab, langCode])
+
+  const handleStartOrResumeApp = async (schemeId: string) => {
+    setAppBusy(true)
+    setAppMsg(null)
+    try {
+      const app = await api.startOrResumeApplication(schemeId)
+      setSavedApps((prev) => [app, ...prev.filter((a) => a.id !== app.id)])
+      setAppMsg(app.resumed ? t('apps_resumed_msg') : t('apps_started_msg'))
+    } finally {
+      setAppBusy(false)
+    }
+  }
+
+  const handleUpdateAppStatus = async (id: string, nextStatus: string) => {
+    setAppBusy(true)
+    setAppMsg(null)
+    try {
+      const updated = await api.updateApplication(id, { status: nextStatus })
+      setSavedApps((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
+      setAppMsg(nextStatus === 'submitted' ? t('apps_submitted_msg') : t('apps_withdrawn_msg'))
+    } finally {
+      setAppBusy(false)
+    }
+  }
+
+  const handleDeleteApp = async (id: string) => {
+    setAppBusy(true)
+    try {
+      await api.deleteApplication(id)
+      setSavedApps((prev) => prev.filter((a) => a.id !== id))
+    } finally {
+      setAppBusy(false)
+    }
+  }
 
   const loadAssessment = async (sid: string) => {
     if (!user || !sid) return
@@ -1290,16 +1361,116 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="lm-no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                          {DOC_UPLOAD_OPTIONS.map(([code, labelKey]) => (
-                            <FilterChip
-                              key={code}
-                              label={t(labelKey)}
-                              selected={uploadDocType === code}
-                              onClick={() => setUploadDocType(code)}
-                            />
-                          ))}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDocTypeSearch('')
+                            setShowDocTypeModal(true)
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-left transition hover:bg-white/[0.08] cursor-pointer"
+                          style={{
+                            background: 'var(--lm-subsurface)',
+                            border: '1px solid var(--lm-outline-variant)',
+                          }}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold">
+                              {t((DOC_UPLOAD_OPTIONS.find(([c]) => c === uploadDocType) || DOC_UPLOAD_OPTIONS[0])[1])}
+                            </div>
+                            <div className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                              {t((DOC_UPLOAD_OPTIONS.find(([c]) => c === uploadDocType) || DOC_UPLOAD_OPTIONS[0])[2])} ·{' '}
+                              {t('doc_picker_tap_change')}
+                            </div>
+                          </div>
+                          <ChevronDown className="h-4 w-4 shrink-0 opacity-75" />
+                        </button>
+
+                        {showDocTypeModal && (
+                          <ModalSheet title={t('doc_picker_title')} onClose={() => setShowDocTypeModal(false)}>
+                            <div className="space-y-3">
+                              <input
+                                type="text"
+                                value={docTypeSearch}
+                                onChange={(e) => setDocTypeSearch(e.target.value)}
+                                placeholder="Search Aadhaar, income, voter ID, passport…"
+                                className="w-full rounded-[12px] px-3.5 py-2.5 text-sm outline-none"
+                                style={{
+                                  background: 'var(--lm-input-bg)',
+                                  border: '1px solid var(--lm-outline-variant)',
+                                  color: 'var(--lm-on-surface)',
+                                }}
+                              />
+                              <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
+                                {Array.from(new Set(DOC_UPLOAD_OPTIONS.map((o) => o[2]))).map((catKey) => {
+                                  const q = docTypeSearch.trim().toLowerCase()
+                                  const items = DOC_UPLOAD_OPTIONS.filter(
+                                    ([code, labelKey, cKey]) =>
+                                      cKey === catKey &&
+                                      (!q ||
+                                        t(labelKey).toLowerCase().includes(q) ||
+                                        code.toLowerCase().includes(q)),
+                                  )
+                                  if (items.length === 0) return null
+                                  return (
+                                    <div key={catKey} className="space-y-1.5">
+                                      <div className="text-[11px] font-bold uppercase tracking-wide" style={{ color: '#FF9933' }}>
+                                        {t(catKey)}
+                                      </div>
+                                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                        {items.map(([code, labelKey]) => {
+                                          const dlVerifiedSet = new Set(
+                                            docs
+                                              .filter((d) => (d.source || '').toLowerCase() === 'digilocker')
+                                              .map((d) => {
+                                                const raw = (d.document_type || '').toLowerCase().trim()
+                                                return raw === 'driving_license' ? 'driving_licence' : raw
+                                              }),
+                                          )
+                                          const isVerifiedDl = dlVerifiedSet.has(code)
+                                          const active = !isVerifiedDl && uploadDocType === code
+                                          return (
+                                            <button
+                                              key={code}
+                                              type="button"
+                                              disabled={isVerifiedDl}
+                                              onClick={() => {
+                                                if (isVerifiedDl) return
+                                                setUploadDocType(code)
+                                                setShowDocTypeModal(false)
+                                              }}
+                                              className={`flex items-center justify-between gap-2 rounded-[12px] px-3 py-2.5 text-left text-xs font-semibold transition ${
+                                                isVerifiedDl ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                                              }`}
+                                              style={{
+                                                background: isVerifiedDl
+                                                  ? 'rgba(19,136,8,0.14)'
+                                                  : active
+                                                    ? 'rgba(255,153,51,0.18)'
+                                                    : 'rgba(255,255,255,0.05)',
+                                                border: isVerifiedDl
+                                                  ? '1px solid rgba(34,197,94,0.45)'
+                                                  : active
+                                                    ? '1px solid #FF9933'
+                                                    : '1px solid rgba(255,255,255,0.08)',
+                                              }}
+                                            >
+                                              <span className="truncate">{t(labelKey)}</span>
+                                              {isVerifiedDl ? (
+                                                <StatusBadge text={t('docs_verified_dl')} tone="verified" />
+                                              ) : active ? (
+                                                <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: '#FF9933' }} />
+                                              ) : null}
+                                            </button>
+                                          )
+                                        })}
+                                      </div>
+                                    </div>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          </ModalSheet>
+                        )}
 
                         <input
                           ref={fileRef}
@@ -1405,6 +1576,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       loadSchemes()
+                      loadApplications()
                       if (selectedSchemeId) loadAssessment(selectedSchemeId)
                     }}
                     className="rounded-full p-2 transition hover:opacity-80 cursor-pointer"
@@ -1414,6 +1586,95 @@ export default function App() {
                     <RefreshCw className={`h-5 w-5 ${assessLoading ? 'animate-spin' : ''}`} />
                   </button>
                 </header>
+
+                {appMsg && (
+                  <div
+                    className="rounded-[12px] px-3.5 py-2.5 text-xs font-semibold"
+                    style={{ background: 'rgba(19,136,8,0.18)', color: '#34D399' }}
+                  >
+                    {appMsg}
+                  </div>
+                )}
+
+                {/* Saved / Tracked Applications */}
+                {savedApps.length > 0 && (
+                  <section className="space-y-2.5">
+                    <h2 className="text-[15px] font-bold">
+                      {t('apps_tracked_title')} ({savedApps.length})
+                    </h2>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {savedApps.map((app) => {
+                        const st = (app.status || 'draft').toLowerCase()
+                        const badgeTone: BadgeTone =
+                          st === 'submitted'
+                            ? 'verified'
+                            : st === 'in_progress'
+                              ? 'saffron'
+                              : st === 'withdrawn'
+                                ? 'danger'
+                                : 'primary'
+                        const badgeLabel = t(`apps_status_${st}`) || st
+                        return (
+                          <div key={app.id} className="lm-card space-y-2.5 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedSchemeId(app.scheme_id)}
+                                className="min-w-0 text-left cursor-pointer"
+                              >
+                                <div className="truncate text-[15px] font-bold">{app.scheme_name}</div>
+                                <div className="text-[11px]" style={{ color: 'var(--lm-on-surface-muted)' }}>
+                                  {app.readiness.verified_documents} / {app.readiness.required_documents}{' '}
+                                  {t('apps_mandatory_progress')}
+                                </div>
+                                {app.reference_number && (
+                                  <div className="text-[11px] font-semibold" style={{ color: '#34D399' }}>
+                                    Ref: {app.reference_number}
+                                  </div>
+                                )}
+                              </button>
+                              <StatusBadge text={badgeLabel} tone={badgeTone} />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {(st === 'draft' || st === 'in_progress') && (
+                                <button
+                                  type="button"
+                                  disabled={appBusy}
+                                  onClick={() => handleUpdateAppStatus(app.id, 'submitted')}
+                                  className="rounded-[10px] border border-white/20 px-3 py-1.5 text-xs font-semibold hover:bg-white/10 cursor-pointer"
+                                >
+                                  {t('apps_submit_cta')}
+                                </button>
+                              )}
+                              {st === 'submitted' && (
+                                <button
+                                  type="button"
+                                  disabled={appBusy}
+                                  onClick={() => handleUpdateAppStatus(app.id, 'withdrawn')}
+                                  className="rounded-[10px] px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                                  style={{ color: '#FBBF24' }}
+                                >
+                                  {t('apps_withdraw_cta')}
+                                </button>
+                              )}
+                              {(st === 'draft' || st === 'withdrawn') && (
+                                <button
+                                  type="button"
+                                  disabled={appBusy}
+                                  onClick={() => handleDeleteApp(app.id)}
+                                  className="ml-auto rounded-[10px] px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                                  style={{ color: '#F87171' }}
+                                >
+                                  {t('apps_delete_cta')}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </section>
+                )}
 
                 {/* Scheme Selector Card */}
                 {schemes.length > 0 && (
@@ -1429,6 +1690,25 @@ export default function App() {
                         />
                       ))}
                     </div>
+                    {selectedSchemeId && (
+                      <button
+                        type="button"
+                        disabled={appBusy}
+                        onClick={() => handleStartOrResumeApp(selectedSchemeId)}
+                        className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] text-sm font-bold text-white cursor-pointer transition hover:opacity-95"
+                        style={{
+                          background: savedApps.some((a) => a.scheme_id === selectedSchemeId)
+                            ? '#138808'
+                            : '#FF9933',
+                        }}
+                      >
+                        <span>
+                          {savedApps.some((a) => a.scheme_id === selectedSchemeId)
+                            ? t('apps_resume_cta')
+                            : t('apps_start_cta')}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 )}
 

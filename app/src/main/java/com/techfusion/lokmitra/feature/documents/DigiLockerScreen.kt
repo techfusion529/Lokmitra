@@ -6,6 +6,39 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,15 +103,39 @@ import com.techfusion.lokmitra.core.design.theme.IndiaGreen600
 import com.techfusion.lokmitra.data.remote.dto.UserDocumentDto
 import java.io.ByteArrayOutputStream
 
+private data class UploadDocTypeOption(
+    val code: String,
+    val labelRes: Int,
+    val categoryRes: Int,
+    val icon: ImageVector,
+    val accent: Color
+)
+
 private val UPLOAD_DOC_OPTIONS = listOf(
-    "income_certificate" to R.string.doc_type_income,
-    "caste_certificate" to R.string.doc_type_caste,
-    "domicile_certificate" to R.string.doc_type_domicile,
-    "academic_marksheet" to R.string.doc_type_marksheet,
-    "bank_proof" to R.string.doc_type_bank,
-    "aadhaar" to R.string.doc_title_aadhaar,
-    "pan" to R.string.doc_title_pan,
-    "driving_licence" to R.string.doc_title_dl
+    // Identity & KYC
+    UploadDocTypeOption("aadhaar", R.string.doc_title_aadhaar, R.string.doc_cat_identity, Icons.Outlined.Badge, Color(0xFFFF9933)),
+    UploadDocTypeOption("pan", R.string.doc_title_pan, R.string.doc_cat_identity, Icons.Outlined.Badge, Color(0xFFFF9933)),
+    UploadDocTypeOption("driving_licence", R.string.doc_title_dl, R.string.doc_cat_identity, Icons.Outlined.Badge, Color(0xFFFF9933)),
+    UploadDocTypeOption("voter_id", R.string.doc_type_voter_id, R.string.doc_cat_identity, Icons.Outlined.Badge, Color(0xFFFF9933)),
+    UploadDocTypeOption("passport", R.string.doc_type_passport, R.string.doc_cat_identity, Icons.Outlined.Badge, Color(0xFFFF9933)),
+    // Government Certificates
+    UploadDocTypeOption("income_certificate", R.string.doc_type_income, R.string.doc_cat_certificates, Icons.Outlined.Verified, Color(0xFF22C55E)),
+    UploadDocTypeOption("caste_certificate", R.string.doc_type_caste, R.string.doc_cat_certificates, Icons.Outlined.Verified, Color(0xFF22C55E)),
+    UploadDocTypeOption("domicile_certificate", R.string.doc_type_domicile, R.string.doc_cat_certificates, Icons.Outlined.Verified, Color(0xFF22C55E)),
+    UploadDocTypeOption("birth_certificate", R.string.doc_type_birth, R.string.doc_cat_certificates, Icons.Outlined.Verified, Color(0xFF22C55E)),
+    UploadDocTypeOption("disability_certificate", R.string.doc_type_disability, R.string.doc_cat_certificates, Icons.Outlined.Verified, Color(0xFF22C55E)),
+    UploadDocTypeOption("marriage_certificate", R.string.doc_type_marriage, R.string.doc_cat_certificates, Icons.Outlined.Verified, Color(0xFF22C55E)),
+    // Education
+    UploadDocTypeOption("academic_marksheet", R.string.doc_type_marksheet, R.string.doc_cat_education, Icons.Outlined.School, Color(0xFF60A5FA)),
+    UploadDocTypeOption("enrollment_proof", R.string.doc_type_enrollment, R.string.doc_cat_education, Icons.Outlined.School, Color(0xFF60A5FA)),
+    // Financial & Land
+    UploadDocTypeOption("bank_proof", R.string.doc_type_bank, R.string.doc_cat_financial, Icons.Outlined.AccountBalance, Color(0xFFFB923C)),
+    UploadDocTypeOption("land_record", R.string.doc_type_land, R.string.doc_cat_financial, Icons.Outlined.AccountBalance, Color(0xFFFB923C)),
+    UploadDocTypeOption("ration_card", R.string.doc_type_ration, R.string.doc_cat_financial, Icons.Outlined.AccountBalance, Color(0xFFFB923C)),
+    // Health & Welfare
+    UploadDocTypeOption("health_card", R.string.doc_type_health_card, R.string.doc_cat_welfare, Icons.Outlined.HealthAndSafety, Color(0xFF34D399)),
+    UploadDocTypeOption("bpl_card", R.string.doc_type_bpl, R.string.doc_cat_welfare, Icons.Outlined.HealthAndSafety, Color(0xFF34D399)),
+    UploadDocTypeOption("other_document", R.string.doc_type_other, R.string.doc_cat_welfare, Icons.Outlined.Description, Color(0xFF94A3B8))
 )
 
 @Composable
@@ -280,15 +337,40 @@ private fun DigiLockerVaultContent(
                 }
             }
 
-            // Manual Document Upload fallback powered by Sarvam Vision / Document AI
+            // Manual Document Upload powered by Sarvam Vision / Document AI with Searchable Grouped Picker
+            var showDocTypePicker by rememberSaveable { mutableStateOf(false) }
+            val selectedDocOption = UPLOAD_DOC_OPTIONS.firstOrNull { it.code == uiState.selectedUploadDocType }
+                ?: UPLOAD_DOC_OPTIONS.first()
+
             LokMitraCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFFFF9933), Color(0xFF1D4ED8), Color(0xFF138808))
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Outlined.UploadFile,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Column {
-                        Text(stringResource(R.string.upload_section_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(R.string.upload_section_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Text(
                             stringResource(R.string.upload_section_subtitle),
                             style = MaterialTheme.typography.labelSmall,
@@ -296,22 +378,57 @@ private fun DigiLockerVaultContent(
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Spacer(Modifier.height(12.dp))
+                // Sleek Searchable Document Type Selector Row (replaces cramped horizontal chip bar)
+                Surface(
+                    onClick = { showDocTypePicker = true },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    UPLOAD_DOC_OPTIONS.forEach { (code, labelRes) ->
-                        FilterChip(
-                            selected = uiState.selectedUploadDocType == code,
-                            onClick = { viewModel.selectUploadDocType(code) },
-                            label = { Text(stringResource(labelRes), maxLines = 1) }
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(selectedDocOption.accent.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = selectedDocOption.icon,
+                                contentDescription = null,
+                                tint = selectedDocOption.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(selectedDocOption.labelRes),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${stringResource(selectedDocOption.categoryRes)} · ${stringResource(R.string.doc_picker_tap_change)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = {
@@ -320,7 +437,7 @@ private fun DigiLockerVaultContent(
                         },
                         enabled = !uiState.isUploading,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(46.dp)
                     ) {
                         if (uiState.isUploading) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
@@ -339,7 +456,7 @@ private fun DigiLockerVaultContent(
                         onClick = { cameraLauncher.launch(null) },
                         enabled = !uiState.isUploading,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(46.dp)
                     ) {
                         Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -356,6 +473,27 @@ private fun DigiLockerVaultContent(
                     stringResource(R.string.upload_formats_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (showDocTypePicker) {
+                val dlVerifiedTypes = remember(uiState.retrievedDocuments) {
+                    uiState.retrievedDocuments
+                        .filter { it.source.equals("digilocker", ignoreCase = true) }
+                        .map {
+                            val raw = it.documentType.lowercase().trim()
+                            if (raw == "driving_license") "driving_licence" else raw
+                        }
+                        .toSet()
+                }
+                DocumentTypePickerSheet(
+                    selectedCode = uiState.selectedUploadDocType,
+                    digiLockerVerifiedTypes = dlVerifiedTypes,
+                    onSelect = { code ->
+                        viewModel.selectUploadDocType(code)
+                        showDocTypePicker = false
+                    },
+                    onDismiss = { showDocTypePicker = false }
                 )
             }
 
@@ -437,129 +575,315 @@ private fun DocumentRowCard(
     onReplace: (() -> Unit)?,
     onDelete: () -> Unit
 ) {
+    val actionableErrors = doc.validationErrors.orEmpty().filter { msg ->
+        msg.isNotBlank() && !msg.startsWith("Extracted via ", ignoreCase = true)
+    }
+    val needsAction = doc.status.equals("needs_correction", ignoreCase = true) ||
+        doc.status.equals("rejected", ignoreCase = true)
+    var expanded by rememberSaveable(doc.id) { mutableStateOf(needsAction) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "doc_expand_chevron"
+    )
+    val docOption = UPLOAD_DOC_OPTIONS.firstOrNull { it.code == doc.documentType.lowercase().trim() }
+
     LokMitraCard(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { expanded = !expanded }
+                .padding(vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Column {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background((docOption?.accent ?: MaterialTheme.colorScheme.primary).copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        docOption?.icon ?: Icons.Outlined.Description,
+                        contentDescription = null,
+                        tint = docOption?.accent ?: MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     val docTitleRes = documentTitleRes(doc.documentType)
                     Text(
                         text = if (docTitleRes != null) stringResource(docTitleRes) else doc.documentType.replace('_', ' ').uppercase(),
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         doc.originalFilename ?: doc.issuerName ?: stringResource(R.string.doc_issuer_digilocker),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+            Spacer(Modifier.width(6.dp))
             StatusBadge(text = badgeText, tone = badgeTone)
+            Icon(
+                imageVector = Icons.Outlined.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .size(20.dp)
+                    .rotate(chevronRotation)
+            )
         }
-        val actionableErrors = doc.validationErrors.orEmpty().filter { msg ->
-            msg.isNotBlank() && !msg.startsWith("Extracted via ", ignoreCase = true)
-        }
-        val needsAction = doc.status.equals("needs_correction", ignoreCase = true) ||
-            doc.status.equals("rejected", ignoreCase = true)
-        if (needsAction || actionableErrors.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.doc_correction_title),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    actionableErrors.forEach { err ->
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.doc_correction_how_to),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
-                    )
-                }
-            }
-        }
-        val displayFields = formatExtractedFieldsLocalized(doc.extractedData)
-        if (displayFields.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    displayFields.forEach { (label, value) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (needsAction || actionableErrors.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
-                                text = label,
+                                text = stringResource(R.string.doc_correction_title),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(0.44f)
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
                             )
+                            actionableErrors.forEach { err ->
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
                             Text(
-                                text = value,
+                                text = stringResource(R.string.doc_correction_how_to),
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(0.56f)
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
                             )
                         }
                     }
-                    if (doc.source != "digilocker") {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.upload_section_subtitle),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                }
+                val displayFields = formatExtractedFieldsLocalized(doc.extractedData)
+                if (displayFields.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            displayFields.forEach { (label, value) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(0.44f)
+                                    )
+                                    Text(
+                                        text = value,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(0.56f)
+                                    )
+                                }
+                            }
+                            if (doc.source != "digilocker") {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.upload_section_subtitle),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onReplace != null) {
+                        TextButton(onClick = onReplace) {
+                            Text(stringResource(R.string.upload_replace_cta))
+                        }
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(R.string.upload_remove_cd),
+                            tint = MaterialTheme.colorScheme.error
                         )
                     }
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DocumentTypePickerSheet(
+    selectedCode: String,
+    digiLockerVerifiedTypes: Set<String> = emptySet(),
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var query by rememberSaveable { mutableStateOf("") }
+    val allLabels = UPLOAD_DOC_OPTIONS.associate { it.code to stringResource(it.labelRes) }
+    val filtered = remember(query, allLabels) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) UPLOAD_DOC_OPTIONS
+        else UPLOAD_DOC_OPTIONS.filter { opt ->
+            allLabels[opt.code].orEmpty().lowercase().contains(q) || opt.code.lowercase().contains(q)
+        }
+    }
+    val grouped = remember(filtered) { filtered.groupBy { it.categoryRes } }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color(0xFF0E172B)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (onReplace != null) {
-                TextButton(onClick = onReplace) {
-                    Text(stringResource(R.string.upload_replace_cta))
+            Text(
+                text = stringResource(R.string.doc_picker_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.doc_picker_search_hint)) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 8.dp)
+            ) {
+                grouped.forEach { (catRes, itemsInCat) ->
+                    item(key = "cat_$catRes") {
+                        Text(
+                            text = stringResource(catRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFFFF9933),
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                        )
+                    }
+                    items(itemsInCat, key = { it.code }) { opt ->
+                        val isVerifiedDl = opt.code in digiLockerVerifiedTypes
+                        val isSelected = !isVerifiedDl && opt.code == selectedCode
+                        Surface(
+                            onClick = { if (!isVerifiedDl) onSelect(opt.code) },
+                            enabled = !isVerifiedDl,
+                            shape = RoundedCornerShape(14.dp),
+                            color = when {
+                                isVerifiedDl -> Color(0xFF138808).copy(alpha = 0.12f)
+                                isSelected -> opt.accent.copy(alpha = 0.20f)
+                                else -> Color.White.copy(alpha = 0.06f)
+                            },
+                            border = when {
+                                isVerifiedDl -> BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.45f))
+                                isSelected -> BorderStroke(1.4.dp, opt.accent)
+                                else -> null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isVerifiedDl) Color(0xFF22C55E).copy(alpha = 0.18f)
+                                            else opt.accent.copy(alpha = 0.18f)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        if (isVerifiedDl) Icons.Outlined.VerifiedUser else opt.icon,
+                                        contentDescription = null,
+                                        tint = if (isVerifiedDl) Color(0xFF34D399) else opt.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(opt.labelRes),
+                                    color = if (isVerifiedDl) Color.White.copy(alpha = 0.65f) else Color.White,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isVerifiedDl) {
+                                    StatusBadge(
+                                        text = stringResource(R.string.digilocker_verified_badge),
+                                        tone = BadgeTone.VERIFIED
+                                    )
+                                } else if (isSelected) {
+                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = opt.accent, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Outlined.DeleteOutline,
-                    contentDescription = stringResource(R.string.upload_remove_cd),
-                    tint = MaterialTheme.colorScheme.error
-                )
+                if (filtered.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.doc_picker_empty),
+                            color = Color.White.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(vertical = 20.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -569,13 +893,22 @@ private fun documentTitleRes(docType: String): Int? = when (docType.lowercase().
     "aadhaar" -> R.string.doc_title_aadhaar
     "pan" -> R.string.doc_title_pan
     "driving_licence", "driving_license" -> R.string.doc_title_dl
+    "voter_id" -> R.string.doc_type_voter_id
+    "passport" -> R.string.doc_type_passport
     "income_certificate" -> R.string.doc_type_income
     "caste_certificate" -> R.string.doc_type_caste
     "domicile_certificate" -> R.string.doc_type_domicile
+    "birth_certificate" -> R.string.doc_type_birth
+    "disability_certificate" -> R.string.doc_type_disability
+    "marriage_certificate" -> R.string.doc_type_marriage
     "academic_marksheet" -> R.string.doc_type_marksheet
+    "enrollment_proof" -> R.string.doc_type_enrollment
     "bank_proof" -> R.string.doc_type_bank
     "land_record" -> R.string.doc_type_land
     "ration_card" -> R.string.doc_type_ration
+    "health_card" -> R.string.doc_type_health_card
+    "bpl_card" -> R.string.doc_type_bpl
+    "other_document" -> R.string.doc_type_other
     else -> null
 }
 
@@ -626,7 +959,7 @@ private fun formatExtractedFieldsLocalized(raw: Map<String, kotlinx.serializatio
         ordered.add(stringResource(labelRes) to formatted)
     }
     raw.entries.forEach { (key, jsonVal) ->
-        if (key in handled) return@forEach
+        if (key in handled || key == "photo_data_url" || key == "photo") return@forEach
         val value = jsonVal.toString().trim('"').takeIf { it.isNotBlank() && it != "null" } ?: return@forEach
         val kl = key.lowercase()
         val display = if (kl.contains("aadhaar") || kl.contains("pan") || kl.contains("cert") || kl.contains("account") || kl.contains("dl_no") || kl.contains("license") || kl.contains("licence")) {

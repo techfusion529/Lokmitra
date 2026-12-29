@@ -118,6 +118,70 @@ DOCUMENT_CAPABILITIES: dict[str, DocumentCapability] = {
         expected_fields=("holder_name", "domicile_state"),
         notes="Collect via manual upload.",
     ),
+    "voter_id": DocumentCapability(
+        document_type="voter_id",
+        display_name="Voter ID (EPIC)",
+        sandbox_doc_type=None,
+        default_formats=("pdf", "jpg", "jpeg", "png"),
+        expected_fields=("holder_name",),
+        notes="Collect via manual upload.",
+    ),
+    "passport": DocumentCapability(
+        document_type="passport",
+        display_name="Passport",
+        sandbox_doc_type=None,
+        default_formats=("pdf", "jpg", "jpeg", "png"),
+        expected_fields=("holder_name", "date_of_birth"),
+        notes="Collect via manual upload.",
+    ),
+    "birth_certificate": DocumentCapability(
+        document_type="birth_certificate",
+        display_name="Birth Certificate",
+        sandbox_doc_type=None,
+        default_formats=("pdf", "jpg", "jpeg", "png"),
+        expected_fields=("holder_name", "date_of_birth"),
+        notes="Collect via manual upload.",
+    ),
+    "disability_certificate": DocumentCapability(
+        document_type="disability_certificate",
+        display_name="Disability Certificate (UDID)",
+        sandbox_doc_type=None,
+        default_formats=("pdf", "jpg", "jpeg", "png"),
+        expected_fields=("holder_name",),
+        notes="Collect via manual upload.",
+    ),
+    "marriage_certificate": DocumentCapability(
+        document_type="marriage_certificate",
+        display_name="Marriage Certificate",
+        sandbox_doc_type=None,
+        default_formats=("pdf", "jpg", "jpeg", "png"),
+        expected_fields=("holder_name",),
+        notes="Collect via manual upload.",
+    ),
+    "health_card": DocumentCapability(
+        document_type="health_card",
+        display_name="Ayushman / Health Card (ABHA)",
+        sandbox_doc_type=None,
+        default_formats=("pdf", "jpg", "jpeg", "png"),
+        expected_fields=("holder_name",),
+        notes="Collect via manual upload.",
+    ),
+    "bpl_card": DocumentCapability(
+        document_type="bpl_card",
+        display_name="BPL / Antyodaya Card",
+        sandbox_doc_type=None,
+        default_formats=("pdf", "jpg", "jpeg", "png"),
+        expected_fields=("holder_name",),
+        notes="Collect via manual upload.",
+    ),
+    "other_document": DocumentCapability(
+        document_type="other_document",
+        display_name="Other Supporting Document",
+        sandbox_doc_type=None,
+        default_formats=("pdf", "jpg", "jpeg", "png"),
+        expected_fields=("holder_name",),
+        notes="Generic supporting document via manual upload.",
+    ),
 }
 
 _ALIASES: dict[str, str] = {
@@ -126,6 +190,10 @@ _ALIASES: dict[str, str] = {
     "adhr": "aadhaar",
     "aadhar": "aadhaar",
     "pan_card": "pan",
+    "epic": "voter_id",
+    "udid": "disability_certificate",
+    "abha": "health_card",
+    "other": "other_document",
 }
 
 

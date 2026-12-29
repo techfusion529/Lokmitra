@@ -206,6 +206,25 @@ export async function getApiBaseAndHeaders(): Promise<{ base: string; headers: R
   return { base: API_BASE, headers: await getAuthHeaders() }
 }
 
+export interface BenefitApplication {
+  id: string
+  scheme_id: string
+  scheme_name: string
+  status: 'draft' | 'in_progress' | 'submitted' | 'under_review' | 'approved' | 'rejected' | 'withdrawn' | string
+  reference_number?: string | null
+  notes?: string | null
+  submitted_at?: string | null
+  created_at: string
+  updated_at: string
+  resumed?: boolean
+  readiness: {
+    required_documents: number
+    verified_documents: number
+    is_ready_for_application: boolean
+    missing_documents: string[]
+  }
+}
+
 export const api = {
   getSchemes: (state: string, district: string, language: string) =>
     apiFetch<SchemeSummary[]>(
@@ -339,6 +358,22 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, language_code: languageCode }),
     }),
+  listApplications: (language = 'en') =>
+    apiFetch<BenefitApplication[]>(`/api/v1/applications?language=${encodeURIComponent(language)}`),
+  startOrResumeApplication: (schemeId: string, notes?: string) =>
+    apiFetch<BenefitApplication>('/api/v1/applications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scheme_id: schemeId, notes }),
+    }),
+  updateApplication: (id: string, payload: { status?: string; notes?: string }) =>
+    apiFetch<BenefitApplication>(`/api/v1/applications/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteApplication: (id: string) =>
+    apiFetch<void>(`/api/v1/applications/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }
 
 export function maskId(val: string, keepLast = 4, groupAadhaar = false): string {

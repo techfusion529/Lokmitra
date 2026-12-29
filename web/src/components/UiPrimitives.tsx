@@ -16,7 +16,7 @@ export function StatusBadge({ text, tone = 'neutral' }: { text: string; tone?: B
   }
   return (
     <span
-      className="inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none whitespace-nowrap"
+      className="inline-flex w-fit self-start shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none whitespace-nowrap"
       style={styles[tone]}
     >
       {text}

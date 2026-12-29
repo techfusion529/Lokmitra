@@ -172,7 +172,7 @@ class SarvamDynamicStringsManager @Inject constructor(
         if (clean.isEmpty() || language == AppLanguage.ENGLISH || apiConfig.useMockBackend) {
             return text
         }
-        val key = "tr_v2_${language.code}_${clean.hashCode()}"
+        val key = "tr_v3_${language.code}_${clean.hashCode()}"
         translitMemoryCache[key]?.let { return it }
         prefs.getString(key, null)?.let {
             translitMemoryCache[key] = it

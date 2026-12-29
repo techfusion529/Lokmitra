@@ -388,8 +388,11 @@ class SarvamService:
         if not cleaned or spec.iso_code == "en":
             return cleaned
 
+        # Normalize ALL-CAPS names (e.g. Aadhaar "SAYANTIKA BOSE" -> "Sayantika Bose") so transliteration never drops letters.
+        normalized = cleaned.title() if cleaned.isupper() and any(ch.isalpha() for ch in cleaned) else cleaned
+
         # Bump cache version so stale mangled transliterations refresh automatically.
-        cache_key = hashlib.sha256(f"v2:en-IN->{spec.bcp47_code}:{cleaned}".encode("utf-8")).hexdigest()
+        cache_key = hashlib.sha256(f"v3:en-IN->{spec.bcp47_code}:{normalized}".encode("utf-8")).hexdigest()
         # L1 memory cache (0ms, zero DB/API cost)
         if cache_key in _TRANSLIT_L1_CACHE:
             return _TRANSLIT_L1_CACHE[cache_key]
@@ -406,7 +409,31 @@ class SarvamService:
                 _TRANSLIT_L1_CACHE[cache_key] = cached.transliterated_text
                 return cached.transliterated_text
             if not self.is_configured:
-                return cleaned
+                return normalized
+
+            script_ranges: dict[str, tuple[str, int, int]] = {
+                "hi-IN": ("Devanagari", 0x0900, 0x097F),
+                "mr-IN": ("Devanagari", 0x0900, 0x097F),
+                "ne-IN": ("Devanagari", 0x0900, 0x097F),
+                "sa-IN": ("Devanagari", 0x0900, 0x097F),
+                "kok-IN": ("Devanagari", 0x0900, 0x097F),
+                "doi-IN": ("Devanagari", 0x0900, 0x097F),
+                "brx-IN": ("Devanagari", 0x0900, 0x097F),
+                "mai-IN": ("Devanagari", 0x0900, 0x097F),
+                "bn-IN": ("Bengali", 0x0980, 0x09FF),
+                "as-IN": ("Assamese/Bengali", 0x0980, 0x09FF),
+                "pa-IN": ("Gurmukhi", 0x0A00, 0x0A7F),
+                "gu-IN": ("Gujarati", 0x0A80, 0x0AFF),
+                "od-IN": ("Odia", 0x0B00, 0x0B7F),
+                "or-IN": ("Odia", 0x0B00, 0x0B7F),
+                "ta-IN": ("Tamil", 0x0B80, 0x0BFF),
+                "te-IN": ("Telugu", 0x0C00, 0x0C7F),
+                "kn-IN": ("Kannada", 0x0C80, 0x0CFF),
+                "ml-IN": ("Malayalam", 0x0D00, 0x0D7F),
+                "ur-IN": ("Urdu/Arabic", 0x0600, 0x06FF),
+            }
+            script_info = script_ranges.get(spec.bcp47_code)
+            script_name = script_info[0] if script_info else spec.english_name
 
             t0 = time.perf_counter()
             out = ""
@@ -416,20 +443,19 @@ class SarvamService:
                     llm_resp = await self._client.post_json(
                         "/v1/chat/completions",
                         {
-                            "model": self._settings.SARVAM_LLM_MODEL,
+                            "model": self._settings.SARVAM_CHAT_MODEL,
                             "messages": [
                                 {
                                     "role": "system",
                                     "content": (
-                                        "You are a precise phonetic transliterator for Indian names and places. "
+                                        f"You are a precise phonetic transliterator into {script_name} script ({spec.english_name}). "
                                         "Preserve EVERY consonant and vowel syllable exactly (never drop letters like 't' or 'a'). "
-                                        "Examples: 'Sayantika Bose' -> hi-IN: 'सयंतिका बोस', bn-IN: 'সায়ন্তিকা বোস', ta-IN: 'சாயந்திகா போஸ்'. "
-                                        "Output ONLY the transliterated text in the target script, with no quotes, explanation, or extra punctuation."
+                                        f"Respond ONLY in {script_name} script with the transliterated text — no quotes, explanation, or English words."
                                     ),
                                 },
                                 {
                                     "role": "user",
-                                    "content": f"Text: {cleaned[:120]}\nTarget language: {spec.english_name} ({spec.bcp47_code})",
+                                    "content": f"Transliterate '{normalized[:120]}' into {script_name} script ({spec.english_name}).",
                                 },
                             ],
                             "temperature": 0.0,
@@ -443,7 +469,12 @@ class SarvamService:
                         .splitlines()[0]
                         .strip()
                     )
-                    if candidate and any(ord(ch) > 127 for ch in candidate) and len(candidate) <= max(len(cleaned) * 3, 24):
+                    in_target_script = (
+                        any(script_info[1] <= ord(ch) <= script_info[2] for ch in candidate)
+                        if script_info
+                        else any(ord(ch) > 127 for ch in candidate)
+                    )
+                    if candidate and in_target_script and len(candidate) <= max(len(normalized) * 3, 24):
                         out = candidate
                 except Exception:
                     out = ""
@@ -453,12 +484,12 @@ class SarvamService:
                     body = await self._client.post_json(
                         "/transliterate",
                         {
-                            "input": cleaned[:160],
+                            "input": normalized[:160],
                             "source_language_code": "en-IN",
                             "target_language_code": spec.bcp47_code,
                         },
                     )
-                    out = str(body.get("transliterated_text") or cleaned).strip()
+                    out = str(body.get("transliterated_text") or normalized).strip()
 
                 if len(_TRANSLIT_L1_CACHE) >= _MAX_TRANSLIT_L1_ENTRIES:
                     _TRANSLIT_L1_CACHE.pop(next(iter(_TRANSLIT_L1_CACHE)))
@@ -476,11 +507,17 @@ class SarvamService:
                     self._db.commit()
                 except Exception:
                     self._db.rollback()
-                self._record_usage(provider, self._settings.SARVAM_LLM_MODEL if provider == "sarvam_llm_transliterate" else self._settings.SARVAM_TRANSLATE_MODEL, spec.bcp47_code, "success", t0)
+                self._record_usage(
+                    provider,
+                    self._settings.SARVAM_CHAT_MODEL if provider == "sarvam_llm_transliterate" else self._settings.SARVAM_TRANSLATE_MODEL,
+                    spec.bcp47_code,
+                    "success",
+                    t0,
+                )
                 return out
             except SarvamError:
                 self._record_usage("mayura_transliterate", self._settings.SARVAM_TRANSLATE_MODEL, spec.bcp47_code, "error", t0)
-                return cleaned
+                return normalized
             finally:
                 _TRANSLIT_LOCKS.pop(cache_key, None)
 
