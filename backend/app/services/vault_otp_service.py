@@ -149,12 +149,12 @@ def send_otp_email_smtp(settings: Settings, to_email: str, code: str) -> None:
                   </td>
                 </tr>
               </table>
-              <!-- CTA -->
+              <!-- Copy OTP Button (uses #fragment so OTP is never sent to server or logs) -->
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;">
                 <tr>
                   <td align="center">
-                    <a href="https://lokmitra-app-20261221.web.app" style="display:inline-block;padding:11px 24px;border-radius:999px;background:linear-gradient(90deg,#FF9933 0%,#138808 100%);color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;">
-                      Return to LokMitra
+                    <a href="https://lokmitra-app-20261221.web.app/copy-otp.html#{code}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:linear-gradient(90deg,#FF9933 0%,#138808 100%);color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;letter-spacing:0.3px;">
+                      Copy OTP
                     </a>
                   </td>
                 </tr>
