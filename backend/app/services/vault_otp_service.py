@@ -99,26 +99,88 @@ def send_otp_email_smtp(settings: Settings, to_email: str, code: str) -> None:
     msg["From"] = from_header
     msg["To"] = to_email
     msg.set_content(
-        f"Your LokMitra Docs Vault verification code is: {code}\n\n"
-        f"This code expires in {minutes} minutes. Do not share it with anyone.\n"
-        "If you did not request to unlock your Documents Vault, you can safely ignore this email."
+        f"LokMitra — Docs Vault Verification\n"
+        f"===================================\n\n"
+        f"Your 6-digit verification code is: {code}\n\n"
+        f"This code expires in {minutes} minutes and can only be used once.\n"
+        f"Once verified, your Docs Vault stays unlocked for your current browser session.\n\n"
+        f"Never share this code with anyone.\n"
+        f"If you did not request this, you can safely ignore this email.\n\n"
+        f"Open LokMitra: https://lokmitra-app-20261221.web.app"
     )
+    logo_url = "https://lokmitra-app-20261221.web.app/assets/lokmitra_banner_logo_on_dark.png"
     msg.add_alternative(
-        f"""
-        <div style="font-family:Roboto,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0b1429;color:#f1f5f9;border-radius:16px;border:1px solid #2a4275;">
-          <h2 style="margin:0 0 8px;font-size:20px;color:#60a5fa;">LokMitra Docs Vault</h2>
-          <p style="margin:0 0 18px;font-size:14px;color:#cbd5e1;">
-            Use the verification code below to unlock your protected Documents Vault:
-          </p>
-          <div style="text-align:center;font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#101d38;border-radius:12px;border:1px solid #2a4275;color:#ffffff;">
-            {code}
-          </div>
-          <p style="margin:18px 0 0;font-size:12px;color:#94a3b8;">
-            This code expires in <strong>{minutes} minutes</strong> and can only be used once.
-            Never share this code with anyone.
-          </p>
-        </div>
-        """,
+        f"""<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:24px 12px;background-color:#eef4ff;font-family:'Roboto','Segoe UI',Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:480px;background-color:#0b1429;border-radius:20px;overflow:hidden;border:1px solid #2a4275;box-shadow:0 12px 32px rgba(6,12,26,0.28);">
+          <!-- Indian Tricolor Top Accent Bar -->
+          <tr>
+            <td style="height:6px;background:linear-gradient(90deg,#FF9933 0%,#FF9933 33%,#FFFFFF 33%,#FFFFFF 66%,#138808 66%,#138808 100%);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <!-- Brand Header with Logo -->
+          <tr>
+            <td align="center" style="padding:26px 28px 12px;background:radial-gradient(circle at 18% 0%,rgba(255,153,51,0.20),transparent 52%),radial-gradient(circle at 86% 100%,rgba(34,197,94,0.18),transparent 55%);">
+              <img src="{logo_url}" alt="LokMitra" width="180" style="display:block;max-width:180px;height:auto;margin:0 auto 10px;border:0;" />
+              <div style="font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:#FF9933;">
+                Protected Documents Vault
+              </div>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td style="padding:12px 28px 26px;color:#f1f5f9;">
+              <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#cbd5e1;text-align:center;">
+                Use the one-time verification code below to unlock your Documents Vault for this browser session:
+              </p>
+              <!-- One-Click Selectable OTP Code Box -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:linear-gradient(135deg,rgba(255,153,51,0.14),rgba(29,78,216,0.16),rgba(19,136,8,0.14));border:1px solid #3b5998;border-radius:14px;">
+                <tr>
+                  <td align="center" style="padding:20px 14px 12px;">
+                    <span style="display:inline-block;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#ffffff;padding-left:10px;user-select:all;-webkit-user-select:all;-moz-user-select:all;">{code}</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="padding:0 14px 14px;font-size:11px;color:#93c5fd;">
+                    Tap or double-click the code above to select &amp; copy all 6 digits
+                  </td>
+                </tr>
+              </table>
+              <!-- CTA -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;">
+                <tr>
+                  <td align="center">
+                    <a href="https://lokmitra-app-20261221.web.app" style="display:inline-block;padding:11px 24px;border-radius:999px;background:linear-gradient(90deg,#FF9933 0%,#138808 100%);color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;">
+                      Return to LokMitra
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:20px 0 0;font-size:12px;line-height:1.5;color:#94a3b8;text-align:center;">
+                This code expires in <strong style="color:#f8fafc;">{minutes} minutes</strong> and works once.<br />
+                Never share this OTP with anyone — LokMitra will never call or ask for it.
+              </p>
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding:14px 20px;background-color:#070f24;border-top:1px solid #1d2c50;font-size:11px;color:#64748b;">
+              Speak in your language &middot; Know what you qualify for &middot; Apply with confidence
+            </td>
+          </tr>
+          <!-- Indian Tricolor Bottom Bar -->
+          <tr>
+            <td style="height:4px;background:linear-gradient(90deg,#FF9933 0%,#FFFFFF 50%,#138808 100%);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>""",
         subtype="html",
     )
 

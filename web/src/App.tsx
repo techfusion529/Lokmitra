@@ -215,7 +215,6 @@ export default function App() {
   const [dlSession, setDlSession] = useState<DigiLockerSession | null>(null)
   const [consentGiven, setConsentGiven] = useState(false)
   const [vaultUnlocked, setVaultUnlocked] = useState(false)
-  const [vaultExpiresAt, setVaultExpiresAt] = useState<number | null>(null)
   const [voiceLaunch, setVoiceLaunch] = useState<{
     open: boolean
     mode: 'chat' | 'call'
@@ -253,29 +252,38 @@ export default function App() {
     localStorage.setItem('lm_bookmarks', JSON.stringify(bookmarkedIds))
   }, [bookmarkedIds])
 
-  // Match Android VaultAuthGate: stay unlocked while picking files / DigiLocker tab,
-  // and re-lock whenever navigating away from the Docs tab or when the OTP session expires.
+  // Persist Docs Vault OTP unlock for the active browser session (survives tab switches
+  // and reloads; clears automatically on browser close, explicit Lock, or Log Out).
   useEffect(() => {
-    if (tab !== 'docs') {
+    if (!user) {
       setVaultUnlocked(false)
-      setVaultExpiresAt(null)
-    }
-  }, [tab])
-
-  useEffect(() => {
-    if (!vaultUnlocked || !vaultExpiresAt) return
-    const msLeft = vaultExpiresAt * 1000 - Date.now()
-    if (msLeft <= 0) {
-      setVaultUnlocked(false)
-      setVaultExpiresAt(null)
       return
     }
-    const timer = window.setTimeout(() => {
-      setVaultUnlocked(false)
-      setVaultExpiresAt(null)
-    }, msLeft)
-    return () => window.clearTimeout(timer)
-  }, [vaultUnlocked, vaultExpiresAt])
+    try {
+      setVaultUnlocked(sessionStorage.getItem('lm_vault_unlocked_uid') === user.uid)
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [user?.uid])
+
+  const handleLockVault = () => {
+    setVaultUnlocked(false)
+    try {
+      sessionStorage.removeItem('lm_vault_unlocked_uid')
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const handleSignOut = () => {
+    try {
+      sessionStorage.removeItem('lm_vault_unlocked_uid')
+    } catch {
+      /* ignore */
+    }
+    setVaultUnlocked(false)
+    signOut(auth)
+  }
 
   useEffect(() => {
     return onAuthStateChanged(auth, (u) => {
@@ -907,7 +915,7 @@ export default function App() {
 
         <button
           type="button"
-          onClick={() => signOut(auth)}
+          onClick={handleSignOut}
           className="flex flex-col items-center gap-1 rounded-xl p-2 opacity-75 transition hover:opacity-100 cursor-pointer"
           style={{ color: 'var(--lm-danger-fg)' }}
           title={t('sign_out')}
@@ -1354,7 +1362,7 @@ export default function App() {
                     <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setVaultUnlocked(false)}
+                        onClick={handleLockVault}
                         className="lm-btn-outlined !min-h-[36px] whitespace-nowrap !px-3 !py-1.5 text-xs"
                       >
                         <Lock className="h-3.5 w-3.5" />
@@ -1367,9 +1375,13 @@ export default function App() {
                 <VaultAuthGate
                   user={user}
                   isUnlocked={vaultUnlocked}
-                  onUnlock={(_token, expiresAt) => {
-                    setVaultExpiresAt(expiresAt)
+                  onUnlock={() => {
                     setVaultUnlocked(true)
+                    try {
+                      sessionStorage.setItem('lm_vault_unlocked_uid', user.uid)
+                    } catch {
+                      /* ignore */
+                    }
                   }}
                   t={t}
                 >
@@ -2232,7 +2244,7 @@ export default function App() {
                     {/* Log Out */}
                     <button
                       type="button"
-                      onClick={() => signOut(auth)}
+                      onClick={handleSignOut}
                       className="lm-btn-outlined w-full !h-12 !rounded-[14px]"
                       style={{ color: 'var(--lm-danger-fg)' }}
                     >
