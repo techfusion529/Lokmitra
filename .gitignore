@@ -33,3 +33,6 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Local-only hackathon notes
+docs/DEMO_SCRIPT.md

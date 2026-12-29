@@ -72,10 +72,12 @@ class SchemesRepositoryImpl @Inject constructor(
             IndiaSchemesCatalog.getSchemesForLocation(normState, normDistrict, language)
         }
 
-        val filtered = rawList.filter { s ->
-            (jurisdiction == null || s.jurisdiction == jurisdiction) &&
-                (category == null || s.category == category) &&
+        val byCategoryAndQuery = rawList.filter { s ->
+            (category == null || s.category == category) &&
                 (q.isEmpty() || s.name.contains(q, true) || s.department.contains(q, true) || s.benefitSummary.contains(q, true))
+        }
+        val filtered = byCategoryAndQuery.filter { s ->
+            jurisdiction == null || s.jurisdiction == jurisdiction
         }
 
         Result.success(
@@ -83,8 +85,8 @@ class SchemesRepositoryImpl @Inject constructor(
                 selectedState = normState,
                 selectedDistrict = normDistrict,
                 schemes = filtered,
-                centralCount = rawList.count { it.jurisdiction == JurisdictionType.CENTRAL },
-                stateCount = rawList.count { it.jurisdiction == JurisdictionType.STATE },
+                centralCount = byCategoryAndQuery.count { it.jurisdiction == JurisdictionType.CENTRAL },
+                stateCount = byCategoryAndQuery.count { it.jurisdiction == JurisdictionType.STATE },
                 dataSource = source,
                 syncedAtLabel = LocalTime.now().format(timeFmt)
             )

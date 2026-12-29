@@ -1,143 +1,118 @@
-# LokMitra
+# LokMitra 🇮🇳
 
 > **Speak in your language. Know what you qualify for. Apply with confidence.**
 
-![Status](https://img.shields.io/badge/Status-Planning%20%26%20Architecture-blue)
-![Hackathon](https://img.shields.io/badge/Sarvam%20AI-Year--End%20Hackathon-orange)
-
-**LokMitra** is a planned multilingual, voice-first Android government benefits assistant for Indian citizens—designed to run on **Sarvam AI** for the **[Sarvam AI Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon#leaderboard)** (`#SarvamYearEndHackathon`).
-
-> **Project Status:** Planning & Architecture phase. No implementation code is committed yet—this README outlines the vision, product design, Sarvam AI stack, and system architecture.
+LokMitra is a multilingual **Android (Jetpack Compose) + Web (React/Vite) + FastAPI** citizen-welfare companion powered end-to-end by **all 11 Sarvam AI products**. It helps citizens across **all 28 States and 8 Union Territories of India (36/36)** discover **73 verified government welfare schemes**, verify documents via **Sandbox DigiLocker** or **Document AI OCR**, run **deterministic eligibility checks**, converse naturally with **Saarthi** (live voice & A2UI chat), and listen to localized scheme audio explainers in **23 Indian languages**.
 
 ---
 
-## The Problem
+## Live Deployments
 
-Millions of eligible Indian citizens miss out on Central and State welfare schemes because:
-- Official scheme guidelines are scattered across portals, written in dense bureaucratic language, and often available only in English.
-- Eligibility rules and required documents vary by state, district, and category.
-- Citizens rarely get a clear, honest answer to *"Am I eligible—and if not, exactly why?"*
-
-## The Vision
-
-LokMitra will let citizens simply **speak naturally in their own language**, discover schemes relevant to them, understand transparent criterion-by-criterion eligibility, verify documents via **DigiLocker** or **manual upload**, and prepare applications with confidence.
-
-The core design principle: **Sarvam AI handles perception, language, and conversation—while deterministic rules handle eligibility and verification**, so welfare decisions are never hallucinated.
-
----
-
-## Powered by Sarvam AI
-
-All Sarvam AI models will be orchestrated securely through a backend service so API credentials never ship inside the mobile app:
-
-| Sarvam Product | Planned Role in LokMitra |
+| Surface | URL |
 |---|---|
-| **Saaras** (`saaras:v3` / `v4`) | Multilingual & code-mixed Speech-to-Text across 22 Indian languages + English (including Hinglish, Tanglish, etc.) |
-| **Bulbul** (`bulbul:v3` / `v4-flash`) | Natural, expressive Indic Text-to-Speech with low-latency playback and real-time interruption (barge-in) |
-| **Sarvam-105B Conversations** | Grounded multi-turn voice assistant that explains scheme rules, missing documents, and next steps |
-| **Mayura** (`mayura:v1`) | Conversational code-mix translation and Indic-to-Latin name transliteration (e.g., matching regional-script DigiLocker names with Latin profile names) |
-| **Sarvam Translate** (`sarvam-translate:v1`) | Cached official translation of scheme titles, benefits, eligibility rules, and application steps across all 22 scheduled Indian languages + English |
-| **Sarvam Vision / Doc AI** | Layout-aware OCR and field extraction across 23 languages for scanned PDFs, images, and government certificates |
+| **Web App (Firebase Hosting)** | https://lokmitra-app-20261221.web.app |
+| **Backend API (GCP Cloud Run)** | https://lokmitra-api-626000916054.asia-south1.run.app |
+| **Health Check** | `GET /health` |
+| **Scheme Catalog (Live)** | [`GET /api/v1/schemes`](docs/API_CONTRACTS.md#schemes--content-studio-explainers-apiv1schemes) (`73` schemes, `36/36` States & UTs) |
 
 ---
 
-## Planned Language Support (22 Scheduled Languages + English)
+## 11 / 11 Sarvam AI Products Used
 
-### Core Languages (Mayura + Full Voice & Document Stack)
-
-| Language | Native Script | Sarvam Code |
-|---|---|---|
-| English | English | `en-IN` |
-| Hindi | हिन्दी | `hi-IN` |
-| Bengali | বাংলা | `bn-IN` |
-| Gujarati | ગુજરાતી | `gu-IN` |
-| Kannada | ಕನ್ನಡ | `kn-IN` |
-| Malayalam | മലയാളം | `ml-IN` |
-| Marathi | मराठी | `mr-IN` |
-| Odia | ଓଡ଼ିଆ | `od-IN` / `or-IN` |
-| Punjabi | ਪੰਜਾਬੀ | `pa-IN` |
-| Tamil | தமிழ் | `ta-IN` |
-| Telugu | తెలుగు | `te-IN` |
-
-### Extended Scheduled Languages (Sarvam Translate, Saaras & Sarvam Vision)
-
-| Language | Native Script | Sarvam Code |
-|---|---|---|
-| Assamese | অসমীয়া | `as-IN` |
-| Bodo | बड़ो | `brx-IN` |
-| Dogri | डोगरी | `doi-IN` |
-| Konkani | कोंकणी | `kok-IN` |
-| Kashmiri | कॉशुर / کٲشُر | `ks-IN` |
-| Maithili | मैथिली | `mai-IN` |
-| Manipuri (Meiteilon) | ꯃꯩꯇꯩꯂꯣꯟ | `mni-IN` |
-| Nepali | नेपाली | `ne-IN` |
-| Sanskrit | संस्कृतम् | `sa-IN` |
-| Santali | ᱥᱟᱱᱛᱟᱲᱤ | `sat-IN` |
-| Sindhi | سنڌي / सिन्धी | `sd-IN` |
-| Urdu | اردو | `ur-IN` |
+| # | Sarvam Product | Model / API | Where It Powers LokMitra |
+|---|---|---|---|
+| 1 | **Sarvam 105B** | `sarvam-105b-conversations` | Discovery-first conversational brain for **Saarthi** chat & live calls (`chat.py`) |
+| 2 | **Token Factory** | `POST /v2/chat/completions` (`stream=True`) | Real-time SSE token streaming into Android & Web chat with Markdown + A2UI |
+| 3 | **Sarvam Prism** | `sarvam-prism` | Intent classification & confidence badges on every Saarthi turn |
+| 4 | **Saaras** | `saaras:v4` (`WS /api/v1/voice/stt/ws` & `/stt`) | Real-time streaming speech-to-text with live captions & auto language detection |
+| 5 | **Bulbul** | `bulbul:v3` | Low-latency clause-by-clause streaming voice replies & fallback scheme explainers |
+| 6 | **Dictate** | `POST /v2/dictate` (`dictate-v1-2026-11-11`) | Domain-vocabulary smart dictation in Discover Search, Edit Profile & Saarthi chat mic |
+| 7 | **Mayura / Sarvam Translate** | `mayura:v1`, `sarvam-translate:v1` | UI i18n, transliteration (names/locations), and one-time static scheme bundles |
+| 8 | **Document AI** | `sarvam-vision` (`/document-intelligence/extract`) | OCR extraction for uploaded PDFs/photos (income, caste, marksheet, PAN, DL) |
+| 9 | **Voice Agents** | **Saarthi** (`Chat` + `Live Call` modes) | Real-time bidirectional voice calls with interruption, speaker/earpiece routing & session history |
+| 10 | **Content Studio** | Dubbing API (`/dubbing/jobs`) + Scheme Explainers | Audio brief player (`1×/1.25×` + synced `.SRT` captions) in Scheme Details & batch demo dubbing CLI |
+| 11 | **Cowork (Indus Cowork)** | Custom API + Knowledge Base | Read-only, zero-PII [**Metrics Reporter**](docs/COWORK_METRICS_REPORTER.md) (`/api/v1/cowork/*`) for live ops reports & pitch decks |
 
 ---
 
-## Planned Features
+## Pan-India Coverage
 
-- **Voice-First Assistant** — Natural spoken interface with an animated central orb (Listening, Thinking, Speaking), live transcript, language switcher, text fallback, and hands-free interruption (barge-in).
-- **Streamlined Onboarding** — Sign in with Google, optional one-time DigiLocker verification, automatic name and location prefill from verified KYC, and instant access for returning users.
-- **Scheme Discovery & Details** — Browse Central and State welfare schemes filtered by state, district, category, and keyword, clearly separating official scheme facts from AI explanations.
-- **Transparent Eligibility Assessment** — Criterion-by-criterion results (`SATISFIED`, `NOT_SATISFIED`, `NEEDS_VERIFICATION`, `NOT_APPLICABLE`). Missing information will never be treated as automatic rejection.
-- **Hybrid Document Verification**
-  - **DigiLocker** for supported government-issued identity documents (`Aadhaar`, `PAN`, `Driving Licence`).
-  - **Manual Upload** (`PDF`, `JPG`, `JPEG`, `PNG`) for certificates unavailable via DigiLocker (Income, Caste, Domicile, Marksheet, Bank Proof, Land Record, etc.).
-  - **Unified Verification Pipeline** separating extraction from authenticity (`verified`, `manual_review`, `needs_correction`).
-- **Application Readiness & Tracking** — Scheme-level document readiness checks kept distinct from eligibility, plus resume-anytime journey tracking.
-- **Accessible Design** — Native Material 3 experience with Light and Dark themes.
+- **73 Verified Schemes** (`27 Central` + `46 State/UT`) across **all 28 States & 8 Union Territories (`36/36`)**
+- **6 Categories:** `WOMEN_AND_CHILD` (18) · `EDUCATION` (16) · `SOCIAL_SECURITY` (16) · `HEALTHCARE` (10) · `AGRICULTURE` (8) · `HOUSING` (5)
+- **23 Supported Languages:** English + all **22 Scheduled Indian Languages**
+- **Credit-Saving Static Bundles:** All **10 core Indian languages** (`hi`, `bn`, `gu`, `kn`, `ml`, `mr`, `od`, `pa`, `ta`, `te`) + **4 extended** (`as`, `mai`, `sat`, `sd`) are **pre-translated as static JSON** under `backend/app/static/scheme_translations/` — served in ~120–200 ms with **zero runtime Sarvam API charges** (see [4-layer caching architecture](docs/ARCHITECTURE.md#4-credit-saving-translation--pre-translation-strategy)). (`brx`, `mni` partial; remaining extended fall back cleanly to cached DB translation.)
 
 ---
 
-## Planned Architecture
+## Key Features
 
-```mermaid
-flowchart LR
-    subgraph Android["Android App (Kotlin · Compose)"]
-        UI["Onboarding · Home · Voice Orb\nDiscover · Documents · Applications · Profile"]
-    end
+- **Saarthi Voice & Chat Assistant:** Twin modes — **Chat** (Markdown + A2UI KPI cards/tables/portal chips/suggestions + Copy/Listen/Retry + persisted session history) and **Live Call** (real-time streaming STT captions, clause-by-clause TTS playback, interruption, ambient bottom-to-top glow, speaker/earpiece toggle).
+- **Hybrid Document Vault:** Official **Sandbox DigiLocker** retrieval (Aadhaar XML `<Pht>` photo extraction, Father's Name, DOB, domicile auto-sync) + **19-type manual upload** with **Sarvam Document AI OCR**, collapsible cards, and email OTP vault lock on Web.
+- **Deterministic Eligibility & Readiness Engine:** Strict separation of `verified` vs `manual_review` vs `needs_correction`; missing documents never falsely mark a citizen ineligible; OCR alone never proves authenticity.
+- **Applications Vault:** Persistent `benefit_applications` CRUD with unique `(user_id, scheme_id)` resume-never-duplicate guarantees.
+- **Indian Tricolor Liquid-Glass Design System:** Light & Dark themes across Android (Compose Material 3) and Web (React + Tailwind v4), floating frosted navigation, shimmer blur-loading during translation.
+- **Profile Photo Upload:** Custom `256×256` JPEG avatar upload/removal persisted to Cloud SQL without being overwritten by Aadhaar sync.
 
-    subgraph Backend["FastAPI Backend (Python)"]
-        API["REST API"]
-        Sarvam["Sarvam AI Layer\nSaaras · Bulbul · 105B · Mayura\nTranslate · Vision"]
-        DigiLocker["DigiLocker Integration"]
-        Engine["Deterministic Eligibility &\nDocument Verification Engine"]
-        DB["Database & Translation Cache"]
-    end
+---
 
-    subgraph External["External Services"]
-        SarvamCloud["Sarvam AI Cloud"]
-        DLCloud["DigiLocker Ecosystem"]
-        Auth["Firebase Auth & Cloud Sync"]
-    end
+## Repository Structure
 
-    UI <--> Auth
-    UI <--> API
-    API --> Sarvam --> SarvamCloud
-    API --> DigiLocker --> DLCloud
-    API --> Engine --> DB
+```text
+lokmitra-sarvam/
+├── app/                      # Android app (Kotlin, Jetpack Compose, Hilt, Retrofit, Material 3)
+├── backend/                  # FastAPI backend (SQLAlchemy, Alembic, Sarvam AI & Sandbox DigiLocker)
+│   ├── alembic/versions/     # Sequential migrations (0001 -> 0006)
+│   ├── app/api/routes/       # auth, schemes, documents, applications, voice_sarvam, i18n_sarvam, vault_auth, cowork
+│   ├── app/integrations/     # sarvam/ (client, chat, stt, tts, dictate, translate, vision, prism, dubbing) & sandbox_digilocker/
+│   ├── app/services/         # scheme_catalog (73 schemes), eligibility_service, document_*, sarvam_service, profile_service
+│   ├── app/static/           # Pre-translated scheme JSON bundles + Content Studio explainers dir
+│   ├── scripts/              # pretranslate_schemes.py & dub_scheme_explainers.py CLIs
+│   └── tests/                # 52 pytest unit & integration tests
+├── web/                      # React 19 + TypeScript + Vite + Tailwind v4 web app (Firebase Hosting)
+├── docs/                     # Architecture, API contracts, setup & Cowork integration guides
+└── .github/workflows/        # CI & CD (Cloud Run, Firebase Hosting, Android APK)
 ```
 
 ---
 
-## Planned Tech Stack
+## Quick Start
 
-- **Mobile:** Kotlin, Jetpack Compose, Material 3, Navigation Compose, MVVM, Coroutines & `StateFlow`, Hilt, Retrofit, DataStore, Firebase Auth & Firestore
-- **Backend:** Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL / SQLite
-- **AI Stack:** Sarvam AI (`Saaras`, `Bulbul`, `Sarvam-105B Conversations`, `Mayura`, `Sarvam Translate`, `Sarvam Vision`)
-- **Identity & Documents:** DigiLocker Hosted OAuth + Manual Document Upload
+See the full step-by-step instructions in [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md).
+
+```powershell
+# 1. Backend
+cd backend
+copy .env.example .env       # add SARVAM_API_KEY (optional for unit tests)
+pip install -r requirements.txt
+alembic upgrade head
+python -m pytest -q          # 52 passed
+uvicorn app.main:app --reload
+
+# 2. Web
+cd web
+npm install
+npm run dev                  # or npm run build
+
+# 3. Android
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+```
 
 ---
 
-## Security & Privacy Principles
+## Documentation Index
 
-- **Server-side secrets only** — No API keys or credentials inside the Android application.
-- **Data minimization** — Voice context will include only non-sensitive details (first name, state/district, optional age band, verified document types). Full Aadhaar numbers, OTPs, and portal passwords will never be requested or stored.
-- **Honest verification** — OCR extraction alone will never be treated as proof of authenticity; unverified uploads route to manual review.
-- **Consent first** — Explicit citizen consent before microphone access, DigiLocker linking, or document processing.
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — System topology, Mermaid data flows, database schema & security design
+- **[docs/API_CONTRACTS.md](docs/API_CONTRACTS.md)** — Complete REST & WebSocket API reference (`/api/v1/*`)
+- **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)** — Local dev, Cloud Run, Firebase Hosting, Secret Manager & CI/CD setup
+- **[docs/COWORK_METRICS_REPORTER.md](docs/COWORK_METRICS_REPORTER.md)** — Sarvam Cowork Custom API, Knowledge Base & report/deck prompts
 
-> **Disclaimer:** LokMitra is designed to provide transparent eligibility assessments based on official scheme rules and user-provided evidence. It is **not** an official government portal, and assessments do not constitute government approval.
+---
+
+## Security & Privacy Notes
+
+See [Security Model](docs/ARCHITECTURE.md#7-security-model) for full details.
+
+- **Zero secrets in Git:** API keys, SMTP passwords, and DB credentials live strictly in GCP Secret Manager (prod) or gitignored `.env` (local).
+- **PII protection:** Sensitive fields (Aadhaar digits, bearer tokens) are masked before logging; `/api/v1/cowork/*` returns strictly anonymized aggregate counts and fails closed (`503`) if `COWORK_API_KEY` is unset.
+- **Safety:** LokMitra never guarantees government approval; eligibility reports clearly explain criteria and missing evidence.
