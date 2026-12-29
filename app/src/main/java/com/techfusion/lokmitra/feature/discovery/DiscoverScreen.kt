@@ -51,6 +51,7 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.techfusion.lokmitra.R
+import com.techfusion.lokmitra.core.common.AppLanguage
 import com.techfusion.lokmitra.core.common.UiState
 import com.techfusion.lokmitra.core.common.rememberSarvamScriptText
 import com.techfusion.lokmitra.core.design.components.AmbientGlassCanvas
@@ -266,6 +267,7 @@ fun DiscoverRoute(
         ) {
             SchemeDetailSheet(
                 detail = detail,
+                language = uiState.selectedLanguage,
                 onVerifyWithDigiLocker = {
                     viewModel.dismissDetail()
                     onVerifyWithDigiLocker(detail.id, detail.name)
@@ -281,6 +283,7 @@ fun DiscoverRoute(
 @Composable
 private fun SchemeDetailSheet(
     detail: SchemeDetail,
+    language: AppLanguage,
     onVerifyWithDigiLocker: () -> Unit,
     onOpenOfficial: (String) -> Unit
 ) {
@@ -296,6 +299,7 @@ private fun SchemeDetailSheet(
         Text(detail.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(detail.department, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         Text(detail.description, style = MaterialTheme.typography.bodyMedium)
+        SchemeExplainerCard(schemeId = detail.id, language = language)
         Text(stringResource(R.string.discover_conditions_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         detail.eligibilityConditions.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
         Text(stringResource(R.string.discover_required_docs_label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

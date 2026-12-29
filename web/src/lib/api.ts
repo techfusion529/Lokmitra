@@ -225,12 +225,37 @@ export interface BenefitApplication {
   }
 }
 
+export interface ExplainerCue {
+  start_ms: number
+  end_ms: number
+  text: string
+}
+
+export interface SchemeExplainer {
+  scheme_id: string
+  language_code: string
+  bcp47_code: string
+  script_text: string
+  audio_base64?: string | null
+  mime_type: string
+  duration_estimate_seconds: number
+  captions: ExplainerCue[]
+  provider: string
+  model: string
+}
+
 export const api = {
   getSchemes: (state: string, district: string, language: string) =>
     apiFetch<SchemeSummary[]>(
       `/api/v1/schemes?state=${encodeURIComponent(state)}&district=${encodeURIComponent(district)}&language=${encodeURIComponent(language)}`,
       {},
       false
+    ),
+  getSchemeExplainer: (schemeId: string, language: string) =>
+    apiFetch<SchemeExplainer>(
+      `/api/v1/schemes/${encodeURIComponent(schemeId)}/explainer?language=${encodeURIComponent(language)}`,
+      {},
+      true
     ),
   translateUiStrings: (languageCode: string, strings: Record<string, string>) =>
     apiFetch<{ strings: Record<string, string> }>(

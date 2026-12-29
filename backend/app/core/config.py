@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     VAULT_OTP_MAX_ATTEMPTS: int = 5
     VAULT_SESSION_TTL_SECONDS: int = 900
 
+    # Sarvam Cowork Metrics Reporter Custom API (read-only anonymized aggregates; zero PII)
+    COWORK_API_KEY: str = ""
+
     @field_validator("SANDBOX_BASE_URL", "SARVAM_BASE_URL")
     @classmethod
     def strip_trailing_slash(cls, v: str) -> str:

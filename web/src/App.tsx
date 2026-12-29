@@ -59,6 +59,7 @@ import {
 import { DocCard } from './components/DocCard'
 import { DictateMicButton } from './components/DictateMicButton'
 import { VaultAuthGate } from './components/VaultAuthGate'
+import { SchemeExplainerPlayer } from './components/SchemeExplainerPlayer'
 import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay'
 
 type Tab = 'home' | 'discover' | 'docs' | 'apps' | 'profile'
@@ -2319,6 +2320,11 @@ export default function App() {
               {activeSchemeDetail.department}
             </p>
             <p className="text-sm leading-relaxed">{activeSchemeDetail.benefit_summary}</p>
+            <SchemeExplainerPlayer
+              schemeId={activeSchemeDetail.scheme_id}
+              langCode={langCode}
+              langLabel={INDIC_LANGUAGES.find((l) => l.code === langCode)?.nativeName || langCode.toUpperCase()}
+            />
             <div className="space-y-1">
               <h4 className="text-sm font-semibold">{t('discover_conditions')}</h4>
               <p className="text-xs" style={{ color: 'var(--lm-on-surface-variant)' }}>

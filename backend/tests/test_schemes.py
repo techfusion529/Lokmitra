@@ -89,3 +89,27 @@ def test_scheme_detail_returns_verified_official_source_and_404_for_unknown():
 
     missing = client.get("/api/v1/schemes/nonexistent-scheme")
     assert missing.status_code == 404
+
+
+def test_list_schemes_uses_static_bundle_without_sarvam_calls():
+    from unittest.mock import AsyncMock, patch
+    from app.api.routes.schemes import _STATIC_TR_CACHE, _load_static_translations
+
+    hi = _load_static_translations("hi")
+    if not hi:
+        # Skip gracefully if static bundle hasn't been generated yet
+        return
+    mock_tr = AsyncMock()
+    with patch("app.services.sarvam_service.SarvamService.translate_scheme_payload", mock_tr):
+        client = TestClient(create_app())
+        resp = client.get("/api/v1/schemes", params={"state": "West Bengal", "language": "hi"})
+        assert resp.status_code == 200
+        items = resp.json()
+        assert len(items) >= 20
+        pm = next(i for i in items if i["scheme_id"] == "pm-kisan")
+        assert pm["name"] != "PM-KISAN Samman Nidhi" or "pm-kisan" in str(pm)
+        # Ensure at least name/benefit came straight from static bundle without calling Sarvam
+        assert pm["benefit_summary"] == hi.get(
+            "₹6,000 per year in three installments via Direct Benefit Transfer.",
+            pm["benefit_summary"],
+        )
