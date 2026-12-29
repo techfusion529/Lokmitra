@@ -9,7 +9,7 @@ function toBcp47(langCode: string): string {
 }
 
 function cacheKey(langCode: string, text: string): string {
-  return `lm_tr_v2_${langCode}_${text}`
+  return `lm_tr_v3_${langCode}_${text}`
 }
 
 /**
