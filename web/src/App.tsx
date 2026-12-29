@@ -1418,23 +1418,48 @@ export default function App() {
                                       </div>
                                       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                                         {items.map(([code, labelKey]) => {
-                                          const active = uploadDocType === code
+                                          const dlVerifiedSet = new Set(
+                                            docs
+                                              .filter((d) => (d.source || '').toLowerCase() === 'digilocker')
+                                              .map((d) => {
+                                                const raw = (d.document_type || '').toLowerCase().trim()
+                                                return raw === 'driving_license' ? 'driving_licence' : raw
+                                              }),
+                                          )
+                                          const isVerifiedDl = dlVerifiedSet.has(code)
+                                          const active = !isVerifiedDl && uploadDocType === code
                                           return (
                                             <button
                                               key={code}
                                               type="button"
+                                              disabled={isVerifiedDl}
                                               onClick={() => {
+                                                if (isVerifiedDl) return
                                                 setUploadDocType(code)
                                                 setShowDocTypeModal(false)
                                               }}
-                                              className="flex items-center justify-between rounded-[12px] px-3 py-2.5 text-left text-xs font-semibold transition cursor-pointer"
+                                              className={`flex items-center justify-between gap-2 rounded-[12px] px-3 py-2.5 text-left text-xs font-semibold transition ${
+                                                isVerifiedDl ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'
+                                              }`}
                                               style={{
-                                                background: active ? 'rgba(255,153,51,0.18)' : 'rgba(255,255,255,0.05)',
-                                                border: active ? '1px solid #FF9933' : '1px solid rgba(255,255,255,0.08)',
+                                                background: isVerifiedDl
+                                                  ? 'rgba(19,136,8,0.14)'
+                                                  : active
+                                                    ? 'rgba(255,153,51,0.18)'
+                                                    : 'rgba(255,255,255,0.05)',
+                                                border: isVerifiedDl
+                                                  ? '1px solid rgba(34,197,94,0.45)'
+                                                  : active
+                                                    ? '1px solid #FF9933'
+                                                    : '1px solid rgba(255,255,255,0.08)',
                                               }}
                                             >
                                               <span className="truncate">{t(labelKey)}</span>
-                                              {active && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: '#FF9933' }} />}
+                                              {isVerifiedDl ? (
+                                                <StatusBadge text={t('docs_verified_dl')} tone="verified" />
+                                              ) : active ? (
+                                                <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: '#FF9933' }} />
+                                              ) : null}
                                             </button>
                                           )
                                         })}

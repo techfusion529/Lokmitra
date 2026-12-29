@@ -477,8 +477,18 @@ private fun DigiLockerVaultContent(
             }
 
             if (showDocTypePicker) {
+                val dlVerifiedTypes = remember(uiState.retrievedDocuments) {
+                    uiState.retrievedDocuments
+                        .filter { it.source.equals("digilocker", ignoreCase = true) }
+                        .map {
+                            val raw = it.documentType.lowercase().trim()
+                            if (raw == "driving_license") "driving_licence" else raw
+                        }
+                        .toSet()
+                }
                 DocumentTypePickerSheet(
                     selectedCode = uiState.selectedUploadDocType,
+                    digiLockerVerifiedTypes = dlVerifiedTypes,
                     onSelect = { code ->
                         viewModel.selectUploadDocType(code)
                         showDocTypePicker = false
@@ -744,6 +754,7 @@ private fun DocumentRowCard(
 @Composable
 private fun DocumentTypePickerSheet(
     selectedCode: String,
+    digiLockerVerifiedTypes: Set<String> = emptySet(),
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -804,12 +815,22 @@ private fun DocumentTypePickerSheet(
                         )
                     }
                     items(itemsInCat, key = { it.code }) { opt ->
-                        val isSelected = opt.code == selectedCode
+                        val isVerifiedDl = opt.code in digiLockerVerifiedTypes
+                        val isSelected = !isVerifiedDl && opt.code == selectedCode
                         Surface(
-                            onClick = { onSelect(opt.code) },
+                            onClick = { if (!isVerifiedDl) onSelect(opt.code) },
+                            enabled = !isVerifiedDl,
                             shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) opt.accent.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.06f),
-                            border = if (isSelected) BorderStroke(1.4.dp, opt.accent) else null,
+                            color = when {
+                                isVerifiedDl -> Color(0xFF138808).copy(alpha = 0.12f)
+                                isSelected -> opt.accent.copy(alpha = 0.20f)
+                                else -> Color.White.copy(alpha = 0.06f)
+                            },
+                            border = when {
+                                isVerifiedDl -> BorderStroke(1.dp, Color(0xFF22C55E).copy(alpha = 0.45f))
+                                isSelected -> BorderStroke(1.4.dp, opt.accent)
+                                else -> null
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -821,18 +842,33 @@ private fun DocumentTypePickerSheet(
                                     modifier = Modifier
                                         .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(opt.accent.copy(alpha = 0.18f)),
+                                        .background(
+                                            if (isVerifiedDl) Color(0xFF22C55E).copy(alpha = 0.18f)
+                                            else opt.accent.copy(alpha = 0.18f)
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(opt.icon, contentDescription = null, tint = opt.accent, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        if (isVerifiedDl) Icons.Outlined.VerifiedUser else opt.icon,
+                                        contentDescription = null,
+                                        tint = if (isVerifiedDl) Color(0xFF34D399) else opt.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                                 Text(
                                     text = stringResource(opt.labelRes),
-                                    color = Color.White,
+                                    color = if (isVerifiedDl) Color.White.copy(alpha = 0.65f) else Color.White,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                if (isSelected) {
+                                if (isVerifiedDl) {
+                                    StatusBadge(
+                                        text = stringResource(R.string.digilocker_verified_badge),
+                                        tone = BadgeTone.VERIFIED
+                                    )
+                                } else if (isSelected) {
                                     Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = opt.accent, modifier = Modifier.size(20.dp))
                                 }
                             }
